@@ -1,36 +1,53 @@
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createClient, type Client } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
-const rawDbPath = process.env.DATABASE_PATH || "./data/quest.db";
-const resolvedDbPath = path.isAbsolute(rawDbPath)
-  ? rawDbPath
-  : path.resolve(process.cwd(), rawDbPath);
+function resolveLibsqlUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith("file:")) {
+    return rawUrl;
+  }
 
-const dbDir = path.dirname(resolvedDbPath);
-if (!fs.existsSync(dbDir)) {
-  fs.mkdirSync(dbDir, { recursive: true });
+  const filePart = rawUrl.slice("file:".length);
+  if (filePart === ":memory:" || filePart.startsWith("///")) {
+    return rawUrl;
+  }
+
+  const resolvedPath = path.isAbsolute(filePart)
+    ? filePart
+    : path.resolve(process.cwd(), filePart);
+
+  const dir = path.dirname(resolvedPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  // Keep relative file:./... clean on Windows/POSIX, or convert absolute paths via pathToFileURL
+  if (!path.isAbsolute(filePart)) {
+    return rawUrl;
+  }
+  return pathToFileURL(resolvedPath).href;
 }
+
+const rawDbUrl = process.env.TURSO_DATABASE_URL || "file:./data/quest.db";
+const dbUrl = resolveLibsqlUrl(rawDbUrl);
+const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
 
 const globalForDb = globalThis as unknown as {
-  sqlite?: Database.Database;
+  tursoClient?: Client;
 };
 
-export const sqlite: Database.Database =
-  globalForDb.sqlite ??
-  (() => {
-    const instance = new Database(resolvedDbPath);
-    instance.pragma("journal_mode = WAL");
-    instance.pragma("synchronous = NORMAL");
-    instance.pragma("busy_timeout = 5000");
-    instance.pragma("foreign_keys = ON");
-    return instance;
-  })();
+export const tursoClient: Client =
+  globalForDb.tursoClient ??
+  createClient({
+    url: dbUrl,
+    ...(authToken ? { authToken } : {}),
+  });
 
 if (process.env.NODE_ENV !== "production") {
-  globalForDb.sqlite = sqlite;
+  globalForDb.tursoClient = tursoClient;
 }
 
-export const db = drizzle(sqlite, { schema });
+export const db = drizzle(tursoClient, { schema });

@@ -10,7 +10,8 @@ const serverEnvSchema = z.object({
   GEMINI_API_KEY: z.string().default(""),
   GEMINI_MODEL: z.string().min(1).default("gemini-4-hydrogen"),
   NEXT_PUBLIC_APP_URL: z.string().default(""),
-  DATABASE_PATH: z.string().min(1).default("./data/quest.db"),
+  TURSO_DATABASE_URL: z.string().min(1).default("file:./data/quest.db"),
+  TURSO_AUTH_TOKEN: z.string().default(""),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -23,7 +24,8 @@ function loadEnv(): ServerEnv {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
-    DATABASE_PATH: process.env.DATABASE_PATH || undefined,
+    TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL || undefined,
+    TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN || undefined,
   });
 
   if (!parsed.success) {

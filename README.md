@@ -14,7 +14,7 @@ This repository is structured for seamless **multi-developer + AI agent ("vibe c
 | :--- | :--- |
 | **[AGENTS.md](./AGENTS.md)** | Mandatory rules, tech-stack locks, and 7 non-negotiable architectural invariants for AI coding agents (Antigravity, Cursor, Claude Code, Windsurf, Copilot). |
 | **[docs/PRD.md](./docs/PRD.md)** | **Product Requirements Document** — Event schedule, user personas, end-to-end player/booth/admin screen specs, SIT course details, AI hint threshold rules, and reward-tier logic. |
-| **[docs/TSD.md](./docs/TSD.md)** | **Technical Specification Document** — Architecture diagrams, exact folder tree, Drizzle + SQLite (WAL) schema, REST API contracts, server-clock sync, `@google/genai` patterns, and pluggable mini-game interfaces. |
+| **[docs/TSD.md](./docs/TSD.md)** | **Technical Specification Document** — Architecture diagrams, exact folder tree, Drizzle + Turso (`@libsql/client`) schema, REST API contracts, server-clock sync, `@google/genai` patterns, and pluggable mini-game interfaces. |
 | **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** | **Implementation Plan & Parallel Agent Guide** — Phased build order, 4 conflict-free parallel developer tracks, file-ownership matrix, and ready-to-paste kickoff prompts for teammates' AI agents. |
 
 ---
@@ -23,10 +23,10 @@ This repository is structured for seamless **multi-developer + AI agent ("vibe c
 
 * **Web App (Full-Stack):** Next.js 15 (App Router) + React 19 + TypeScript 5 (`strict`)
 * **Styling & UI:** Tailwind CSS v4 + `lucide-react` + `qrcode.react`
-* **Database:** Local SQLite (`better-sqlite3` in **WAL mode**) + **Drizzle ORM** (`./data/quest.db` on the host laptop)
+* **Database:** Turso / libSQL (`@libsql/client`) + **Drizzle ORM** (`file:./data/quest.db` locally in dev; hosted Turso `libsql://` in production)
 * **AI Engine:** Official Google GenAI SDK (`@google/genai >= 3.5.0`, GA `v1` Interactions API) with `gemini-4-hydrogen`
 * **Validation:** `zod` + `nanoid`
-* **Event-Day Hosting:** Host laptop running `next start` + **Cloudflare Tunnel (`cloudflared`)** for 4G/5G mobile visitors
+* **Event-Day Hosting:** **Vercel** (Next.js serverless) + **Turso** (managed libSQL over HTTPS) — always-on 24/7 with zero sleep/inactivity pause
 
 ---
 
@@ -39,7 +39,7 @@ npm install
 # 2. Configure local environment variables
 cp .env.example .env
 
-# 3. Initialize local SQLite database & seed the 6 SIT courses + demo session
+# 3. Initialize local SQLite/libSQL database (`file:./data/quest.db`) & seed the 6 SIT courses + demo session
 npm run db:push
 npm run db:seed
 
@@ -47,15 +47,16 @@ npm run db:seed
 npm run dev
 ```
 
-### Event-Day Production Mode
-Never run `npm run dev` during live Open House sessions with 150+ concurrent visitors. Always run a production build:
+### Event-Day Production Mode (Vercel + Turso)
+Never run `npm run dev` for live Open House sessions. Deploy to **Vercel** connected to a free **Turso** database:
 
-```bash
-npm run build
-npm run start
-# In a second terminal, expose to 4G/5G visitor phones:
-cloudflared tunnel --url http://localhost:3000
-```
+1. Create a Turso database (`turso db create nypai-oh`) and token (`turso db tokens create nypai-oh`).
+2. Push schema & seed the production Turso database once from your terminal:
+   ```bash
+   TURSO_DATABASE_URL="libsql://<your-db>.turso.io" TURSO_AUTH_TOKEN="<token>" npm run db:push
+   TURSO_DATABASE_URL="libsql://<your-db>.turso.io" TURSO_AUTH_TOKEN="<token>" npm run db:seed
+   ```
+3. Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `BOOTH_PIN`, and `GEMINI_API_KEY` in Vercel Project Environment Variables and deploy.
 
 ---
 

@@ -1,4 +1,5 @@
-import { db, sqlite } from "./index";
+import fs from "node:fs";
+import path from "node:path";
 import {
   aiHintUsages,
   aiMessages,
@@ -10,6 +11,30 @@ import {
   submissions,
 } from "./schema";
 import { validateClueConfigsByType } from "@/types/clue";
+
+function loadLocalEnvFile() {
+  const envPath = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(envPath)) return;
+
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
 
 interface SeedClueInput {
   id: string;
@@ -253,10 +278,14 @@ const SEED_TIERS = [
   },
 ];
 
-function runSeed() {
+async function runSeed() {
+  loadLocalEnvFile();
+  const { db, tursoClient } = await import("./index");
+  await tursoClient.execute("PRAGMA foreign_keys = ON");
+
   const now = Date.now();
 
-  sqlite.transaction(() => {
+  await db.transaction(async (tx) => {
     // 1. Seed 6 SIT Course Clues
     for (const clue of SEED_CLUES) {
       const validation = validateClueConfigsByType(
@@ -268,7 +297,8 @@ function runSeed() {
         throw new Error(`Seed clue ${clue.id} failed validation: ${validation.message}`);
       }
 
-      db.insert(clues)
+      await tx
+        .insert(clues)
         .values({
           id: clue.id,
           courseCode: clue.courseCode,
@@ -288,16 +318,15 @@ function runSeed() {
           createdAt: now,
           updatedAt: now,
         })
-        .onConflictDoNothing({ target: clues.id })
-        .run();
+        .onConflictDoNothing({ target: clues.id });
     }
 
     // 2. Seed Default Reward Tiers
     for (const tier of SEED_TIERS) {
-      db.insert(rewardTiers)
+      await tx
+        .insert(rewardTiers)
         .values(tier)
-        .onConflictDoNothing({ target: rewardTiers.id })
-        .run();
+        .onConflictDoNothing({ target: rewardTiers.id });
     }
 
     // 3. Seed Demo Sessions ("SIT27A" active + "LOBBY1" lobby)
@@ -305,7 +334,8 @@ function runSeed() {
     const lobbySessionId = "ses_demo_lobby";
     const fortyFiveMinutesMs = 45 * 60 * 1000;
 
-    db.insert(sessions)
+    await tx
+      .insert(sessions)
       .values({
         id: activeSessionId,
         name: "Open House 2027 — Demo Active Session",
@@ -318,10 +348,10 @@ function runSeed() {
         createdAt: now - 15 * 60 * 1000,
         updatedAt: now,
       })
-      .onConflictDoNothing({ target: sessions.id })
-      .run();
+      .onConflictDoNothing({ target: sessions.id });
 
-    db.insert(sessions)
+    await tx
+      .insert(sessions)
       .values({
         id: lobbySessionId,
         name: "Open House 2027 — Waiting Lobby Demo",
@@ -334,8 +364,7 @@ function runSeed() {
         createdAt: now - 5 * 60 * 1000,
         updatedAt: now,
       })
-      .onConflictDoNothing({ target: sessions.id })
-      .run();
+      .onConflictDoNothing({ target: sessions.id });
 
     // 4. Seed 3 Mock Players inside SIT27A for instant Admin/Booth & Player testing
     const defaultOrder = JSON.stringify(SEED_CLUES.map((c) => c.id));
@@ -383,10 +412,10 @@ function runSeed() {
     ];
 
     for (const p of mockPlayers) {
-      db.insert(players)
+      await tx
+        .insert(players)
         .values(p)
-        .onConflictDoNothing({ target: players.id })
-        .run();
+        .onConflictDoNothing({ target: players.id });
     }
 
     const c43SurvivalResult = JSON.stringify({
@@ -398,7 +427,7 @@ function runSeed() {
     });
 
     // Helper for deterministic submission seeds
-    const seedSubmission = (
+    const seedSubmission = async (
       id: string,
       playerId: string,
       clueId: string,
@@ -406,7 +435,8 @@ function runSeed() {
       publicResult: Record<string, unknown>,
       offsetMins: number
     ) => {
-      db.insert(submissions)
+      await tx
+        .insert(submissions)
         .values({
           id,
           sessionId: activeSessionId,
@@ -419,28 +449,27 @@ function runSeed() {
           beforeCutoff: true,
           createdAt: now - offsetMins * 60 * 1000,
         })
-        .onConflictDoNothing({ target: submissions.id })
-        .run();
+        .onConflictDoNothing({ target: submissions.id });
     };
 
     // Player #1042: 6/6 solved, 2 AI hints -> Tier 1 (Gold Explorer)
-    seedSubmission("sub_1042_c43", "ply_demo_1042", "clue_c43", { boothCode: "AI2027", playerAction: "Run an anomaly check on the incoming dataset." }, JSON.parse(c43SurvivalResult), 8);
-    seedSubmission("sub_1042_c54", "ply_demo_1042", "clue_c54", { answer: "FIREWALL" }, {}, 7);
-    seedSubmission("sub_1042_c35", "ply_demo_1042", "clue_c35", { optionId: "a" }, {}, 6);
-    seedSubmission("sub_1042_c85", "ply_demo_1042", "clue_c85", { answer: "CLOUD27" }, {}, 5);
-    seedSubmission("sub_1042_c36", "ply_demo_1042", "clue_c36", { optionId: "a" }, {}, 4);
-    seedSubmission("sub_1042_c24", "ply_demo_1042", "clue_c24", { optionId: "a" }, {}, 3);
+    await seedSubmission("sub_1042_c43", "ply_demo_1042", "clue_c43", { boothCode: "AI2027", playerAction: "Run an anomaly check on the incoming dataset." }, JSON.parse(c43SurvivalResult), 8);
+    await seedSubmission("sub_1042_c54", "ply_demo_1042", "clue_c54", { answer: "FIREWALL" }, {}, 7);
+    await seedSubmission("sub_1042_c35", "ply_demo_1042", "clue_c35", { optionId: "a" }, {}, 6);
+    await seedSubmission("sub_1042_c85", "ply_demo_1042", "clue_c85", { answer: "CLOUD27" }, {}, 5);
+    await seedSubmission("sub_1042_c36", "ply_demo_1042", "clue_c36", { optionId: "a" }, {}, 4);
+    await seedSubmission("sub_1042_c24", "ply_demo_1042", "clue_c24", { optionId: "a" }, {}, 3);
 
     // Player #2088: 5/6 solved, 1 AI hint -> Tier 2 (Silver), already redeemed
-    seedSubmission("sub_2088_c43", "ply_demo_2088", "clue_c43", { boothCode: "AI2027", playerAction: "Unplug the projector and check model weights." }, JSON.parse(c43SurvivalResult), 9);
-    seedSubmission("sub_2088_c54", "ply_demo_2088", "clue_c54", { answer: "FIREWALL" }, {}, 8);
-    seedSubmission("sub_2088_c35", "ply_demo_2088", "clue_c35", { optionId: "a" }, {}, 6);
-    seedSubmission("sub_2088_c85", "ply_demo_2088", "clue_c85", { answer: "CLOUD27" }, {}, 5);
-    seedSubmission("sub_2088_c36", "ply_demo_2088", "clue_c36", { optionId: "a" }, {}, 4);
+    await seedSubmission("sub_2088_c43", "ply_demo_2088", "clue_c43", { boothCode: "AI2027", playerAction: "Unplug the projector and check model weights." }, JSON.parse(c43SurvivalResult), 9);
+    await seedSubmission("sub_2088_c54", "ply_demo_2088", "clue_c54", { answer: "FIREWALL" }, {}, 8);
+    await seedSubmission("sub_2088_c35", "ply_demo_2088", "clue_c35", { optionId: "a" }, {}, 6);
+    await seedSubmission("sub_2088_c85", "ply_demo_2088", "clue_c85", { answer: "CLOUD27" }, {}, 5);
+    await seedSubmission("sub_2088_c36", "ply_demo_2088", "clue_c36", { optionId: "a" }, {}, 4);
 
     // Player #3019: 6/6 solved, 4 AI hints -> Over Tier 1 cap -> Tier 2 (Silver - Full Clear)
     for (const [idx, clue] of SEED_CLUES.entries()) {
-      seedSubmission(
+      await seedSubmission(
         `sub_3019_${clue.id}`,
         "ply_demo_3019",
         clue.id,
@@ -462,7 +491,8 @@ function runSeed() {
     ];
 
     for (const h of hintSeeds) {
-      db.insert(aiHintUsages)
+      await tx
+        .insert(aiHintUsages)
         .values({
           id: h.id,
           sessionId: activeSessionId,
@@ -472,8 +502,7 @@ function runSeed() {
           messageCount: h.messageCount,
           unlockedAt: now - 7 * 60 * 1000,
         })
-        .onConflictDoNothing({ target: aiHintUsages.id })
-        .run();
+        .onConflictDoNothing({ target: aiHintUsages.id });
     }
 
     // Sample AI Messages for Admin Logs preview
@@ -531,14 +560,15 @@ function runSeed() {
     ];
 
     for (const msg of sampleAiMessages) {
-      db.insert(aiMessages)
+      await tx
+        .insert(aiMessages)
         .values(msg)
-        .onConflictDoNothing({ target: aiMessages.id })
-        .run();
+        .onConflictDoNothing({ target: aiMessages.id });
     }
 
     // Sample Audit Log for Priya's already-redeemed demo record
-    db.insert(auditLogs)
+    await tx
+      .insert(auditLogs)
       .values({
         id: "aud_demo_redeem_2088",
         sessionId: activeSessionId,
@@ -552,11 +582,17 @@ function runSeed() {
         }),
         createdAt: now - 2 * 60 * 1000,
       })
-      .onConflictDoNothing({ target: auditLogs.id })
-      .run();
-  })();
+      .onConflictDoNothing({ target: auditLogs.id });
+  });
 
   console.log("Seed completed successfully (6 SIT courses, 4 reward tiers, 2 sessions, 3 demo players).");
 }
 
-runSeed();
+runSeed()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error("Seed failed:", err);
+    process.exit(1);
+  });

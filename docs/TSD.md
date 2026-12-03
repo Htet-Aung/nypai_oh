@@ -3,8 +3,8 @@
 | Metadata | Details |
 | :--- | :--- |
 | **Project Name** | **Discovery Quest** (`nypai_oh`) |
-| **Architecture** | Monolithic Full-Stack Next.js App Router + Embedded SQLite (WAL) + Outbound Cloudflare Tunnel |
-| **Target Runtime** | Node.js `>= 20.x` LTS (verified compatible with Node `24.x`) on Windows / macOS Host Laptop |
+| **Architecture** | Monolithic Full-Stack Next.js App Router (Vercel Serverless) + Managed Turso (`@libsql/client`) |
+| **Target Runtime** | Node.js `>= 20.x` LTS (verified compatible with Node `24.x`) on Vercel & Local Dev |
 | **Companion Docs** | [AGENTS.md](../AGENTS.md) · [PRD.md](./PRD.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) |
 
 ---
@@ -18,18 +18,18 @@ All developers and AI coding agents **must** adhere strictly to the stack below.
 | **Framework** | **Next.js (App Router)** | `next@^15` + `react@^19` | Single codebase for mobile player UI, projector display, admin dashboard, and backend API routes. |
 | **Language** | **TypeScript** | `typescript@^5` (`strict: true`) | Shared end-to-end types across DB schema, API DTOs, and pluggable mini-game modules. |
 | **Styling & Icons** | **Tailwind CSS v4 + Lucide** | `tailwindcss@^4`, `lucide-react` | Zero-runtime utility styling optimized for fast mobile-first UI iteration ("vibe coding" friendly). |
-| **Database Engine** | **SQLite (`better-sqlite3`)** | `better-sqlite3` | Synchronous, in-process C++ SQLite binding. In **WAL mode**, handles 1,000+ reads/sec and hundreds of writes/sec on a laptop with `< 1ms` latency and zero external DB server setup. |
-| **ORM & Migrations** | **Drizzle ORM + Drizzle Kit** | `drizzle-orm`, `drizzle-kit` | Pure TypeScript schema, zero Rust binary engine issues on Windows/Mac student laptops, instant `db:push` and SQL migrations. |
+| **Database Engine** | **Turso / libSQL (`@libsql/client`)** | `@libsql/client` | Managed SQLite over HTTPS with zero inactivity sleep/pause in production (`libsql://`), plus zero-setup local `file:./data/quest.db` in dev. |
+| **ORM & Migrations** | **Drizzle ORM + Drizzle Kit** | `drizzle-orm`, `drizzle-kit` | Pure TypeScript schema (`drizzle-orm/libsql`), zero native C++ addon issues on Vercel serverless, instant `db:push` against both local `file:` and remote `libsql://`. |
 | **Validation** | **Zod** | `zod@^3.24` | Runtime validation for API payloads, environment variables, and JSON clue configurations. |
 | **AI SDK** | **Google GenAI SDK** | `@google/genai@^3.5.0` | Official current SDK using the GA **Interactions API** (`ai.interactions.create`). **Never** use deprecated `@google/generative-ai`. |
 | **Default AI Model** | **Gemini 4 Hydrogen** | `gemini-4-hydrogen` *(configurable via `GEMINI_MODEL`, e.g., `gemini-3.5-flash-lite`)* | Fast, 1M-context frontier model ideal for low-latency hints and interactive C43 scenario narration. **Never** use deprecated `gemini-1.5-*`, `gemini-2.0-*`, or `gemini-2.5-*`. |
 | **QR Rendering** | **QRCode React** | `qrcode.react` | Client/projector SVG QR code generation without external image APIs. |
 | **ID Generation** | **NanoID** | `nanoid` | Cryptographically strong session tokens and URL-safe IDs. |
-| **Event-Day Exposure** | **Cloudflare Tunnel** | `cloudflared` CLI | Exposes host laptop `http://localhost:3000` over public HTTPS (`4G/5G` friendly) without router port-forwarding or campus inbound firewall rules. |
+| **Event-Day Hosting** | **Vercel (Free Hobby Tier)** | `vercel.com` | Always-on HTTPS deployment for Next.js App Router + API routes with zero sleep delays and zero campus router/laptop dependencies. |
 | **Package Manager** | **npm** | Built-in with Node.js | Zero extra global tooling across Windows/macOS student machines. *(Note: On Windows PowerShell with restricted execution policies, run `npm.cmd`.)* |
 
 ### Key Architectural Trade-Offs Decided
-1. **Jittered HTTP Polling (`3s`) over WebSockets:** Next.js App Router route handlers + Cloudflare Tunnel proxies can drop idle WebSocket connections when mobile phones lock screens or enter campus lifts. Lightweight `GET /api/state` polling every `3000ms ± 300ms` is stateless, auto-recovers after signal loss, and for 200 concurrent players generates only `~67 req/s` against sub-millisecond SQLite WAL reads.
+1. **Jittered HTTP Polling (`3s`) over WebSockets:** Vercel Serverless Functions are stateless and mobile browsers frequently suspend connections when locking screens or entering campus lifts. Lightweight `GET /api/state` polling every `3000ms ± 300ms` auto-recovers after signal drops, and for 70–200 concurrent players generates only ~23–67 req/s — well within Vercel Hobby (1M invocations/mo) and Turso Free (500M row reads/mo).
 2. **Column-Level Public vs. Secret Clue Split:** Clue configuration is split into `public_config_json` (sent to browsers) and `secret_config_json` (accepted answers, PINs, grading rubrics — **server-only**). Even if a developer writes `SELECT public_config_json...`, answers are structurally isolated from client payloads.
 3. **Dual-Role Staff Auth (`ADMIN` vs. `BOOTH`):** Lucky Draw helpers log in with a simple `BOOTH_PIN` that grants access **only** to 4-digit Player ID lookup and prize redemption (`/admin/verify`), preventing accidental clicks on *"End Session"* or *"Edit Clues"*.
 
@@ -40,27 +40,20 @@ All developers and AI coding agents **must** adhere strictly to the stack below.
 ```mermaid
 flowchart LR
     subgraph CampusVenue["NYP SIT Open House Venue"]
-        Phones["Visitor Phones (150-300)\nSafari / Chrome on 4G/5G"]
+        Phones["Visitor Phones (70-300)\nSafari / Chrome on 4G/5G"]
         BoothTab["Lucky Draw Booth Laptop/Tab\n(/admin/verify via BOOTH_PIN)"]
         Projector["Conference Room Projector\n(/admin/projector)"]
-        
-        subgraph HostLaptop["Dedicated Host Laptop (Node.js Prod Server)"]
-            NextApp["Next.js 15 Server\n(localhost:3000)\nAdmin UI + Player UI + API"]
-            SQLite[("SQLite DB (WAL Mode)\ndata/quest.db")]
-            Tunnel["cloudflared Tunnel\nOutbound HTTPS Connector"]
-        end
     end
 
-    CF["Cloudflare Edge\nhttps://quest-nyp.trycloudflare.com\n(or custom domain)"]
+    Vercel["Vercel Serverless (Next.js 15)\nhttps://discovery-quest.vercel.app\nAdmin UI + Player UI + API"]
+    Turso[("Turso Managed libSQL\n(@libsql/client over HTTPS)\nAlways-on, zero sleep")]
     Gemini["Google Gemini API\n(@google/genai v1 Interactions)"]
 
-    Phones <-->|"HTTPS (4G/5G)"| CF
-    BoothTab <-->|"HTTPS"| CF
-    CF <-->|"Outbound Tunnel"| Tunnel
-    Tunnel <--> NextApp
-    Projector <-->|"localhost:3000"| NextApp
-    NextApp <-->|"better-sqlite3 (sync)"| SQLite
-    NextApp -->|"Server-Only Proxy\nGEMINI_API_KEY"| Gemini
+    Phones <-->|"HTTPS (4G/5G)"| Vercel
+    BoothTab <-->|"HTTPS"| Vercel
+    Projector <-->|"HTTPS"| Vercel
+    Vercel <-->|"libSQL HTTPS\nTURSO_DATABASE_URL"| Turso
+    Vercel -->|"Server-Only Proxy\nGEMINI_API_KEY"| Gemini
 ```
 
 ---
@@ -76,11 +69,11 @@ nypai_oh/
 ├── README.md                        # Repo overview, setup & team workflow
 ├── .env.example                     # Required environment variables template
 ├── .gitignore                       # Ignores .idea/, node_modules/, .next/, data/*.db*
-├── drizzle.config.ts                # Drizzle Kit configuration pointing to data/quest.db
-├── next.config.ts                   # serverExternalPackages: ['better-sqlite3']
+├── drizzle.config.ts                # Drizzle Kit config (sqlite for file:, turso for libsql://)
+├── next.config.ts                   # serverExternalPackages: ['@libsql/client']
 ├── package.json
 ├── tsconfig.json
-├── data/                            # Git-ignored runtime SQLite database & backups
+├── data/                            # Git-ignored local dev SQLite file (file:./data/quest.db)
 │   └── .gitkeep
 ├── docs/
 │   ├── PRD.md                       # Product Requirements Document
@@ -90,9 +83,9 @@ nypai_oh/
     ├── env.ts                       # Zod-validated server/client env loader
     ├── middleware.ts                # Protects /admin/* and /api/admin/* routes
     ├── db/
-    │   ├── index.ts                 # Singleton better-sqlite3 + Drizzle instance (WAL enabled)
-    │   ├── schema.ts                # Complete SQLite table definitions & relations
-    │   └── seed.ts                  # Idempotent seed script (6 SIT courses + default tiers)
+    │   ├── index.ts                 # Singleton @libsql/client + Drizzle instance
+    │   ├── schema.ts                # Complete SQLite/libSQL table definitions & relations
+    │   └── seed.ts                  # Idempotent async seed script (6 SIT courses + default tiers)
     ├── types/
     │   ├── api.ts                   # Shared Request/Response DTO interfaces
     │   └── clue.ts                  # Discriminated union types for Clue modules
@@ -190,54 +183,63 @@ nypai_oh/
                 │   └── [clueId]/route.ts            # PATCH: Edit/reorder/toggle clue | DELETE
                 ├── tiers/
                 │   ├── route.ts                     # GET | PUT: Replace/update reward tier matrix
-                └── logs/
-                    ├── route.ts                     # GET: Paginated/filtered participants, submissions, AI logs
-                    └── export/route.ts              # GET: Download CSV (?type=participants|submissions|ai)
+                ├── logs/
+                │   ├── route.ts                     # GET: Paginated/filtered participants, submissions, AI logs
+                │   └── export/route.ts              # GET: Download CSV (?type=participants|submissions|ai|audit)
+                └── backup/
+                    └── route.ts                     # GET: Download full JSON DB snapshot attachment
 ```
 
 ---
 
-## 4. Database Schema Specification (Drizzle ORM + SQLite)
+## 4. Database Schema Specification (Drizzle ORM + Turso libSQL)
 
-### 4.1 SQLite Connection & Concurrency Configuration (`src/db/index.ts`)
-Because Next.js hot-reloads modules in development and executes concurrent route handlers in production, `better-sqlite3` **must** be initialized as a `globalThis` singleton with these exact `PRAGMA` statements:
+### 4.1 Turso / libSQL Connection Configuration (`src/db/index.ts`)
+Because Next.js hot-reloads modules in development and executes route handlers asynchronously against Turso over HTTPS (or local `file:./data/quest.db` in dev), `@libsql/client` is initialized as a `globalThis` singleton in development:
 
 ```typescript
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import path from "node:path";
 import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createClient, type Client } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
-const dbDir = path.join(process.cwd(), "data");
-if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+function resolveLibsqlUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith("file:")) return rawUrl;
+  const filePart = rawUrl.slice("file:".length);
+  if (filePart === ":memory:" || filePart.startsWith("///")) return rawUrl;
 
-const dbPath = process.env.DATABASE_PATH ?? path.join(dbDir, "quest.db");
+  const resolvedPath = path.isAbsolute(filePart)
+    ? filePart
+    : path.resolve(process.cwd(), filePart);
+  fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+  return path.isAbsolute(filePart) ? pathToFileURL(resolvedPath).href : rawUrl;
+}
 
-const globalForDb = globalThis as unknown as { sqlite?: Database.Database };
+const dbUrl = resolveLibsqlUrl(process.env.TURSO_DATABASE_URL || "file:./data/quest.db");
+const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
 
-export const sqlite =
-  globalForDb.sqlite ??
-  (() => {
-    const instance = new Database(dbPath);
-    instance.pragma("journal_mode = WAL");
-    instance.pragma("synchronous = NORMAL");
-    instance.pragma("busy_timeout = 5000");
-    instance.pragma("foreign_keys = ON");
-    return instance;
-  })();
+const globalForDb = globalThis as unknown as { tursoClient?: Client };
 
-if (process.env.NODE_ENV !== "production") globalForDb.sqlite = sqlite;
+export const tursoClient: Client =
+  globalForDb.tursoClient ??
+  createClient({
+    url: dbUrl,
+    ...(authToken ? { authToken } : {}),
+  });
 
-export const db = drizzle(sqlite, { schema });
+if (process.env.NODE_ENV !== "production") globalForDb.tursoClient = tursoClient;
+
+export const db = drizzle(tursoClient, { schema });
 ```
 
-Also ensure `next.config.ts` marks the native addon external:
+Also ensure `next.config.ts` marks `@libsql/client` external:
 ```typescript
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["@libsql/client"],
 };
 
 export default nextConfig;
@@ -726,31 +728,34 @@ GEMINI_API_KEY="your-gemini-api-key-here"
 # Optional: Gemini Model override (defaults to gemini-4-hydrogen; can use gemini-3.5-flash-lite)
 GEMINI_MODEL="gemini-4-hydrogen"
 
-# Optional: Public URL displayed on Projector QR (auto-detected from browser origin if omitted)
+# Optional: Public URL displayed on Projector QR (e.g. https://discovery-quest.vercel.app; auto-detected from browser origin if omitted)
 NEXT_PUBLIC_APP_URL=""
 
-# Optional: Custom SQLite file path (defaults to ./data/quest.db)
-DATABASE_PATH="./data/quest.db"
+# Database: Local SQLite file for dev, or Turso libsql:// URL for Vercel production
+TURSO_DATABASE_URL="file:./data/quest.db"
+
+# Required in production when using a remote Turso libsql:// database (leave blank for local file:)
+TURSO_AUTH_TOKEN=""
 ```
 
-### 10.2 Event-Day Hosting & Cloudflare Tunnel Procedure
-1. **Build for Production (CRITICAL — Never run `next dev` for 150+ live users!):**
+### 10.2 Vercel + Turso Deployment & Event-Day Procedure
+1. **Create Free Turso Database (Once):**
    ```bash
-   npm run db:push
-   npm run db:seed
-   npm run build
-   npm run start
+   turso db create nypai-oh
+   turso db show nypai-oh --url
+   turso db tokens create nypai-oh
    ```
-2. **Expose via Cloudflare Tunnel (`cloudflared`):**
-   * Quick tunnel (zero account needed for testing):
-     ```bash
-     cloudflared tunnel --url http://localhost:3000
-     ```
-   * Recommended for Open House day: Named Cloudflare Tunnel on a free domain (gives a short, clean URL like `https://quest.nypsit.xyz` that won't change if `cloudflared` restarts between Session 1 and Session 2).
-   * Test `cloudflared` on NYP campus Wi-Fi during UAT; keep a phone 5G USB-tether hotspot ready as instant backup for the host laptop.
-3. **Host Laptop Checklist:**
-   * Plug into wall AC power; set Windows Power Plan / macOS Energy Saver to **Never Sleep** even if idle for 45 minutes.
-   * Open `http://localhost:3000/admin` on the laptop display, and drag `http://localhost:3000/admin/projector` onto the Conference Room projector display.
-   * Share `https://<tunnel-url>/admin/login` + `BOOTH_PIN` with the Lucky Draw Booth laptop/tablet.
-4. **Database Backup Between Session 1 (`1:15 PM`) and Session 2 (`3:00 PM`):**
-   * Export Session 1 CSVs from `/admin/logs` (`Participants`, `Submissions`, `AI Logs`), or run SQLite online backup (`sqlite.backup('data/backup-session1.db')`).
+2. **Push Schema & Seed Production Turso DB:**
+   ```bash
+   TURSO_DATABASE_URL="libsql://<db>-<org>.turso.io" TURSO_AUTH_TOKEN="<token>" npm run db:push
+   TURSO_DATABASE_URL="libsql://<db>-<org>.turso.io" TURSO_AUTH_TOKEN="<token>" npm run db:seed
+   ```
+3. **Deploy to Vercel:**
+   * Connect GitHub repo (`Htet-Aung/nypai_oh`) to Vercel (Hobby Free tier).
+   * Add Environment Variables in Vercel Project Settings: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `BOOTH_PIN`, `GEMINI_API_KEY`, `GEMINI_MODEL`.
+   * Verify `GET https://<your-app>.vercel.app/api/health` returns `{ ok: true, data: { status: "ok" } }`.
+4. **Event-Day Venue Setup:**
+   * Open `https://<your-app>.vercel.app/admin` on the Conference Room laptop, and open `https://<your-app>.vercel.app/admin/projector` on the projector screen.
+   * Share `https://<your-app>.vercel.app/admin/login` + `BOOTH_PIN` with the Lucky Draw Booth laptop/tablet.
+5. **Database Backup Between Session 1 (`1:15 PM`) and Session 2 (`3:00 PM`):**
+   * Export Session 1 CSVs from `/admin/logs` (`Participants`, `Submissions`, `AI Logs`), and/or click **Download DB Snapshot** (`GET /api/admin/backup`) for a full JSON export of all tables.

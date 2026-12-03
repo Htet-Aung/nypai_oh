@@ -46,11 +46,11 @@ flowchart TD
 
 ### Deliverables for Phase 0 (`feat/phase-0-bootstrap`)
 1. Initialize Next.js 15 (App Router, TypeScript, Tailwind CSS v4) + install dependencies:
-   * Runtime: `drizzle-orm`, `better-sqlite3`, `zod`, `@google/genai` (`>= 3.5.0`), `lucide-react`, `qrcode.react`, `nanoid`
-   * Dev: `drizzle-kit`, `@types/better-sqlite3`, `tsx`
-2. Configure `next.config.ts` (`serverExternalPackages: ['better-sqlite3']`) and `drizzle.config.ts`.
-3. Create `src/env.ts` (Zod env validation with safe dev defaults for local testing when `.env` is copied from `.env.example`).
-4. Implement `src/db/schema.ts` and `src/db/index.ts` (exact WAL configuration from [TSD.md §4](./TSD.md#4-database-schema-specification-drizzle-orm--sqlite)).
+   * Runtime: `drizzle-orm`, `@libsql/client`, `zod`, `@google/genai` (`>= 3.5.0`), `lucide-react`, `qrcode.react`, `nanoid`
+   * Dev: `drizzle-kit`, `tsx`
+2. Configure `next.config.ts` (`serverExternalPackages: ['@libsql/client']`) and `drizzle.config.ts`.
+3. Create `src/env.ts` (Zod env validation with safe dev defaults for local testing when `.env` is copied from `.env.example`, defaulting `TURSO_DATABASE_URL` to `file:./data/quest.db`).
+4. Implement `src/db/schema.ts` and `src/db/index.ts` (exact `@libsql/client` + `drizzle-orm/libsql` setup from [TSD.md §4](./TSD.md#4-database-schema-specification-drizzle-orm--turso-libsql)).
 5. Implement `src/types/api.ts` and `src/types/clue.ts` (shared contracts for all tracks).
 6. Implement `src/db/seed.ts` (`npm run db:seed`) with idempotent starter records:
    * **6 Seeded SIT Course Clues** (`C43`, `C54`, `C35`, `C85`, `C36`, `C24` — mix of `text` and `mcq` placeholders with realistic `aiHintContext`, official JAE ELR2B2-C ranges, and official NYP URLs from [PRD.md §3](./PRD.md#3-nyp-sit-courses--station-scope)).
@@ -81,8 +81,8 @@ Any developer on the team can open this repo in **Antigravity, Cursor, Claude Co
 Read AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md first.
 Execute Phase 0 (Foundation & Seed Data) in this repository:
 1. Initialize Next.js 15 (App Router, TypeScript strict, Tailwind CSS v4) and install exact packages specified in docs/TSD.md §1.
-2. Configure next.config.ts (serverExternalPackages: ['better-sqlite3']), drizzle.config.ts, and src/env.ts.
-3. Implement src/db/schema.ts and src/db/index.ts with SQLite WAL mode exactly as specified in docs/TSD.md §4.
+2. Configure next.config.ts (serverExternalPackages: ['@libsql/client']), drizzle.config.ts, and src/env.ts.
+3. Implement src/db/schema.ts and src/db/index.ts with @libsql/client + drizzle-orm/libsql exactly as specified in docs/TSD.md §4.
 4. Create full TypeScript DTO contracts in src/types/api.ts and pluggable clue contracts in src/types/clue.ts matching docs/TSD.md §7-8.
 5. Implement src/db/seed.ts with all 6 NYP SIT courses (C43, C54, C35, C85, C36, C24), 4 default reward tiers, and demo session "SIT27A".
 6. Verify npm run db:push, npm run db:seed, and npm run build succeed cleanly.
@@ -159,4 +159,4 @@ Before presenting the build to Mr Bobby or running Open House UAT, verify every 
   1. Re-searching that ID shows **`ALREADY CLAIMED`** with timestamp.
   2. The player's `/play/summary` screen flips to **`CLAIMED`**.
   3. The `booth` role cannot access `/admin/config` or end the active session.
-- [ ] **Concurrency Load Test:** Run a local script simulating `200` players joining within `30s`, polling `/api/state` every `3s`, and submitting answers — confirm `< 50ms` p95 response time on `npm run build && npm run start` over SQLite WAL.
+- [ ] **Concurrency Load Test:** Run a script simulating `70–200` players joining within `30s`, polling `/api/state` every `3s`, and submitting answers against the Vercel + Turso deployment — confirm smooth response times with zero `5xx` errors.

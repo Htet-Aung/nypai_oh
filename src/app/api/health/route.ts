@@ -1,12 +1,13 @@
-import { sqlite } from "@/db";
+import { tursoClient } from "@/db";
 import { jsonError, jsonOk } from "@/lib/utils/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const row = sqlite.prepare("SELECT 1 AS ok").get() as { ok: number } | undefined;
-    if (!row || row.ok !== 1) {
+    const res = await tursoClient.execute("SELECT 1 AS ok");
+    const okVal = Number(res.rows[0]?.ok);
+    if (okVal !== 1) {
       return jsonError("DB_UNHEALTHY", "Database health check failed", 500);
     }
 
@@ -16,6 +17,6 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Health check error:", error);
-    return jsonError("DB_ERROR", "Unable to reach SQLite database", 500);
+    return jsonError("DB_ERROR", "Unable to reach Turso/libSQL database", 500);
   }
 }

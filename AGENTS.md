@@ -5,7 +5,7 @@ Welcome! This repository houses **Discovery Quest**, the interactive mobile-firs
 Before generating, refactoring, or planning any code, **read the canonical specs in `docs/`**:
 
 1. **[docs/PRD.md](./docs/PRD.md)** — Event schedule (`45m` sessions), user journeys, all 6 SIT courses (`C43`, `C54`, `C35`, `C85`, `C36`, `C24`), AI hint cap logic, 4-digit Player ID verification, and scope rules.
-2. **[docs/TSD.md](./docs/TSD.md)** — Locked-in tech stack, exact folder layout, Drizzle + SQLite (WAL) schema, auth/role matrix (`player`, `booth`, `admin`), REST API contracts, `@google/genai` code patterns, and pluggable mini-game contracts.
+2. **[docs/TSD.md](./docs/TSD.md)** — Locked-in tech stack, exact folder layout, Drizzle + Turso (`@libsql/client`) schema, auth/role matrix (`player`, `booth`, `admin`), REST API contracts, `@google/genai` code patterns, and pluggable mini-game contracts.
 3. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — Phased build order, parallel developer/agent file-ownership matrix, seed blueprint, and verification checklist.
 
 ---
@@ -14,7 +14,8 @@ Before generating, refactoring, or planning any code, **read the canonical specs
 
 * **Framework:** Next.js `15+` (App Router) + React `19` + TypeScript `5` (`strict: true`)
 * **Styling & UI:** Tailwind CSS `v4` + `lucide-react` + `qrcode.react`
-* **Database:** Local SQLite via `better-sqlite3` + `drizzle-orm` + `drizzle-kit` (stored at `./data/quest.db`, **WAL mode enabled**)
+* **Database:** Turso / libSQL via `@libsql/client` + `drizzle-orm` + `drizzle-kit` (defaults to local `file:./data/quest.db` in dev, hosted Turso `libsql://` in Vercel production)
+* **Hosting:** Vercel (Free Hobby tier) + Turso (Free tier)
 * **Validation & IDs:** `zod` + `nanoid`
 * **AI SDK:** `@google/genai` (`>= 3.5.0`) using the stable **`v1` Interactions API** (`ai.interactions.create(...)`)
 * **Default AI Model:** `process.env.GEMINI_MODEL || "gemini-4-hydrogen"` *(or `"gemini-3.5-flash-lite"` for ultra-high throughput)*
@@ -23,7 +24,7 @@ Before generating, refactoring, or planning any code, **read the canonical specs
 ### Strictly Forbidden Packages & Patterns
 * **NEVER** install or import `@google/generative-ai` (deprecated legacy SDK) or call `getGenerativeModel()`.
 * **NEVER** use deprecated Gemini model IDs (`gemini-1.5-*`, `gemini-2.0-*`, `gemini-2.5-*`). Always default to `gemini-4-hydrogen` (or `gemini-3.5-flash-lite`).
-* **NEVER** introduce Prisma, external Postgres/Supabase/Firebase dependencies, Redux, or heavy CSS component frameworks unless explicitly requested by the user.
+* **NEVER** introduce `better-sqlite3` native C++ addons (breaks Vercel serverless builds), Prisma, external Postgres/Supabase/Firebase dependencies, Redux, or heavy CSS component frameworks unless explicitly requested by the user.
 
 ---
 
@@ -56,8 +57,9 @@ Before generating, refactoring, or planning any code, **read the canonical specs
    * `ADMIN_PASSWORD` grants `role = 'admin'` (full `/admin/*` access).
    * `BOOTH_PIN` grants `role = 'booth'` (restricted strictly to `/admin/verify` and 4-digit Player ID lookup/claim endpoints so Lucky Draw helpers cannot accidentally end a live session or edit clues).
 
-7. **SQLite WAL Singleton:**
-   * Always import `db` from `src/db/index.ts` (configured with `journal_mode = WAL`, `busy_timeout = 5000`, `foreign_keys = ON`, and `globalThis` caching in dev) and keep `serverExternalPackages: ['better-sqlite3']` in `next.config.ts`.
+7. **Turso / libSQL Async Client Singleton:**
+   * Always import `db` (and `tursoClient` for raw health pings) from `src/db/index.ts` (configured with `@libsql/client` + `drizzle-orm/libsql` and `globalThis` caching in dev) and keep `serverExternalPackages: ['@libsql/client']` in `next.config.ts`.
+   * All Drizzle queries (`await db.select()...`, `await db.insert()...`, `await db.transaction(async (tx) => ...)`) are **asynchronous** — always `await` them, and always use `tx` (never top-level `db`) inside `db.transaction`.
 
 ---
 
@@ -66,4 +68,4 @@ Before generating, refactoring, or planning any code, **read the canonical specs
 * **Mobile-First Player UX:** Design `/`, `/play`, `/play/clues/[clueId]`, and `/play/summary` primarily for `360px–430px` phone screens in bright indoor campus lighting. All interactive buttons/inputs must have touch height `>= 44px` and prevent double-submit during spotty 4G transitions.
 * **Standardized API Envelope:** Every `/api/*` route returns `{ ok: true, data: ... }` or `{ ok: false, error: { code: "...", message: "...", retryAfterMs?: number } }`.
 * **Parallel Track Discipline:** When working on a specific track from [docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md#4-parallel-developer--agent-tracks--file-ownership-matrix), do not edit files owned by another active track without coordinating first.
-* **Production Server on Event Day:** Always verify builds with `npm run build` — live Open House sessions run on `npm run start` (never `npm run dev`).
+* **Production Build & Vercel Deployment:** Always verify builds with `npm run build` — live Open House sessions run on **Vercel + Turso** (never `npm run dev`).
