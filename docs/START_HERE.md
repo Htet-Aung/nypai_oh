@@ -55,35 +55,34 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 ---
 
-## 4. What's Already Built & Working So Far (Now on `main`)
+## 4. What's Already Built & Working So Far (on `feat/admin-and-booth` / `main`)
 
-Everything built so far is merged onto **`main`** (you can pull `main` and branch off it, or work directly on `main`—just coordinate file ownership). You or your AI agent can also run `git log --stat -n 5` to inspect the exact commits.
+Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), and Track C Admin v2 (`T-11`, `T-12`)** are implemented and verified on **`feat/admin-and-booth`** (ready for morning review before merging into `main`). You can run `git log --stat -n 5` to inspect the exact commits.
 
-### Already Implemented & Working Today (v1 Baseline)
-1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack:**
-   * `src/db/index.ts` (`@libsql/client` supporting local `file:./data/quest.db` and remote Turso `libsql://`), `next.config.ts`, `drizzle.config.ts`, `src/env.ts`, and `/api/health`.
-2. **Dual-Role Staff Auth & Route Protection:**
+### Already Implemented & Working Today
+1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
+   * `src/db/index.ts` (`@libsql/client` supporting local `file:./data/quest.db` and remote Turso `libsql://`), `next.config.ts`, `drizzle.config.ts`, `src/env.ts`, `eslint.config.mjs`, and `/api/health`.
+2. **v2 Core Foundation (`T-05`):**
+   * Complete 13-table v2 Drizzle schema (`src/db/schema.ts`), v2 API/question/party-game contracts (`src/types/api.ts`, `src/types/question.ts`, `src/types/party-game.ts`), and pure deterministic engines (`src/lib/game/{timer-engine,scoring-engine,assignment-dealer,text-normalize,tier-engine}.ts`).
+   * Idempotent v2 seed (`src/db/seed.ts`): 6 SIT booths × 2 question variants each (`12` questions across `open_text` with rubrics, `short_text`, `mcq`, `drag_match`, `drag_order`), 4 v2 reward tiers, 2 sessions (`SIT27A` active with room cutoff & scoring config, `SIT27B` draft), and 4 demo players (`#1042`, `#2088`, `#3019`, `#4055`).
+3. **Dual-Role Staff Auth & Route Protection:**
    * `src/lib/auth/staff-auth.ts`, `src/middleware.ts`, and `/admin/login`.
    * `ADMIN_PASSWORD` grants full `admin` access; `BOOTH_PIN` grants `booth` role strictly restricted to `/admin/verify` and verification APIs.
-   * Local dev credentials (`.env.example`): `ADMIN_PASSWORD="nyp-sit-admin-change-me"` (fallback `nyp-sit-admin-dev` if `.env` unset) and `BOOTH_PIN="2027"`.
-3. **Full v1 Admin, Projector & Booth Verification Suite (UI + APIs):**
-   * **`/admin`** — Sessions dashboard & live telemetry (`SessionsDashboard.tsx`, `/api/admin/sessions/**`).
-   * **`/admin/config`** — Clues & Reward Tiers visual editors (`CluesEditor.tsx`, `TiersEditor.tsx`, `/api/admin/clues/**`, `/api/admin/tiers`).
-   * **`/admin/logs`** — Searchable Participants, Submissions, AI Messages & Audit Logs + UTF-8 BOM CSV exports + full JSON DB snapshot backup (`LogsDashboard.tsx`, `/api/admin/logs/**`, `/api/admin/backup`).
-   * **`/admin/projector`** — Fullscreen 16:9 Conference Room QR + Join Code + Countdown (`ProjectorDisplay.tsx`).
-   * **`/admin/verify`** — Fast 4-digit Player ID lookup, tier verification & Claim/Undo (`VerifyLookupWorkspace.tsx`, `/api/admin/verify/**`).
-4. **Ready-to-Test Seeded Demo Data (`npm run db:push` + `npm run db:seed`):**
-   * 6 SIT courses (`C43`, `C54`, `C35`, `C85`, `C36`, `C24`), 4 reward tiers, 2 demo sessions (`SIT27A` active, `LOBBY1` lobby), and 3 mock players (`#1042` Alex Tan Gold, `#2088` Priya Nair already claimed, `#3019` Ryan Lim over AI cap).
+4. **Track A — Quest Backend, Staggered Timers & Recovery APIs (`T-06`):**
+   * `src/lib/auth/player-auth.ts` (`dq_player_token` cookie + `X-Player-Token` header) and `src/lib/game/player-state.ts` (lazy expiration, `assignments: []` while `not_started`, zero secret leakage).
+   * `src/app/api/sessions/{join,recover,start,finish,logout}` (balanced variant dealing, `hardPlayCutoffAt` capping, 3-field & single-use `?recover=` recovery, `superseded` guard), `GET /api/state`, and `src/app/api/questions/[assignmentId]/{route,submit,flag}` with deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`) and a clean `pending_review` fallback for `open_text`.
+5. **Track C — Admin v2, Player Rescue, Booth/Rubric CMS & Verification Suite (`T-11`, `T-12`):**
+   * **`/admin`** — Room cutoff & return-location controls, live players table, Pause/Resume/Adjust timer, 1-Click Reconnect QR, and **Provision Fresh Rescue Run** (`remainingMinutes`, `seededPoints`, `seededSolvedCount`, `excludedBoothIds`, optional `supersedePlayerId`, audit log).
+   * **`/admin/config`** — Booths & Multi-Variant Question Pools + `open_text` Rubric CMS (`BoothQuestionCms.tsx`, `/api/admin/booths/**`, `/api/admin/questions/**`).
+   * **`/admin/grading`** — Session `scoringConfigJson` editor, Reward Tiers editor, and Flagged/Pending AI Grades Human-in-the-Loop override queue (`/api/admin/grading/**`, `/api/admin/tiers`).
+   * **`/admin/logs`** — Searchable v2 Participants, Submissions (w/ rubric & flags), AI Messages & Audit Logs + UTF-8 BOM CSV exports + 13-table JSON DB snapshot backup (`/api/admin/logs/**`, `/api/admin/backup`).
+   * **`/admin/projector`** — Fullscreen 16:9 Room TV with QR, Join Code, Return Room & Hard Cutoff countdown, live player counts, and live Party Game TV panel (`ProjectorDisplay.tsx`, `/api/admin/sessions/[sessionId]/projector`).
+   * **`/admin/verify`** — Fast 4-digit Player ID lookup with v2 points breakdown, tier evaluation, Claim (`admin | booth`) & Undo (`admin` only) (`VerifyLookupWorkspace.tsx`, `/api/admin/verify/**`).
 
-### What Is NOT Built Yet (Next Up for v2)
-* **Phase 1 (Do First):** Upgrade `src/db/schema.ts`, `src/types/**`, `src/db/seed.ts`, and `src/lib/game/**` from v1 to v2.
-* **Tracks A–E:**
-  * Participant APIs & Mobile Player UI (`/play/**`, `/api/state`, `/api/sessions/**`, `/api/questions/**`) — plus merging any incoming UI teammate PR cleanly (zero overlapping files with the existing admin code).
-  * Upgrading existing `/admin/**` & `/api/admin/**` to v2 (Staggered Room Cutoff controls, Player Pause/Rescue Run modal, Booth/Variant/Rubric CMS, Flagged Grades override queue).
-  * Gemini Responsible AI Grader & Anti-Spoiler Hints (`src/lib/ai/**`).
-  * Waiting-Room TV + Phone Party Games (*Death by AI* in `src/modules/party-games/`, `/play/party`, `/admin/party`).
-
-> **Important:** The existing files in `src/` reflect the **v1 schema and admin APIs**. **Phase 1** in [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) upgrades `src/db/schema.ts`, `src/types/**`, `src/db/seed.ts`, and core `src/lib/game/**` to v2 first so all parallel tracks (`A`–`E`) compile cleanly.
+### What Is NOT Built Yet (Next Up)
+* **Track B (`T-07`, `T-08`):** Mobile Player UI (`/`, `/play`, `/play/questions/[assignmentId]`, `/play/summary`, `useQuestState`, 5 touch-friendly quiz renderers).
+* **Track D (`T-09`, `T-10`):** Gemini Responsible AI Open-Text Grader (`src/lib/ai/grading-service.ts`, `open-text/evaluator.ts`) & Anti-Spoiler AI Hint Service (`/api/questions/[assignmentId]/hints`, `<AiHintDrawer />`).
+* **Track E (`T-13`, `T-14`):** Waiting-Room TV + Phone Party Games (*Death by AI* in `src/modules/party-games/`, `/play/party`, `/admin/party`).
 
 ---
 
@@ -104,13 +103,13 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 | ID | Task | Details & Kickoff Prompt | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-05`** | **Phase 1 — v2 Schema, DTOs, Core Engines & Seed** | Upgrade `src/db/schema.ts` (13 tables), `src/types/` (`api.ts`, `question.ts`, `party-game.ts`), `src/lib/game/` (`timer-engine.ts`, `scoring-engine.ts`, `assignment-dealer.ts`, `text-normalize.ts`, `tier-engine.ts`), and `src/db/seed.ts`. Use **`Prompt 1`** in [IMPLEMENTATION_PLAN.md §5](./IMPLEMENTATION_PLAN.md#5-ready-to-paste-kickoff-prompts-for-teammates-ai-agents). | **`Claimed by H (In Progress)`** *(Priority #1)* |
+| **`T-05`** | **Phase 1 — v2 Schema, DTOs, Core Engines & Seed** | Upgrade `src/db/schema.ts` (13 tables), `src/types/` (`api.ts`, `question.ts`, `party-game.ts`), `src/lib/game/` (`timer-engine.ts`, `scoring-engine.ts`, `assignment-dealer.ts`, `text-normalize.ts`, `tier-engine.ts`), and `src/db/seed.ts`. Use **`Prompt 1`** in [IMPLEMENTATION_PLAN.md §5](./IMPLEMENTATION_PLAN.md#5-ready-to-paste-kickoff-prompts-for-teammates-ai-agents). | **`Done (H)`** |
 
 ### C. Quest Backend & Mobile Player UI
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | **`Claimed by H (In Progress)`** |
+| **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | **`Done (H)`** |
 | **`T-07`** | **Track B (Part 1) — Mobile Player UI Base (`/`, `/play`, `/play/summary`)** | Initial mobile participant UI shell & join/play/summary screens. | **`Claimed by B (In Progress — pushing initial UI soon)`** |
 | **`T-08`** | **Track B (Part 2) — Player UI v2 Upgrade & 5 Touch-Friendly Quiz Renderers** | Integrate B's push with `T-05`: Pre-Start Ready Screen (Start-Soon warning, Return Room, hidden clues), `useQuestState` personal timer, `open_text` (w/ draft autosave), `short_text`, `mcq`, `drag_match` (drag + tap-to-pair), `drag_order` (drag + up/down buttons), Explainable Score ("Why I got this score") + Flag button, Return Pass → `/play/party`. *Needs `T-05` + `T-07`.* Use **`Prompt B`**. | **`Claimed by B (Next after initial UI push)`** |
 
@@ -125,8 +124,8 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-11`** | **Track C (Part 1) — Admin Live Ops & Player Rescue Console** | Upgrade `/admin` & `/api/admin/sessions/**` for room cutoff controls, live players table, Pause/Resume/Adjust timer, 1-click Reconnect QR, and **Provision Fresh Rescue Run** (pre-seeded points/solved count, excluded booths, custom remaining mins like `14m`, audit log). *Needs `T-05`.* Use **`Prompt C`**. | **`Claimed by H (In Progress)`** |
-| **`T-12`** | **Track C (Part 2) — Booth/Variant/Rubric CMS, Flagged Grades Override & Verify v2** | Upgrade `/admin/config` (booths + multi-variant pools + rubrics), build `/admin/grading` (Scoring Config + flagged/pending grades Human-in-the-Loop override), update `/admin/verify`, `/admin/logs`, and `/admin/projector` TV mount. *Needs `T-05`.* Use **`Prompt C`**. | **`Claimed by H (In Progress)`** |
+| **`T-11`** | **Track C (Part 1) — Admin Live Ops & Player Rescue Console** | Upgrade `/admin` & `/api/admin/sessions/**` for room cutoff controls, live players table, Pause/Resume/Adjust timer, 1-click Reconnect QR, and **Provision Fresh Rescue Run** (pre-seeded points/solved count, excluded booths, custom remaining mins like `14m`, audit log). *Needs `T-05`.* Use **`Prompt C`**. | **`Done (H)`** |
+| **`T-12`** | **Track C (Part 2) — Booth/Variant/Rubric CMS, Flagged Grades Override & Verify v2** | Upgrade `/admin/config` (booths + multi-variant pools + rubrics), build `/admin/grading` (Scoring Config + flagged/pending grades Human-in-the-Loop override), update `/admin/verify`, `/admin/logs`, and `/admin/projector` TV mount. *Needs `T-05`.* Use **`Prompt C`**. | **`Done (H)`** |
 
 ### F. Waiting-Room Live Party Minigames (TV + Phones)
 
