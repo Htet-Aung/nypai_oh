@@ -1,6 +1,7 @@
 import type { RewardTierDTO, TierEvaluationResult } from "@/types/api";
 
 export interface EvaluateTierInput {
+  totalPoints: number;
   solvedBeforeCutoffCount: number;
   aiAssistedCluesCount: number;
   tiers: RewardTierDTO[];
@@ -12,6 +13,7 @@ export interface EvaluateTierInput {
  * matching rule wins.
  */
 export function evaluatePlayerTier({
+  totalPoints,
   solvedBeforeCutoffCount,
   aiAssistedCluesCount,
   tiers,
@@ -26,24 +28,30 @@ export function evaluatePlayerTier({
   const currentTier =
     activeTiers.find(
       (tier) =>
+        totalPoints >= tier.minPoints &&
         solvedBeforeCutoffCount >= tier.minCluesSolved &&
         aiAssistedCluesCount <= tier.maxAiAssistedClues
     ) ?? null;
 
-  // Find the lowest-bar better tier (higher priority than current) whose AI cap
-  // the player still qualifies for, so the UI can show "X more clues for <Tier>".
+  // Find the closest higher-priority tier whose AI cap the player still satisfies.
   const betterEligibleTiers = activeTiers.filter((tier) => {
     const isHigherPriority = currentTier ? tier.priority > currentTier.priority : true;
+    const needsProgress =
+      tier.minPoints > totalPoints || tier.minCluesSolved > solvedBeforeCutoffCount;
     return (
       isHigherPriority &&
-      tier.minCluesSolved > solvedBeforeCutoffCount &&
+      needsProgress &&
       aiAssistedCluesCount <= tier.maxAiAssistedClues
     );
   });
 
-  // Pick the closest upcoming milestone (smallest minCluesSolved among better tiers)
-  betterEligibleTiers.sort((a, b) => a.minCluesSolved - b.minCluesSolved);
+  // Pick the immediate next tier above currentTier (lowest priority among better tiers)
+  betterEligibleTiers.sort((a, b) => a.priority - b.priority);
   const nextTier = betterEligibleTiers[0] ?? null;
+
+  const pointsNeededForNextTier = nextTier
+    ? Math.max(0, nextTier.minPoints - totalPoints)
+    : null;
 
   const cluesNeededForNextTier = nextTier
     ? Math.max(0, nextTier.minCluesSolved - solvedBeforeCutoffCount)
@@ -52,6 +60,7 @@ export function evaluatePlayerTier({
   return {
     currentTier,
     nextTier,
+    pointsNeededForNextTier,
     cluesNeededForNextTier,
     topTierMaxAiClues,
     isEligibleForAnyTier: currentTier !== null,
