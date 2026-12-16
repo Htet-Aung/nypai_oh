@@ -1,12 +1,15 @@
 # AGENTS.md — AI Coding Agent Instructions (`nypai_oh`)
 
-Welcome! This repository houses **Discovery Quest**, the interactive mobile-first Cluedo/scavenger hunt web application for **Nanyang Polytechnic (NYP) School of Information Technology (SIT) Open House 2027**, built by the **NYP AI** team.
+Welcome! This repository houses **Discovery Quest**, the interactive mobile-first Cluedo/scavenger hunt and waiting-room party game web application for **Nanyang Polytechnic (NYP) School of Information Technology (SIT) Open House 2027**, built by the **NYP AI** team.
 
-Before generating, refactoring, or planning any code, **read the canonical specs in `docs/`**:
+Before generating, refactoring, or planning any code, **read the canonical v2 specs in order**:
 
-1. **[docs/PRD.md](./docs/PRD.md)** — Event schedule (`45m` sessions), user journeys, all 6 SIT courses (`C43`, `C54`, `C35`, `C85`, `C36`, `C24`), AI hint cap logic, 4-digit Player ID verification, and scope rules.
-2. **[docs/TSD.md](./docs/TSD.md)** — Locked-in tech stack, exact folder layout, Drizzle + Turso (`@libsql/client`) schema, auth/role matrix (`player`, `booth`, `admin`), REST API contracts, `@google/genai` code patterns, and pluggable mini-game contracts.
-3. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — Phased build order, parallel developer/agent file-ownership matrix, seed blueprint, and verification checklist.
+1. **[docs/START_HERE.md](./docs/START_HERE.md)** — Onboarding summary, v1 → v2 delta, confirmed vs. TBD decisions, and current branch status.
+2. **[docs/PRD.md](./docs/PRD.md)** — Product Requirements Document (v2.0): staggered self-started runs, hard room return cutoff, SIT booth question pools, 4-layer recovery & Admin Rescue, explainable LLM grading & Responsible AI scoring math, and Waiting-Room TV + phone party games (*Death by AI*).
+3. **[docs/TSD.md](./docs/TSD.md)** — Technical Specification & Architecture Design Document (**TSD / ADD v2.0**): locked-in tech stack, canonical directory layout, Drizzle + Turso (`@libsql/client`) schema, auth/role matrix (`player`, `booth`, `admin`), REST API contracts, `@google/genai` grading/hint patterns, and pluggable question & party-game contracts.
+4. **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** — v1 → v2 migration map, Phase 1 foundation deliverables, parallel developer/agent tracks (`A`–`E`) file-ownership matrix, kickoff prompts, and verification checklist.
+
+> **Current Migration Note:** Existing code in `src/` on `main` reflects **v1** schema and Admin APIs (`clues` / `reward_tiers` / shared session timer). **Phase 1** in `docs/IMPLEMENTATION_PLAN.md` upgrades `src/db/schema.ts`, `src/types/**`, `src/db/seed.ts`, and core `src/lib/game/**` to v2 before Tracks `A`–`E` build on top of it.
 
 ---
 
@@ -28,36 +31,45 @@ Before generating, refactoring, or planning any code, **read the canonical specs
 
 ---
 
-## 2. Seven Non-Negotiable Architectural Invariants
+## 2. Eight Non-Negotiable Architectural Invariants (v2)
 
-1. **Server-Authoritative Time Only:**
-   * All timestamps in SQLite are Unix epoch milliseconds (`integer`).
-   * Every submission check **must** compare server `Date.now() <= session.endsAt` while `session.status === 'active'`.
+1. **Server-Authoritative Per-Player Time & Hard Room Cutoff:**
+   * All timestamps in SQLite/libSQL are Unix epoch milliseconds (`integer`).
+   * A player's timer starts **only** when they tap Start (`runStatus = 'running'`, `runStartedAt = now`), and `runEndsAt = min(now + allocatedDurationMs, session.hardPlayCutoffAt)` (unless an Admin explicitly overrides/rescues).
+   * While `runStatus === 'not_started'`, `GET /api/state` **must** return `clues: []` (questions remain hidden until the player starts).
+   * Players **cannot pause** their own timer. Only an Admin can pause (`pausedRemainingMs`), resume, or adjust a player's timer.
+   * Every submission check **must** compare server `Date.now() <= player.runEndsAt` while `player.runStatus === 'running'` and `session.status === 'active'`.
    * Client countdown timers **must** compute `clockOffsetMs = serverNow - Date.now()` from `GET /api/state` so skewed phone clocks never break the timer.
 
 2. **Column-Level Secret Isolation (Zero DevTools Cheating):**
-   * `clues.secretConfigJson` (accepted answers, correct MCQ option IDs, booth PINs, grading rubrics) and `clues.aiHintContext` are **server-only**.
-   * **Never** pass raw `clues` table rows directly to client components or public `/api/state` / `/api/clues/[clueId]` responses — always map through explicit public DTO sanitizers.
+   * `questions.secretConfigJson` (accepted answers, correct MCQ option IDs, drag-match/order solutions, LLM grading rubrics, and `boothReferenceFacts`) and `questions.aiHintContext` are **server-only**.
+   * **Never** pass raw `questions` table rows directly to client components or public `/api/state` or `/api/questions/[assignmentId]` responses — always map through explicit public DTO sanitizers.
 
-3. **Per-Clue AI Hint Accounting (Not Per-Message):**
-   * `ai_hint_usages` has a `UNIQUE(player_id, clue_id)` constraint.
-   * Unlocking AI hints on a clue requires explicit confirmation (`confirmUnlock: true` on first use) and counts as **`1` AI-assisted clue** regardless of follow-up hint messages on that same clue.
-   * Mandatory AI interactions inside course mini-games (e.g., `C43` *"Death by AI"* `ai_scenario` module) use `channel = 'scenario'` and **must never** insert into `ai_hint_usages` or penalize the player's prize tier.
+3. **Anti-Copying Booth Question Pools (`booths` → `questions` → `player_assignments`):**
+   * Each physical SIT booth has a **pool of multiple question variants** (`questions.boothId`).
+   * When a player joins (or is provisioned via Admin rescue), the server assigns **at most 1 variant per active booth** into `player_assignments` using balanced distribution across variants and a deterministic per-player booth order shuffle (`clueOrderJson` / `sortOrder`), preventing group copying and booth crowding.
 
-4. **Deterministic Scoring & Anti-Injection Defense:**
-   * Prize tier calculation (`src/lib/game/tier-engine.ts`) is 100% deterministic backend TypeScript evaluated against `reward_tiers`.
-   * Never allow an LLM prompt to directly mutate player scores or grant reward tiers.
+4. **Responsible AI Grading & Deterministic Scoring Separation:**
+   * Open-ended (`open_text`) answers are evaluated by Gemini (`@google/genai >= 3.5.0`) against structured per-question rubrics (`boothReferenceFacts` + weighted criteria + depth bands), returning **structured JSON only** (`criteriaScores[]` with `evidenceQuote` & `reason`, `depthBand`, `flags`, `playerFeedback`, `improvementTip`).
+   * **Never** allow an LLM to compute final quest points, time bonuses, hint penalties, or reward tiers. Deterministic backend TypeScript (`src/lib/game/scoring-engine.ts` + `src/lib/game/tier-engine.ts`) performs **all** arithmetic from `sessions.scoringConfigJson`.
+   * Wrap student input in XML delimiters (`<student_answer>...</student_answer>`) against prompt injection, never penalize Singlish/minor typos/bullet formatting, store full `gradingAuditJson`, display transparent "Why I got this score" breakdowns to players with a "Flag for Facilitator" option, support Admin Human-in-the-Loop score overrides, and degrade gracefully to `pending_review` if Gemini times out.
    * In `hint-service.ts`, pass `system_instruction` and `generation_config` on **every** `ai.interactions.create()` call (they are interaction-scoped in `@google/genai >= 3.0`), and scrub exact secret answers (`>= 3` chars) from AI hint replies before returning them.
 
-5. **Pluggable Clue / Mini-Game Boundary (`src/modules/clues/`):**
-   * Course mini-games live exclusively under `src/modules/clues/<type>/` (`schema.ts`, `evaluator.ts`, `<Name>ClueView.tsx`) and register in `registry.ts` + `server-evaluators.ts`.
-   * Adding or modifying a course mini-game **must not** require editing session lifecycle, timer, auth, or booth verification code.
+5. **Per-Question AI Hint Accounting & Non-Penalizing Party Games:**
+   * `ai_hint_usages` has a `UNIQUE(player_id, question_id)` constraint.
+   * Unlocking AI hints on a question requires explicit confirmation (`confirmUnlock: true` on first use) and counts as **`1` AI-assisted question** regardless of follow-up hint messages on that same question.
+   * Waiting-room party minigames (such as *Death by AI*) log AI turns with `channel = 'party_game'` and **must never** insert into `ai_hint_usages` or penalize the player's quest score.
 
-6. **Dual-Role Staff Security (`admin` vs. `booth`):**
-   * `ADMIN_PASSWORD` grants `role = 'admin'` (full `/admin/*` access).
-   * `BOOTH_PIN` grants `role = 'booth'` (restricted strictly to `/admin/verify` and 4-digit Player ID lookup/claim endpoints so Lucky Draw helpers cannot accidentally end a live session or edit clues).
+6. **Admin Technical Rescue & Full Auditability:**
+   * Support 4-layer disconnect recovery: cookie + `localStorage` dual persistence, 3-field self-recover, Admin 1-click reconnect QR, and **Admin Fresh Rescue Run** (`POST /api/admin/sessions/[sessionId]/rescue-player`) with pre-seeded `seededPoints` / `seededSolvedCount`, optional `excludedBoothIds`, custom `remainingMinutes` (e.g., `14`), optional link to supersede the broken player record, and mandatory audit reason.
+   * Every Admin timer mutation, player pause/resume, rescue run, grade override, and prize claim **must** write an `audit_logs` record inside the operation.
 
-7. **Turso / libSQL Async Client Singleton:**
+7. **Dual Pluggable Module Boundaries & Dual-Role Staff Security:**
+   * Mobile quiz formats live exclusively under `src/modules/questions/<type>/` (`schema.ts`, `evaluator.ts`, `<Name>QuestionView.tsx`) and register in `registry.ts` + `server-evaluators.ts`.
+   * Waiting-room TV+phone party games live exclusively under `src/modules/party-games/<slug>/` (`schema.ts`, `engine.ts`, `TvView.tsx`, `PhoneView.tsx`) and register in the party-game registry — soft player-count recommendations only, **never** hard lockouts unless literally impossible (`0` players).
+   * `ADMIN_PASSWORD` grants `role = 'admin'` (full `/admin/*` access). `BOOTH_PIN` grants `role = 'booth'` (restricted strictly to `/admin/verify` and 4-digit Player ID lookup/claim endpoints).
+
+8. **Turso / libSQL Async Client Singleton:**
    * Always import `db` (and `tursoClient` for raw health pings) from `src/db/index.ts` (configured with `@libsql/client` + `drizzle-orm/libsql` and `globalThis` caching in dev) and keep `serverExternalPackages: ['@libsql/client']` in `next.config.ts`.
    * All Drizzle queries (`await db.select()...`, `await db.insert()...`, `await db.transaction(async (tx) => ...)`) are **asynchronous** — always `await` them, and always use `tx` (never top-level `db`) inside `db.transaction`.
 
@@ -65,7 +77,7 @@ Before generating, refactoring, or planning any code, **read the canonical specs
 
 ## 3. UI, API & Git Conventions
 
-* **Mobile-First Player UX:** Design `/`, `/play`, `/play/clues/[clueId]`, and `/play/summary` primarily for `360px–430px` phone screens in bright indoor campus lighting. All interactive buttons/inputs must have touch height `>= 44px` and prevent double-submit during spotty 4G transitions.
+* **Mobile-First Player UX:** Design `/`, `/play`, `/play/questions/[assignmentId]`, `/play/summary`, and `/play/party` primarily for `360px–430px` phone screens in bright indoor campus lighting. All interactive buttons/inputs must have touch height `>= 44px`, prevent double-submit during spotty 4G transitions, and provide **tap-to-pair / up-down button fallbacks** alongside drag gestures for `drag_match` and `drag_order` on iOS/Android Safari/Chrome.
 * **Standardized API Envelope:** Every `/api/*` route returns `{ ok: true, data: ... }` or `{ ok: false, error: { code: "...", message: "...", retryAfterMs?: number } }`.
 * **Parallel Track Discipline:** When working on a specific track from [docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md#4-parallel-developer--agent-tracks--file-ownership-matrix), do not edit files owned by another active track without coordinating first.
 * **Production Build & Vercel Deployment:** Always verify builds with `npm run build` — live Open House sessions run on **Vercel + Turso** (never `npm run dev`).
