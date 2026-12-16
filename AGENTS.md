@@ -37,7 +37,7 @@ Before generating, refactoring, or planning any code, **read the canonical v2 sp
 1. **Server-Authoritative Per-Player Time & Hard Room Cutoff:**
    * All timestamps in SQLite/libSQL are Unix epoch milliseconds (`integer`).
    * A player's timer starts **only** when they tap Start (`runStatus = 'running'`, `runStartedAt = now`), and `runEndsAt = min(now + allocatedDurationMs, session.hardPlayCutoffAt)` (unless an Admin explicitly overrides/rescues).
-   * While `runStatus === 'not_started'`, `GET /api/state` **must** return `clues: []` (questions remain hidden until the player starts).
+   * While `runStatus === 'not_started'`, `GET /api/state` **must** return `assignments: []` (questions remain hidden until the player starts).
    * Players **cannot pause** their own timer. Only an Admin can pause (`pausedRemainingMs`), resume, or adjust a player's timer.
    * Every submission check **must** compare server `Date.now() <= player.runEndsAt` while `player.runStatus === 'running'` and `session.status === 'active'`.
    * Client countdown timers **must** compute `clockOffsetMs = serverNow - Date.now()` from `GET /api/state` so skewed phone clocks never break the timer.
@@ -48,7 +48,7 @@ Before generating, refactoring, or planning any code, **read the canonical v2 sp
 
 3. **Anti-Copying Booth Question Pools (`booths` → `questions` → `player_assignments`):**
    * Each physical SIT booth has a **pool of multiple question variants** (`questions.boothId`).
-   * When a player joins (or is provisioned via Admin rescue), the server assigns **at most 1 variant per active booth** into `player_assignments` using balanced distribution across variants and a deterministic per-player booth order shuffle (`clueOrderJson` / `sortOrder`), preventing group copying and booth crowding.
+   * When a player joins (or is provisioned via Admin rescue), the server assigns **at most 1 variant per active booth** into `player_assignments` using balanced distribution across variants and a deterministic per-player booth order shuffle (`player_assignments.displayOrder`), preventing group copying and booth crowding.
 
 4. **Responsible AI Grading & Deterministic Scoring Separation:**
    * Open-ended (`open_text`) answers are evaluated by Gemini (`@google/genai >= 3.5.0`) against structured per-question rubrics (`boothReferenceFacts` + weighted criteria + depth bands), returning **structured JSON only** (`criteriaScores[]` with `evidenceQuote` & `reason`, `depthBand`, `flags`, `playerFeedback`, `improvementTip`).

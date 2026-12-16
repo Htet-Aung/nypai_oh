@@ -109,7 +109,7 @@ Use this table to confirm that **both the backend route and frontend caller actu
 
 ### Track A: Quest Backend & Recovery (`T-06`)
 - [ ] Dual-layer player auth reads `dq_player_token` cookie and falls back to `X-Player-Token` header.
-- [ ] `GET /api/state` returns `assignments: []` / `clues: []` while `player.runStatus === 'not_started'`.
+- [ ] `GET /api/state` returns `assignments: []` while `player.runStatus === 'not_started'`.
 - [ ] `POST /api/sessions/start` caps `runEndsAt = min(now + playerDurationMinutes * 60_000, hardPlayCutoffAt)` and returns `403 PLAY_CUTOFF_PASSED` if already past `hardPlayCutoffAt`.
 - [ ] `POST /api/questions/[assignmentId]/submit` rejects `TIME_EXPIRED`, `RUN_PAUSED`, `RUN_ENDED`, and `ALREADY_REDEEMED`, and enforces wrong-attempt cooldowns.
 - [ ] Deterministic evaluators for `short_text`, `mcq`, `drag_match`, and `drag_order` are registered in `src/modules/questions/server-evaluators.ts`.

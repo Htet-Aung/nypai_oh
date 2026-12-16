@@ -161,7 +161,7 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 Want your AI assistant (Antigravity, Claude Code, Cursor, Windsurf, Copilot) to understand the whole project so you can ask it anything? Paste this first:
 
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md completely.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md completely.
 Summarize the v2 architecture, current repo state, and wait for me to tell you which phase or track (Phase 1 or Track A/B/C/D/E) we are working on before editing any code.
 ```
 

@@ -6,7 +6,7 @@
 | **Document Role** | Combined Technical Specification & Architecture Design Document (**TSD / ADD**) |
 | **Architecture** | Monolithic Full-Stack Next.js 15+ App Router (Vercel Serverless) + Managed Turso (`@libsql/client`) + Gemini `v1` Interactions API |
 | **Target Runtime** | Node.js `>= 20.x` LTS (verified compatible with Node `24.x`) on Vercel & Local Dev |
-| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [PRD.md](./PRD.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) |
+| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [PRD.md](./PRD.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) · [VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md) |
 
 ---
 
@@ -79,7 +79,8 @@ nypai_oh/
 │   ├── START_HERE.md                # Single onboarding & handoff guide
 │   ├── PRD.md                       # Product Requirements Document (v2.0)
 │   ├── TSD.md                       # Technical Specification & ADD (this file, v2.0)
-│   └── IMPLEMENTATION_PLAN.md       # Migration map, Phase 1, Tracks A-E, kickoff prompts
+│   ├── IMPLEMENTATION_PLAN.md       # Migration map, Phase 1, Tracks A-E, kickoff prompts
+│   └── VERIFICATION_CHECKLIST.md    # Technical Definition of Done & API/page contract audit
 └── src/
     ├── env.ts                       # Zod-validated env loader
     ├── middleware.ts                # Protects /admin/* and /api/admin/* ('admin' vs 'booth')
@@ -596,7 +597,7 @@ Let a session have `playerDurationMinutes` ($D_{\text{default}}$) and optional `
      * `"capped"` if `session.hardPlayCutoffAt !== null && serverNow > latestFullRunStartAt`
      * `"soon"` if `latestFullRunStartAt !== null && latestFullRunStartAt - serverNow <= 10 * 60_000`
      * `"none"` otherwise.
-   * **Security Rule:** While `runStatus === 'not_started'`, `GET /api/state` returns `clues: []` (questions are withheld).
+   * **Security Rule:** While `runStatus === 'not_started'`, `GET /api/state` returns `assignments: []` (questions are withheld).
 
 2. **When Player Taps Start (`POST /api/sessions/start`):**
    ```ts
@@ -641,10 +642,10 @@ All routes return `{ ok: true, data: T }` or `{ ok: false, error: { code, messag
 | Method & Path | Role | Purpose |
 | :--- | :--- | :--- |
 | `POST /api/admin/auth/login` | Public | Matches `ADMIN_PASSWORD` (`admin`) or `BOOTH_PIN` (`booth`). |
-| `GET / POST /api/admin/sessions` & `PATCH /api/admin/sessions/[id]` | `admin` | Create/update room session (`returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, `scoringConfigJson`, `status`). |
-| `GET /api/admin/sessions/[id]/projector` | `admin` | Room TV feed: session QR data, countdown to `hardPlayCutoffAt` / `returnByAt`, player counts (`notStarted`, `running`, `inWaitingRoom`), **plus** live `activePartyGame` state when running! |
-| `GET /api/admin/sessions/[id]/players` | `admin` | Searchable list of players with live remaining ms, `runStatus`, solved count, points, rescue flags. |
-| `POST /api/admin/sessions/[id]/rescue-player` | `admin` | **Fresh Rescue Run:** `{ nickname, remainingMinutes, seededPoints, seededSolvedCount, excludedBoothIds?, supersedePlayerId?, respectHardCutoff?, reason }`. |
+| `GET / POST /api/admin/sessions` & `PATCH /api/admin/sessions/[sessionId]` | `admin` | Create/update room session (`returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, `scoringConfigJson`, `status`). |
+| `GET /api/admin/sessions/[sessionId]/projector` | `admin` | Room TV feed: session QR data, countdown to `hardPlayCutoffAt` / `returnByAt`, player counts (`notStarted`, `running`, `inWaitingRoom`), **plus** live `activePartyGame` state when running! |
+| `GET /api/admin/sessions/[sessionId]/players` | `admin` | Searchable list of players with live remaining ms, `runStatus`, solved count, points, rescue flags. |
+| `POST /api/admin/sessions/[sessionId]/rescue-player` | `admin` | **Fresh Rescue Run:** `{ nickname, remainingMinutes, seededPoints, seededSolvedCount, excludedBoothIds?, supersedePlayerId?, respectHardCutoff?, reason }`. |
 | `PATCH /api/admin/players/[playerId]/timer` | `admin` | `{ action: 'pause' \| 'resume' \| 'adjust', deltaMinutes?, reason }`. |
 | `POST /api/admin/players/[playerId]/reconnect-token` | `admin` | Generates 1-click `recoverUrl` + QR payload. |
 | `GET / POST / PATCH / DELETE /api/admin/booths` & `/questions` | `admin` | Full CMS for booths & multi-variant question pools (validating `publicConfig` + `secretConfig` schemas). |
@@ -795,7 +796,7 @@ export async function gradeOpenTextWithExplainability(params: {
 ```
 
 **Fallback & Safety Rules:**
-* Wrap the Gemini call in an `10s` `AbortController` timeout. On error/timeout, save submission with `gradingStatus: "pending_review"`, `flagStatus: "ai_low_confidence"`, and tell the player *"Your answer is saved! AI grading is busy—a facilitator will review it shortly."*
+* Wrap the Gemini call in a `10s` `AbortController` timeout. On error/timeout, save submission with `gradingStatus: "pending_review"`, `flagStatus: "ai_low_confidence"`, and tell the player *"Your answer is saved! AI grading is busy—a facilitator will review it shortly."*
 * Compute `qualityScore` ($q_i$) **deterministically in TypeScript** from `criteriaScores` × `rubricCriteria[k].weight` (clamped to `[0, 1]`), never trusting any LLM-invented total.
 * Allow players to re-submit to improve a low `open_text` score (unless max attempts reached or session expired); keep the **highest earned score** for that `assignmentId`.
 

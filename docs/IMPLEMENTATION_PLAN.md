@@ -3,7 +3,7 @@
 | Metadata | Details |
 | :--- | :--- |
 | **Purpose** | Baseline audit, v1 → v2 refactoring map, Phase 1 foundation steps, 5 conflict-free parallel developer tracks (`A`–`E`), copy-paste AI agent prompts, and UAT verification checklist |
-| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [PRD.md](./PRD.md) · [TSD.md](./TSD.md) |
+| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [PRD.md](./PRD.md) · [TSD.md](./TSD.md) · [VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md) |
 
 ---
 
@@ -96,68 +96,72 @@ Strictly edit **only** files owned by your track so teammates can merge cleanly:
 
 ### Prompt 1 — Phase 1: v2 Foundation (Run First on `main`)
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md completely.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md completely.
 Execute Phase 1 (v2 Foundation) on a clean branch from main (or directly on main if coordinated):
 1. Upgrade src/db/schema.ts to the complete 13-table v2 schema in docs/TSD.md §4 (booths, questions, playerAssignments, staggered personal timers, explainable grading/flags, partyGames/Rounds/Entries, auditLogs).
 2. Upgrade src/types/api.ts and create src/types/question.ts + src/types/party-game.ts matching docs/TSD.md §7-10.
 3. Implement src/lib/game/timer-engine.ts, scoring-engine.ts, assignment-dealer.ts, text-normalize.ts, and update tier-engine.ts.
 4. Update src/db/seed.ts with 6 SIT booths (C43, C54, C35, C85, C36, C24), 2+ distinct question variants per booth (covering open_text with rubrics, short_text, mcq, drag_match, drag_order), 4 reward tiers, and demo session SIT27A.
-Verify npm run db:push and npm run db:seed succeed cleanly.
+Before finishing, audit against Universal Tech Gate & Task T-05 in docs/VERIFICATION_CHECKLIST.md (including double-running db:seed and running typecheck/lint/build).
 ```
 
 ### Prompt A — Track A: Quest Backend & Recovery APIs
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md.
 You are assigned to Track A. Only modify files listed under Track A in docs/IMPLEMENTATION_PLAN.md §4.
 Implement:
 1. Dual-layer player auth (cookie + X-Player-Token) and recovery (3-field joinCode+playerCode+nickname AND single-use magic recoverToken).
-2. POST /api/sessions/join (balanced variant dealing + shuffled booth order, runStatus='not_started'), POST /api/sessions/start (locks personal timer capped by hardPlayCutoffAt), POST /api/sessions/finish, and GET /api/state (hides clues when not_started; lazy-expires past runEndsAt).
+2. POST /api/sessions/join (balanced variant dealing + shuffled booth order, runStatus='not_started'), POST /api/sessions/start (locks personal timer capped by hardPlayCutoffAt), POST /api/sessions/finish, and GET /api/state (returns assignments: [] when not_started; lazy-expires past runEndsAt).
 3. GET /api/questions/[assignmentId] (never leaks secretConfigJson or aiHintContext), POST /submit (time-locked, cooldowns, deterministic evaluators for short_text/mcq/drag_match/drag_order, delegates open_text to grading-service, scores via scoring-engine.ts), and POST /flag.
-Verify npm run typecheck and npm run build pass.
+Before finishing, audit every endpoint against Universal Tech Gate, §3.1, and Task T-06 in docs/VERIFICATION_CHECKLIST.md and verify npm run typecheck, lint, and build pass.
 ```
 
 ### Prompt B — Track B: Mobile Player UI & 5 Question Renderers
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md.
 You are assigned to Track B. Only modify files listed under Track B in docs/IMPLEMENTATION_PLAN.md §4.
 Build a high-contrast mobile-first UI (360px-430px, >=44px touch targets, zero horizontal overflow):
 1. src/hooks/use-quest-state.ts with serverNow clockOffsetMs sync, 250ms personal countdown, and 3s jittered polling + visibilitychange refresh.
 2. P1 Join/Resume/Recover/Magic-QR (/), P2 Pre-Start Ready Screen (/play when not_started — hides clues, displays Return Room, Start-Soon warning, and Start button), P3 Active Hub (/play when running/paused — personal timer, points, return reminder, shuffled booth cards).
 3. P4 Question Screen (/play/questions/[assignmentId]) with pluggable <QuestionRenderer /> for open_text (w/ localStorage draft autosave), short_text, mcq, drag_match (drag + tap-to-pair fallback!), and drag_order (drag + up/down buttons fallback!), plus Explainable Score Card ("Why I got this score" + "Flag for Facilitator") and slot for Track D's <AiHintDrawer />.
 4. P5 Summary & Return Pass (/play/summary) with Return Room banner, 4-digit ID, points breakdown, course takeaways, and "Join Waiting-Room Games" CTA.
+Before finishing, audit against Universal Tech Gate, §3.1, and Tasks T-07/T-08 in docs/VERIFICATION_CHECKLIST.md.
 ```
 
 ### Prompt C — Track C: Admin v2, Player Rescue & Rubric CMS
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md.
 You are assigned to Track C. Only modify files listed under Track C in docs/IMPLEMENTATION_PLAN.md §4.
 Upgrade the existing v1 Admin Dashboard & APIs to v2:
 1. Room Ops & Cutoff Controls: configure returnRoomLocation, returnByAt, walkBackBufferMinutes, playerDurationMinutes, and scoringConfigJson.
 2. Live Players & 4-Layer Rescue Console: view all players' runStatus, remaining timers, solved count, points; Pause/Resume/Adjust timer; 1-click Reconnect QR modal; and Provision Fresh Rescue Run modal (nickname, seededPoints, seededSolvedCount, excludedBoothIds, custom remainingMinutes e.g. 14, optional supersede old player, audit reason -> returns scannable QR).
 3. Booths, Multi-Variant Question Pools & Rubric CMS (/admin/config) supporting all 5 question types including open_text boothReferenceFacts & weighted criteria.
 4. Flagged AI Grades Review Queue (/admin/grading) with Human-in-the-Loop score override + audit note, and updated /admin/verify + /admin/projector (mounting PartyTvShell when activePartyGame exists).
+Before finishing, audit against Universal Tech Gate, §3.2, and Tasks T-11/T-12 in docs/VERIFICATION_CHECKLIST.md.
 ```
 
 ### Prompt D — Track D: Gemini Responsible AI Grader & Hint Engine
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md.
 You are assigned to Track D. Only modify files listed under Track D in docs/IMPLEMENTATION_PLAN.md §4.
 CRITICAL: Use ONLY @google/genai (>=3.5.0) with ai.interactions.create() and model gemini-4-hydrogen (via GEMINI_MODEL). NEVER use @google/generative-ai or gemini-1.5/2.0/2.5.
 Implement:
 1. src/lib/ai/grading-service.ts using response_format { type: "text", mime_type: "application/json", schema: ... }, <student_answer> XML fences, Singlish/typo fairness rules, quote-backed criteriaScores, 10s timeout fallback to pending_review, and full gradingAuditJson logging.
 2. src/modules/questions/open-text/evaluator.ts calling grading-service.ts and returning normalized qualityScore q_i (never computing final quest points inside the LLM).
 3. src/lib/ai/hint-service.ts, rate-limit.ts, /api/questions/[assignmentId]/hints, and <AiHintDrawer /> with first-use confirmation gate, per-question ai_hint_usages tracking, and exact-answer regex redaction.
+Before finishing, audit against Universal Tech Gate and Tasks T-09/T-10 in docs/VERIFICATION_CHECKLIST.md.
 ```
 
 ### Prompt E — Track E: Waiting-Room TV + Phone Party Games (*Death by AI*)
 ```text
-Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENTATION_PLAN.md.
+Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, docs/IMPLEMENTATION_PLAN.md, and docs/VERIFICATION_CHECKLIST.md.
 You are assigned to Track E. Only modify files listed under Track E in docs/IMPLEMENTATION_PLAN.md §4.
 Use @google/genai (>=3.5.0) ai.interactions.create() with gemini-4-hydrogen.
 Implement:
 1. src/modules/party-games/ registry + phase state machine (prompting -> submitting -> judging -> reveal -> voting -> results) and 2s polling hook src/hooks/use-party-state.ts.
 2. Game #1: Death by AI (src/modules/party-games/death-by-ai/) with curated/AI SIT crisis prompts, phone survival input & crowd voting (/play/party), batch Gemini judging in src/lib/ai/party-judge.ts (channel='party_game', zero quest penalty!), and dramatic TV spotlight reveal view.
 3. Facilitator Party Control Panel (/admin/party + /api/admin/party) showing live waiting headcount, soft recommended player-count labels with NO hard lockouts, and optional bonus-points toggle (default off).
+Before finishing, audit against Universal Tech Gate, §3, and Task T-13 in docs/VERIFICATION_CHECKLIST.md.
 ```
 
 ### Later Template — Adding Real SIT Booth Questions (Once Details Arrive)

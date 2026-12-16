@@ -7,7 +7,7 @@
 | **Organizing Team** | NYP AI (for School of Information Technology, Nanyang Polytechnic) |
 | **Stakeholders** | NYP AI Lecturer, Mr Bobby & NYP SIT Open House 2027 Committee |
 | **Status** | v2.0 Locked Architecture — Ready for Phase 1 & Parallel Build |
-| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [TSD.md](./TSD.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) |
+| **Companion Docs** | [START_HERE.md](./START_HERE.md) · [AGENTS.md](../AGENTS.md) · [TSD.md](./TSD.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) · [VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md) |
 
 ---
 
@@ -261,7 +261,7 @@ While early finishers wait back in the starting room before prize awarding, the 
 ### Core Design Principles
 * **Facilitator-Controlled, Zero Hard Lockouts:** The Admin Dashboard displays how many players are back/waiting, plus each game's **soft recommended player range** (e.g., *"Recommended: 4–40 players"*). The facilitator can launch **any** game regardless of current headcount unless literally impossible (`0` players joined).
 * **No Slop, Real Interaction:** Games are designed for genuine social laughs and audience participation on the shared TV screen rather than generic solo trivia spam.
-* **Stack Compatibility:** Games use turn/phase-based state machines (`lobby` → `prompting` → `submitting` → `judging` → `reveal` → `voting` → `leaderboard`) powered cleanly by Vercel Serverless + Turso polling (`2s`).
+* **Stack Compatibility:** Games use turn/phase-based state machines (`prompting` → `submitting` → `judging` → `reveal` → `voting` → `results`) powered cleanly by Vercel Serverless + Turso polling (`2s`).
 * **Points Policy:** Default **0 quest points** (pure fun while waiting); optionally configurable small bonus points if the committee decides later.
 
 ### Confirmed Game #1: *Death by AI* (Waiting-Room TV + Phone Edition)
