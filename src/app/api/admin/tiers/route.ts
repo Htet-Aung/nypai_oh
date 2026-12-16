@@ -16,8 +16,9 @@ const tierInputSchema = z.object({
   description: z.string().trim().min(1, "Tier description is required").max(300),
   badgeColor: z.enum(["gold", "silver", "bronze", "emerald", "slate"]),
   priority: z.coerce.number().int().min(0).max(10000),
-  minCluesSolved: z.coerce.number().int().min(1).max(100),
-  maxAiAssistedClues: z.coerce.number().int().min(0).max(999),
+  minPoints: z.coerce.number().int().min(0).max(100000).default(0),
+  minCluesSolved: z.coerce.number().int().min(0).max(100).default(0),
+  maxAiAssistedClues: z.coerce.number().int().min(0).max(999).default(99),
   isActive: z.boolean(),
 });
 
@@ -70,6 +71,7 @@ export async function PUT(request: NextRequest) {
       description: tier.description,
       badgeColor: tier.badgeColor,
       priority: tier.priority,
+      minPoints: tier.minPoints,
       minCluesSolved: tier.minCluesSolved,
       maxAiAssistedClues: tier.maxAiAssistedClues,
       isActive: tier.isActive,

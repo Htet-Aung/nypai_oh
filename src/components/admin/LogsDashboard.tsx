@@ -17,7 +17,7 @@ import type {
   AdminSessionSummaryDTO,
   AdminSubmissionLogDTO,
 } from "@/types/api";
-import { AiChannelBadge } from "@/components/admin/Badge";
+import { AiChannelBadge, PlayerRunStatusBadge } from "@/components/admin/Badge";
 import { adminFetch, formatDateTime } from "@/components/admin/admin-fetch";
 
 type LogTab = "participants" | "submissions" | "ai" | "audit";
@@ -94,7 +94,7 @@ export function LogsDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Logs &amp; Reporting</h1>
           <p className="text-sm text-slate-600">
-            Inspect live participant progress, submission attempts, Gemini AI usage, staff audit logs, and export UTF-8 CSVs.
+            Inspect v2 participant scores, submission rubric audits, AI hints/grading/party transcripts, staff audit logs, UTF-8 CSVs, and full 13-table JSON snapshots.
           </p>
         </div>
 
@@ -103,8 +103,8 @@ export function LogsDashboard() {
             href="/api/admin/backup"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
-            <DatabaseBackup className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-            Download DB Snapshot
+            <DatabaseBackup className="h-4 w-4 text-blue-600" aria-hidden="true" />
+            13-Table DB Snapshot
           </a>
 
           <a
@@ -142,13 +142,16 @@ export function LogsDashboard() {
       </div>
 
       {errorMsg ? (
-        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900"
+        >
           {errorMsg}
         </div>
       ) : null}
 
       {/* Filter & Tab Controls */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
             role="tablist"
@@ -220,7 +223,7 @@ export function LogsDashboard() {
                 htmlFor="logs-search"
                 className="mb-1 block text-xs font-bold uppercase text-slate-600"
               >
-                Search (Player ID, Nickname, Course, Prompt)
+                Search (Player ID, Nickname, Course, Action)
               </label>
               <input
                 id="logs-search"
@@ -231,7 +234,7 @@ export function LogsDashboard() {
                   setSearch(val);
                   if (!val.trim()) setAppliedSearch("");
                 }}
-                placeholder="e.g. 1042, Alex, C54, FIREWALL..."
+                placeholder="e.g. 1042, Alex, C54, PLAYER_RESCUE_RUN..."
                 className="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm"
               />
             </div>
@@ -273,17 +276,17 @@ export function LogsDashboard() {
           </div>
         ) : tab === "participants" ? (
           <table className="w-full border-collapse text-left text-sm">
-            <caption className="sr-only">Participant progress and redemption records</caption>
+            <caption className="sr-only">Participant progress and score records</caption>
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 text-xs font-bold uppercase text-slate-600">
               <tr>
                 <th scope="col" className="px-4 py-3">Player ID</th>
                 <th scope="col" className="px-4 py-3">Nickname</th>
-                <th scope="col" className="px-4 py-3">Session</th>
+                <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Points</th>
                 <th scope="col" className="px-4 py-3">Solved</th>
-                <th scope="col" className="px-4 py-3">AI Clues</th>
+                <th scope="col" className="px-4 py-3">AI Hints</th>
                 <th scope="col" className="px-4 py-3">Calculated Tier</th>
                 <th scope="col" className="px-4 py-3">Redeemed</th>
-                <th scope="col" className="px-4 py-3">Joined At</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -292,8 +295,16 @@ export function LogsDashboard() {
                   <th scope="row" className="px-4 py-3 font-mono font-bold text-slate-900">
                     #{row.playerCode}
                   </th>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{row.nickname}</td>
-                  <td className="px-4 py-3 text-slate-600">{row.sessionName}</td>
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-slate-900">{row.nickname}</p>
+                    <p className="text-xs text-slate-500">{row.sessionName}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <PlayerRunStatusBadge status={row.runStatus} />
+                  </td>
+                  <td className="px-4 py-3 font-mono font-bold text-blue-700">
+                    {row.totalPoints}
+                  </td>
                   <td className="px-4 py-3 font-bold text-emerald-700">
                     {row.solvedBeforeCutoffCount}
                   </td>
@@ -316,9 +327,6 @@ export function LogsDashboard() {
                       <span className="text-xs text-slate-400">Unclaimed</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
-                    {formatDateTime(row.joinedAt)}
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -330,10 +338,10 @@ export function LogsDashboard() {
               <tr>
                 <th scope="col" className="px-4 py-3">Time</th>
                 <th scope="col" className="px-4 py-3">Player</th>
-                <th scope="col" className="px-4 py-3">Station</th>
-                <th scope="col" className="px-4 py-3">Attempt</th>
-                <th scope="col" className="px-4 py-3">Result</th>
-                <th scope="col" className="px-4 py-3">Cutoff</th>
+                <th scope="col" className="px-4 py-3">Booth &amp; Prompt</th>
+                <th scope="col" className="px-4 py-3">Grading</th>
+                <th scope="col" className="px-4 py-3">Points</th>
+                <th scope="col" className="px-4 py-3">Flag</th>
                 <th scope="col" className="px-4 py-3">Payload</th>
               </tr>
             </thead>
@@ -350,28 +358,32 @@ export function LogsDashboard() {
                     <span className="mr-1.5 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-xs font-bold text-white">
                       {row.courseCode}
                     </span>
-                    <span className="text-slate-700">{row.clueTitle}</span>
+                    <span className="font-medium text-slate-800">{row.promptTitle}</span>
+                    <span className="ml-1.5 font-mono text-xs text-slate-500">
+                      ({row.questionType} #{row.attemptNumber})
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-center font-mono">#{row.attemptNumber}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 text-xs">
                     {row.isCorrect ? (
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Correct
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {row.gradingStatus}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                        <XCircle className="h-4 w-4" aria-hidden="true" /> Wrong
+                        <XCircle className="h-4 w-4" aria-hidden="true" /> {row.gradingStatus}
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs">
-                    {row.beforeCutoff ? (
-                      <span className="font-semibold text-emerald-700">Before</span>
-                    ) : (
-                      <span className="font-semibold text-rose-700">Late</span>
-                    )}
+                  <td className="px-4 py-3 font-mono text-xs font-bold text-slate-900">
+                    {row.pointsAwarded} pts (q={row.qualityScore.toFixed(2)})
                   </td>
-                  <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-slate-600" title={row.submittedPayloadJson}>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                    {row.flagStatus}
+                  </td>
+                  <td
+                    className="max-w-xs truncate px-4 py-3 font-mono text-xs text-slate-600"
+                    title={row.submittedPayloadJson}
+                  >
                     {row.submittedPayloadJson}
                   </td>
                 </tr>
@@ -380,7 +392,7 @@ export function LogsDashboard() {
           </table>
         ) : tab === "ai" ? (
           <table className="w-full border-collapse text-left text-sm">
-            <caption className="sr-only">Gemini AI hint and scenario messages</caption>
+            <caption className="sr-only">Gemini AI hint, grading, and party messages</caption>
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 text-xs font-bold uppercase text-slate-600">
               <tr>
                 <th scope="col" className="px-4 py-3">Time</th>
@@ -399,10 +411,17 @@ export function LogsDashboard() {
                     {formatDateTime(row.createdAt)}
                   </td>
                   <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
-                    <span className="font-mono">#{row.playerCode}</span> {row.playerNickname}
+                    {row.playerCode ? (
+                      <>
+                        <span className="font-mono">#{row.playerCode}</span>{" "}
+                        {row.playerNickname}
+                      </>
+                    ) : (
+                      <span className="text-slate-500">Batch / Room</span>
+                    )}
                   </th>
                   <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                    {row.courseCode}
+                    {row.courseCode ?? "—"}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <AiChannelBadge channel={row.channel} />
@@ -449,7 +468,10 @@ export function LogsDashboard() {
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">
                     {row.targetId ?? "—"}
                   </td>
-                  <td className="max-w-md truncate px-4 py-3 font-mono text-xs text-slate-600" title={row.detailsJson}>
+                  <td
+                    className="max-w-md truncate px-4 py-3 font-mono text-xs text-slate-600"
+                    title={row.detailsJson}
+                  >
                     {row.detailsJson}
                   </td>
                 </tr>

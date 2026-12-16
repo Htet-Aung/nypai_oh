@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { requireStaffRole } from "@/lib/auth/staff-auth";
 import { jsonError, jsonOk } from "@/lib/utils/http";
-import { syncExpiredSessions } from "@/app/api/admin/_lib/helpers";
+import { syncExpiredPlayerRuns } from "@/app/api/admin/_lib/helpers";
 import {
   queryAiMessagesLog,
   queryAuditLog,
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const now = Date.now();
-  await syncExpiredSessions(now);
+  await syncExpiredPlayerRuns(now);
 
   const tabParam = (request.nextUrl.searchParams.get("tab") ?? "participants") as LogTab;
   if (!VALID_TABS.has(tabParam)) {
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 
   let allItems: unknown[];
   if (tabParam === "participants") {
-    allItems = await queryParticipantsLog(sessionId, search);
+    allItems = await queryParticipantsLog(sessionId, search, now);
   } else if (tabParam === "submissions") {
     allItems = await querySubmissionsLog(sessionId, search);
   } else if (tabParam === "ai") {

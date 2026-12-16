@@ -4,8 +4,13 @@ import {
   aiHintUsages,
   aiMessages,
   auditLogs,
-  clues,
+  booths,
+  partyEntries,
+  partyGames,
+  partyRounds,
+  playerAssignments,
   players,
+  questions,
   rewardTiers,
   sessions,
   submissions,
@@ -28,60 +33,80 @@ export async function GET(request: NextRequest) {
   try {
     const [
       sessionsRows,
-      cluesRows,
+      boothsRows,
+      questionsRows,
       rewardTiersRows,
       playersRows,
+      playerAssignmentsRows,
       submissionsRows,
       aiHintUsagesRows,
       aiMessagesRows,
+      partyGamesRows,
+      partyRoundsRows,
+      partyEntriesRows,
       auditLogsRows,
     ] = await Promise.all([
       db.select().from(sessions),
-      db.select().from(clues),
+      db.select().from(booths),
+      db.select().from(questions),
       db.select().from(rewardTiers),
       db.select().from(players),
+      db.select().from(playerAssignments),
       db.select().from(submissions),
       db.select().from(aiHintUsages),
       db.select().from(aiMessages),
+      db.select().from(partyGames),
+      db.select().from(partyRounds),
+      db.select().from(partyEntries),
       db.select().from(auditLogs),
     ]);
 
     const counts = {
       sessions: sessionsRows.length,
-      clues: cluesRows.length,
+      booths: boothsRows.length,
+      questions: questionsRows.length,
       rewardTiers: rewardTiersRows.length,
       players: playersRows.length,
+      playerAssignments: playerAssignmentsRows.length,
       submissions: submissionsRows.length,
       aiHintUsages: aiHintUsagesRows.length,
       aiMessages: aiMessagesRows.length,
+      partyGames: partyGamesRows.length,
+      partyRounds: partyRoundsRows.length,
+      partyEntries: partyEntriesRows.length,
       auditLogs: auditLogsRows.length,
     };
 
     await writeAuditLog({
       actorRole: auth.session.role,
       action: "DB_BACKUP",
-      details: { format: "json_snapshot", counts },
+      details: { format: "json_snapshot", version: 2, counts },
       createdAt: now,
     });
 
     const snapshot = {
       exportedAt: new Date(now).toISOString(),
       exportedAtMs: now,
-      version: 1,
+      version: 2,
       counts,
       tables: {
         sessions: sessionsRows,
-        clues: cluesRows,
+        booths: boothsRows,
+        questions: questionsRows,
         rewardTiers: rewardTiersRows,
         players: playersRows,
+        playerAssignments: playerAssignmentsRows,
         submissions: submissionsRows,
         aiHintUsages: aiHintUsagesRows,
         aiMessages: aiMessagesRows,
+        partyGames: partyGamesRows,
+        partyRounds: partyRoundsRows,
+        partyEntries: partyEntriesRows,
         auditLogs: auditLogsRows,
       },
     };
 
-    const filename = `discovery-quest-snapshot-${formatTimestampForFilename(now)}.json`;
+    const filename = `discovery-quest-v2-snapshot-${formatTimestampForFilename(now)}.json`;
 
     return new NextResponse(JSON.stringify(snapshot, null, 2), {
       status: 200,

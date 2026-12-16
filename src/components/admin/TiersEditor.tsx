@@ -15,7 +15,8 @@ export function TiersEditor() {
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   // Simulator controls
-  const [simSolved, setSimSolved] = useState(6);
+  const [simPoints, setSimPoints] = useState(520);
+  const [simSolved, setSimSolved] = useState(5);
   const [simAi, setSimAi] = useState(2);
 
   const fetchTiers = useCallback(async () => {
@@ -37,11 +38,12 @@ export function TiersEditor() {
   const simResult = useMemo(
     () =>
       evaluatePlayerTier({
+        totalPoints: simPoints,
         solvedBeforeCutoffCount: simSolved,
         aiAssistedCluesCount: simAi,
         tiers,
       }),
-    [simSolved, simAi, tiers]
+    [simPoints, simSolved, simAi, tiers]
   );
 
   function addTier() {
@@ -54,8 +56,9 @@ export function TiersEditor() {
         description: "Describe the prize qualification rule.",
         badgeColor: "emerald",
         priority: Math.max(10, minPriority - 10),
-        minCluesSolved: 3,
-        maxAiAssistedClues: 6,
+        minPoints: 200,
+        minCluesSolved: 2,
+        maxAiAssistedClues: 99,
         isActive: true,
       },
     ]);
@@ -100,7 +103,7 @@ export function TiersEditor() {
         <div>
           <h2 className="text-lg font-bold text-slate-900">Configurable Reward Tiers</h2>
           <p className="text-sm text-slate-600">
-            Rules are evaluated in descending priority order; the highest-priority matching rule wins.
+            Rules are evaluated in descending priority order; the highest-priority rule matching points, solved count, and AI cap wins.
           </p>
         </div>
 
@@ -115,51 +118,69 @@ export function TiersEditor() {
       </div>
 
       {errorMsg ? (
-        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900"
+        >
           {errorMsg}
         </div>
       ) : null}
 
       {noticeMsg ? (
-        <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+        >
           {noticeMsg}
         </div>
       ) : null}
 
       {/* Live Tier Rule Simulator */}
-      <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5">
+      <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-indigo-950">
-              <Calculator className="h-4 w-4 text-indigo-700" aria-hidden="true" />
+            <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-blue-950">
+              <Calculator className="h-4 w-4 text-blue-700" aria-hidden="true" />
               Live Tier Rule Simulator
             </h3>
-            <p className="text-xs text-indigo-900/80">
-              Test your rules below before saving — uses the exact backend <code className="font-mono">evaluatePlayerTier()</code> engine.
+            <p className="text-xs text-blue-900/80">
+              Test your rules below before saving — uses the exact backend{" "}
+              <code className="font-mono">evaluatePlayerTier()</code> engine.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="text-xs font-bold text-indigo-950">
-              Clues Solved:
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-bold text-blue-950">
+              Total Points:
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                value={simPoints}
+                onChange={(e) => setSimPoints(Math.max(0, Number(e.target.value) || 0))}
+                className="ml-2 min-h-9 w-20 rounded-lg border border-blue-300 bg-white px-2 text-center text-sm font-bold"
+              />
+            </label>
+            <label className="text-xs font-bold text-blue-950">
+              Solved Booths:
               <input
                 type="number"
                 min={0}
                 max={20}
                 value={simSolved}
                 onChange={(e) => setSimSolved(Math.max(0, Number(e.target.value) || 0))}
-                className="ml-2 min-h-9 w-16 rounded-lg border border-indigo-300 bg-white px-2 text-center text-sm font-bold"
+                className="ml-2 min-h-9 w-16 rounded-lg border border-blue-300 bg-white px-2 text-center text-sm font-bold"
               />
             </label>
-            <label className="text-xs font-bold text-indigo-950">
-              AI-Assisted Clues:
+            <label className="text-xs font-bold text-blue-950">
+              AI Hints:
               <input
                 type="number"
                 min={0}
                 max={20}
                 value={simAi}
                 onChange={(e) => setSimAi(Math.max(0, Number(e.target.value) || 0))}
-                className="ml-2 min-h-9 w-16 rounded-lg border border-indigo-300 bg-white px-2 text-center text-sm font-bold"
+                className="ml-2 min-h-9 w-16 rounded-lg border border-blue-300 bg-white px-2 text-center text-sm font-bold"
               />
             </label>
             <div>
@@ -187,11 +208,14 @@ export function TiersEditor() {
           {tiers.map((tier, idx) => (
             <div
               key={tier.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <TierBadge tierName={tier.tierName || "Unnamed Tier"} color={tier.badgeColor} />
+                  <TierBadge
+                    tierName={tier.tierName || "Unnamed Tier"}
+                    color={tier.badgeColor}
+                  />
                   <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <input
                       type="checkbox"
@@ -216,7 +240,7 @@ export function TiersEditor() {
                 ) : null}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <div className="lg:col-span-2">
                   <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
                     Tier Name
@@ -248,16 +272,35 @@ export function TiersEditor() {
 
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
-                    Min Clues Solved
+                    Min Points
                   </label>
                   <input
                     type="number"
                     required
-                    min={1}
+                    min={0}
+                    max={100000}
+                    value={tier.minPoints}
+                    onChange={(e) =>
+                      updateTier(idx, { minPoints: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    className="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
+                    Min Booths Solved
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
                     max={100}
                     value={tier.minCluesSolved}
                     onChange={(e) =>
-                      updateTier(idx, { minCluesSolved: Number(e.target.value) || 1 })
+                      updateTier(idx, {
+                        minCluesSolved: Math.max(0, Number(e.target.value) || 0),
+                      })
                     }
                     className="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm"
                   />
@@ -274,7 +317,9 @@ export function TiersEditor() {
                     max={999}
                     value={tier.maxAiAssistedClues}
                     onChange={(e) =>
-                      updateTier(idx, { maxAiAssistedClues: Number(e.target.value) || 0 })
+                      updateTier(idx, {
+                        maxAiAssistedClues: Math.max(0, Number(e.target.value) || 0),
+                      })
                     }
                     className="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm"
                   />

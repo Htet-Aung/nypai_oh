@@ -7,7 +7,7 @@ import { requireStaffRole } from "@/lib/auth/staff-auth";
 import { jsonError, jsonOk } from "@/lib/utils/http";
 import {
   buildVerifyLookupForPlayer,
-  syncExpiredSessions,
+  syncExpiredPlayerRuns,
   writeAuditLog,
 } from "@/app/api/admin/_lib/helpers";
 
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   }
 
   const now = Date.now();
-  await syncExpiredSessions(now);
+  await syncExpiredPlayerRuns(now);
 
   const txResult = await db.transaction(async (tx): Promise<
     | { ok: false; code: string; message: string; status: number }
@@ -72,6 +72,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "claim") {
+      if (playerRow.runStatus === "superseded") {
+        return {
+          ok: false,
+          code: "PLAYER_SUPERSEDED",
+          message:
+            "This player record was superseded by an Admin Rescue Run and cannot claim prizes. Look up the new rescued 4-digit Player ID instead.",
+          status: 403,
+        };
+      }
+
       if (playerRow.redeemedAt !== null) {
         const claimedAtText = new Date(playerRow.redeemedAt).toLocaleTimeString();
         return {
@@ -113,6 +123,8 @@ export async function POST(request: NextRequest) {
           details: {
             playerCode: playerRow.playerCode,
             nickname: playerRow.nickname,
+            totalPoints: lookup.scoreBreakdown.totalPoints,
+            solvedBeforeCutoffCount: lookup.scoreBreakdown.solvedBeforeCutoffCount,
             tierName,
             note: cleanNote,
           },

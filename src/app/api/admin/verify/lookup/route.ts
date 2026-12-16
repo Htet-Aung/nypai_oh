@@ -7,7 +7,7 @@ import { jsonError, jsonOk } from "@/lib/utils/http";
 import {
   buildVerifyLookupForPlayer,
   pickDefaultSession,
-  syncExpiredSessions,
+  syncExpiredPlayerRuns,
 } from "@/app/api/admin/_lib/helpers";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,6 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const now = Date.now();
-  await syncExpiredSessions(now);
-
   const playerCode = (request.nextUrl.searchParams.get("playerCode") ?? "").trim();
   const requestedSessionId = (request.nextUrl.searchParams.get("sessionId") ?? "").trim();
 
@@ -51,6 +49,8 @@ export async function GET(request: NextRequest) {
       return jsonError("SESSION_NOT_FOUND", "Selected session was not found", 404);
     }
   }
+
+  await syncExpiredPlayerRuns(now, db, sessionId);
 
   const [playerRow] = await db
     .select({ id: players.id })

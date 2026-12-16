@@ -1,14 +1,16 @@
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db } from "@/db";
-import { players, sessions, submissions } from "@/db/schema";
+import { sessions } from "@/db/schema";
 import { env } from "@/env";
 import { requireStaffRole } from "@/lib/auth/staff-auth";
 import { jsonError, jsonOk } from "@/lib/utils/http";
 import type { ProjectorStateDTO } from "@/types/api";
 import {
+  buildActivePartyGameForSession,
+  computeSessionStats,
   pickDefaultSession,
-  syncExpiredSessions,
+  syncExpiredPlayerRuns,
   toPublicSessionDTO,
 } from "@/app/api/admin/_lib/helpers";
 
@@ -23,21 +25,32 @@ export async function GET(
 
   const { sessionId } = await context.params;
   const now = Date.now();
-  await syncExpiredSessions(now);
 
   let targetSession;
   if (sessionId === "latest") {
     const all = await db.select().from(sessions).orderBy(desc(sessions.createdAt));
     targetSession = pickDefaultSession(all);
     if (!targetSession) {
-      const payload: ProjectorStateDTO & { defaultPublicUrl: string } = {
+      const emptyPayload: ProjectorStateDTO & { defaultPublicUrl: string } = {
         serverNow: now,
         session: null,
-        joinedCount: 0,
-        totalSolvedSubmissions: 0,
+        telemetry: {
+          totalPlayers: 0,
+          notStartedCount: 0,
+          runningCount: 0,
+          pausedCount: 0,
+          endedCount: 0,
+          supersededCount: 0,
+          inWaitingRoomCount: 0,
+          redeemedCount: 0,
+          flaggedCount: 0,
+          pendingReviewCount: 0,
+        },
+        activePartyGame: null,
+        partyEntries: [],
         defaultPublicUrl: env.NEXT_PUBLIC_APP_URL,
       };
-      return jsonOk(payload);
+      return jsonOk(emptyPayload);
     }
   } else {
     const [found] = await db
@@ -51,35 +64,19 @@ export async function GET(
     }
   }
 
-  const [joinedRows, correctBeforeCutoffSubs] = await Promise.all([
-    db
-      .select({ id: players.id })
-      .from(players)
-      .where(eq(players.sessionId, targetSession.id)),
-    db
-      .select({
-        playerId: submissions.playerId,
-        clueId: submissions.clueId,
-      })
-      .from(submissions)
-      .where(
-        and(
-          eq(submissions.sessionId, targetSession.id),
-          eq(submissions.isCorrect, true),
-          eq(submissions.beforeCutoff, true)
-        )
-      ),
-  ]);
+  await syncExpiredPlayerRuns(now, db, targetSession.id);
 
-  const distinctSolved = new Set(
-    correctBeforeCutoffSubs.map((s) => `${s.playerId}::${s.clueId}`)
-  );
+  const [telemetry, partyState] = await Promise.all([
+    computeSessionStats(targetSession.id),
+    buildActivePartyGameForSession(targetSession.id),
+  ]);
 
   const payload: ProjectorStateDTO & { defaultPublicUrl: string } = {
     serverNow: now,
     session: toPublicSessionDTO(targetSession),
-    joinedCount: joinedRows.length,
-    totalSolvedSubmissions: distinctSolved.size,
+    telemetry,
+    activePartyGame: partyState.activePartyGame,
+    partyEntries: partyState.partyEntries,
     defaultPublicUrl: env.NEXT_PUBLIC_APP_URL,
   };
 
