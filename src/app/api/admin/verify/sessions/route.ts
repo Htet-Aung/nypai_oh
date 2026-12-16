@@ -6,7 +6,7 @@ import { requireStaffRole } from "@/lib/auth/staff-auth";
 import { jsonOk } from "@/lib/utils/http";
 import {
   pickDefaultSession,
-  syncExpiredSessions,
+  syncExpiredPlayerRuns,
   toPublicSessionDTO,
 } from "@/app/api/admin/_lib/helpers";
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const auth = await requireStaffRole(request, ["admin", "booth"]);
   if (!auth.ok) return auth.response;
 
-  await syncExpiredSessions();
+  await syncExpiredPlayerRuns();
 
   const allSessions = await db
     .select()

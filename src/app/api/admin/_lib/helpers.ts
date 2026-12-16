@@ -1,65 +1,93 @@
-import { and, asc, desc, eq, isNotNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/db";
 import {
   aiHintUsages,
   auditLogs,
-  clues,
+  booths,
+  partyEntries,
+  partyGames,
+  partyRounds,
+  playerAssignments,
   players,
+  questions,
   rewardTiers,
   sessions,
   submissions,
-  type ClueRow,
+  type BoothRow,
+  type PlayerAssignmentRow,
   type PlayerRow,
+  type QuestionRow,
   type RewardTierRow,
   type SessionRow,
+  type SubmissionRow,
 } from "@/db/schema";
+import { computePlayerScoreBreakdown } from "@/lib/game/scoring-engine";
 import { evaluatePlayerTier } from "@/lib/game/tier-engine";
+import { computePersonalRemainingMs } from "@/lib/game/timer-engine";
+import {
+  partyGameConfigSchema,
+  type ActivePartyGameSummaryDTO,
+  type DeathByAiVerdict,
+  type PartyEntryDTO,
+  type PartyGameConfig,
+  type PartyRoundDTO,
+} from "@/types/party-game";
+import {
+  parseScoringConfig,
+  type ExplainableFeedbackDTO,
+  type GradingAuditDTO,
+} from "@/types/question";
 import type {
-  AdminClueDTO,
+  AdminBoothDTO,
+  AdminGradingQueueItemDTO,
+  AdminPlayerSummaryDTO,
+  AdminQuestionDTO,
   PublicPlayerDTO,
   PublicSessionDTO,
   RewardTierDTO,
+  SessionTelemetryDTO,
   StaffRole,
   VerifyLookupDTO,
-  VerifyPlayerClueStatusDTO,
+  VerifyPlayerAssignmentStatusDTO,
 } from "@/types/api";
 
 export type DbExecutor =
   | typeof db
   | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export interface SessionTelemetryDTO {
-  totalJoined: number;
-  activeSolvers: number;
-  completedAllCount: number;
-  aiHintsTriggered: number;
-  redeemedCount: number;
-  tierBreakdown: Record<string, number>;
-}
+/**
+ * Lazy-expires running player timers whose personal runEndsAt has elapsed (+1s grace).
+ * Note: Sessions remain active until an Admin ends them so returning players can
+ * play waiting-room party games and claim prizes.
+ */
+export async function syncExpiredPlayerRuns(
+  now = Date.now(),
+  executor: DbExecutor = db,
+  sessionId?: string
+): Promise<void> {
+  const conditions = [
+    eq(players.runStatus, "running"),
+    isNotNull(players.runEndsAt),
+    lt(players.runEndsAt, now - 1000),
+  ];
+  if (sessionId) {
+    conditions.push(eq(players.sessionId, sessionId));
+  }
 
-export async function syncExpiredSessions(now = Date.now()): Promise<void> {
-  const activeRows = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.status, "active"),
-        isNotNull(sessions.endsAt),
-        lt(sessions.endsAt, now - 1000)
-      )
-    );
+  const expiredRows = await executor
+    .select({ id: players.id, runEndsAt: players.runEndsAt, finishedAt: players.finishedAt })
+    .from(players)
+    .where(and(...conditions));
 
-  for (const row of activeRows) {
-    const endedAtValue = row.endsAt ?? now;
-    await db
-      .update(sessions)
+  for (const row of expiredRows) {
+    await executor
+      .update(players)
       .set({
-        status: "ended",
-        endedAt: endedAtValue,
-        updatedAt: now,
+        runStatus: "ended",
+        finishedAt: row.finishedAt ?? row.runEndsAt ?? now,
       })
-      .where(and(eq(sessions.id, row.id), eq(sessions.status, "active")));
+      .where(and(eq(players.id, row.id), eq(players.runStatus, "running")));
   }
 }
 
@@ -97,15 +125,49 @@ export function safeParseJsonObject(raw: string): Record<string, unknown> {
   }
 }
 
+export function parseExplainableFeedback(raw: string): ExplainableFeedbackDTO {
+  const obj = safeParseJsonObject(raw);
+  return {
+    summary: typeof obj.summary === "string" ? obj.summary : "",
+    depthBand:
+      obj.depthBand === "off_topic" ||
+      obj.depthBand === "generic" ||
+      obj.depthBand === "specific" ||
+      obj.depthBand === "in_depth"
+        ? obj.depthBand
+        : undefined,
+    qualityScore: typeof obj.qualityScore === "number" ? obj.qualityScore : 0,
+    maxPoints: typeof obj.maxPoints === "number" ? obj.maxPoints : 100,
+    hintMultiplier: typeof obj.hintMultiplier === "number" ? obj.hintMultiplier : 1,
+    pointsAwarded: typeof obj.pointsAwarded === "number" ? obj.pointsAwarded : 0,
+    criteriaScores: Array.isArray(obj.criteriaScores)
+      ? (obj.criteriaScores as ExplainableFeedbackDTO["criteriaScores"])
+      : undefined,
+    improvementTip:
+      typeof obj.improvementTip === "string" ? obj.improvementTip : undefined,
+    explanationOnSolve:
+      typeof obj.explanationOnSolve === "string" ? obj.explanationOnSolve : undefined,
+    isPendingReview:
+      typeof obj.isPendingReview === "boolean" ? obj.isPendingReview : undefined,
+    isOverridden:
+      typeof obj.isOverridden === "boolean" ? obj.isOverridden : undefined,
+    adminOverrideNote:
+      typeof obj.adminOverrideNote === "string" ? obj.adminOverrideNote : null,
+  };
+}
+
 export function toPublicSessionDTO(row: SessionRow): PublicSessionDTO {
   return {
     id: row.id,
     name: row.name,
     joinCode: row.joinCode,
     status: row.status,
-    durationMinutes: row.durationMinutes,
-    startedAt: row.startedAt,
-    endsAt: row.endsAt,
+    returnRoomLocation: row.returnRoomLocation,
+    playerDurationMinutes: row.playerDurationMinutes,
+    walkBackBufferMinutes: row.walkBackBufferMinutes,
+    returnByAt: row.returnByAt,
+    hardPlayCutoffAt: row.hardPlayCutoffAt,
+    scoringConfig: parseScoringConfig(row.scoringConfigJson),
     endedAt: row.endedAt,
   };
 }
@@ -116,9 +178,21 @@ export function toPublicPlayerDTO(row: PlayerRow): PublicPlayerDTO {
     sessionId: row.sessionId,
     playerCode: row.playerCode,
     nickname: row.nickname,
-    joinedAt: row.joinedAt,
+    runStatus: row.runStatus,
+    allocatedDurationMs: row.allocatedDurationMs,
+    runStartedAt: row.runStartedAt,
+    runEndsAt: row.runEndsAt,
+    pausedAt: row.pausedAt,
+    pausedRemainingMs: row.pausedRemainingMs,
+    totalPausedMs: row.totalPausedMs,
+    finishedAt: row.finishedAt,
+    inWaitingRoom: row.inWaitingRoom,
+    seededPoints: row.seededPoints,
+    seededSolvedCount: row.seededSolvedCount,
+    waitingRoomBonusPoints: row.waitingRoomBonusPoints,
     redeemedAt: row.redeemedAt,
     redeemedTierName: row.redeemedTierName,
+    joinedAt: row.joinedAt,
   };
 }
 
@@ -129,13 +203,18 @@ export function toRewardTierDTO(row: RewardTierRow): RewardTierDTO {
     description: row.description,
     badgeColor: row.badgeColor,
     priority: row.priority,
+    minPoints: row.minPoints,
     minCluesSolved: row.minCluesSolved,
     maxAiAssistedClues: row.maxAiAssistedClues,
     isActive: row.isActive,
   };
 }
 
-export function toAdminClueDTO(row: ClueRow): AdminClueDTO {
+export function toAdminBoothDTO(
+  row: BoothRow,
+  questionCount = 0,
+  activeQuestionCount = 0
+): AdminBoothDTO {
   return {
     id: row.id,
     courseCode: row.courseCode,
@@ -144,13 +223,33 @@ export function toAdminClueDTO(row: ClueRow): AdminClueDTO {
     courseUrl: row.courseUrl,
     title: row.title,
     locationHint: row.locationHint,
+    sortOrder: row.sortOrder,
+    isActive: row.isActive,
+    questionCount,
+    activeQuestionCount,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function toAdminQuestionDTO(
+  row: QuestionRow,
+  booth?: { title: string; courseCode: string }
+): AdminQuestionDTO {
+  return {
+    id: row.id,
+    boothId: row.boothId,
+    boothTitle: booth?.title,
+    courseCode: booth?.courseCode,
+    variantLabel: row.variantLabel,
+    promptTitle: row.promptTitle,
     narrativeText: row.narrativeText,
     imageUrl: row.imageUrl,
-    clueType: row.clueType,
+    questionType: row.questionType,
+    maxPoints: row.maxPoints,
     publicConfig: safeParseJsonObject(row.publicConfigJson),
     secretConfig: safeParseJsonObject(row.secretConfigJson),
     aiHintContext: row.aiHintContext,
-    sortOrder: row.sortOrder,
     isActive: row.isActive,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -160,9 +259,8 @@ export function toAdminClueDTO(row: ClueRow): AdminClueDTO {
 export function pickDefaultSession(allSessions: SessionRow[]): SessionRow | null {
   if (allSessions.length === 0) return null;
   const rank: Record<SessionRow["status"], number> = {
-    active: 4,
-    ended: 3,
-    lobby: 2,
+    active: 3,
+    ended: 2,
     draft: 1,
   };
 
@@ -174,6 +272,124 @@ export function pickDefaultSession(allSessions: SessionRow[]): SessionRow | null
   });
 
   return sorted[0] ?? null;
+}
+
+export function buildAdminPlayerSummary(args: {
+  player: PlayerRow;
+  session: SessionRow;
+  assignments: PlayerAssignmentRow[];
+  submissions: SubmissionRow[];
+  aiHintQuestionIds: Set<string>;
+  tiers: RewardTierDTO[];
+  serverNow: number;
+}): AdminPlayerSummaryDTO {
+  const { player, session, assignments, submissions: playerSubs, aiHintQuestionIds, tiers, serverNow } = args;
+  const scoringConfig = parseScoringConfig(session.scoringConfigJson);
+
+  const scoreBreakdown = computePlayerScoreBreakdown({
+    player,
+    assignments: assignments.map((a) => ({
+      assignmentId: a.id,
+      questionId: a.questionId,
+      isExcludedByRescue: a.isExcludedByRescue,
+    })),
+    submissions: playerSubs.map((s) => ({
+      assignmentId: s.assignmentId,
+      gradingStatus: s.gradingStatus,
+      isCorrect: s.isCorrect,
+      qualityScore: s.qualityScore,
+      pointsAwarded: s.pointsAwarded,
+      adminOverridePoints: s.adminOverridePoints,
+      beforeCutoff: s.beforeCutoff,
+    })),
+    aiHintQuestionIds,
+    scoringConfig,
+    serverNow,
+  });
+
+  const tierEval = evaluatePlayerTier({
+    totalPoints: scoreBreakdown.totalPoints,
+    solvedBeforeCutoffCount: scoreBreakdown.solvedBeforeCutoffCount,
+    aiAssistedCluesCount: scoreBreakdown.aiAssistedCluesCount,
+    tiers,
+  });
+
+  const remainingMs = computePersonalRemainingMs({
+    runStatus: player.runStatus,
+    runEndsAt: player.runEndsAt,
+    pausedRemainingMs: player.pausedRemainingMs,
+    allocatedDurationMs: player.allocatedDurationMs,
+    serverNow,
+  });
+
+  return {
+    id: player.id,
+    sessionId: player.sessionId,
+    playerCode: player.playerCode,
+    nickname: player.nickname,
+    runStatus: player.runStatus,
+    allocatedDurationMs: player.allocatedDurationMs,
+    remainingMs,
+    runStartedAt: player.runStartedAt,
+    runEndsAt: player.runEndsAt,
+    pausedAt: player.pausedAt,
+    pausedRemainingMs: player.pausedRemainingMs,
+    totalPausedMs: player.totalPausedMs,
+    finishedAt: player.finishedAt,
+    inWaitingRoom: player.inWaitingRoom,
+    seededPoints: player.seededPoints,
+    seededSolvedCount: player.seededSolvedCount,
+    waitingRoomBonusPoints: player.waitingRoomBonusPoints,
+    supersededFromPlayerId: player.supersededFromPlayerId,
+    rescueReason: player.rescueReason,
+    solvedCount: scoreBreakdown.solvedBeforeCutoffCount,
+    totalAssignedBooths: scoreBreakdown.totalAssignedBooths,
+    totalPoints: scoreBreakdown.totalPoints,
+    aiAssistedCluesCount: scoreBreakdown.aiAssistedCluesCount,
+    currentTierName: tierEval.currentTier?.tierName ?? null,
+    redeemedAt: player.redeemedAt,
+    redeemedTierName: player.redeemedTierName,
+    joinedAt: player.joinedAt,
+    lastSeenAt: player.lastSeenAt,
+  };
+}
+
+export async function buildAdminPlayerSummaryById(
+  playerId: string,
+  now = Date.now(),
+  executor: DbExecutor = db
+): Promise<AdminPlayerSummaryDTO | null> {
+  const [playerRow] = await executor
+    .select()
+    .from(players)
+    .where(eq(players.id, playerId))
+    .limit(1);
+  if (!playerRow) return null;
+
+  const [sessionRows, assignmentRows, subRows, hintRows, tierRawRows] = await Promise.all([
+    executor.select().from(sessions).where(eq(sessions.id, playerRow.sessionId)).limit(1),
+    executor
+      .select()
+      .from(playerAssignments)
+      .where(eq(playerAssignments.playerId, playerRow.id))
+      .orderBy(asc(playerAssignments.displayOrder)),
+    executor.select().from(submissions).where(eq(submissions.playerId, playerRow.id)),
+    executor.select().from(aiHintUsages).where(eq(aiHintUsages.playerId, playerRow.id)),
+    executor.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
+  ]);
+
+  const sessionRow = sessionRows[0];
+  if (!sessionRow) return null;
+
+  return buildAdminPlayerSummary({
+    player: playerRow,
+    session: sessionRow,
+    assignments: assignmentRows,
+    submissions: subRows,
+    aiHintQuestionIds: new Set(hintRows.map((h) => h.questionId)),
+    tiers: tierRawRows.map(toRewardTierDTO),
+    serverNow: now,
+  });
 }
 
 export async function buildVerifyLookupForPlayer(
@@ -188,174 +404,405 @@ export async function buildVerifyLookupForPlayer(
     .limit(1);
   if (!playerRow) return null;
 
-  const [sessionRows, activeClues, tierRawRows, playerSubmissions, hintRows] =
-    await Promise.all([
-      executor
-        .select()
-        .from(sessions)
-        .where(eq(sessions.id, playerRow.sessionId))
-        .limit(1),
-      executor
-        .select()
-        .from(clues)
-        .where(eq(clues.isActive, true))
-        .orderBy(asc(clues.sortOrder), asc(clues.createdAt)),
-      executor.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
-      executor
-        .select()
-        .from(submissions)
-        .where(eq(submissions.playerId, playerRow.id)),
-      executor
-        .select()
-        .from(aiHintUsages)
-        .where(eq(aiHintUsages.playerId, playerRow.id)),
-    ]);
+  const [
+    sessionRows,
+    assignmentRows,
+    boothRows,
+    questionRows,
+    tierRawRows,
+    playerSubmissions,
+    hintRows,
+  ] = await Promise.all([
+    executor
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, playerRow.sessionId))
+      .limit(1),
+    executor
+      .select()
+      .from(playerAssignments)
+      .where(eq(playerAssignments.playerId, playerRow.id))
+      .orderBy(asc(playerAssignments.displayOrder)),
+    executor.select().from(booths),
+    executor.select().from(questions),
+    executor.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
+    executor
+      .select()
+      .from(submissions)
+      .where(eq(submissions.playerId, playerRow.id)),
+    executor
+      .select()
+      .from(aiHintUsages)
+      .where(eq(aiHintUsages.playerId, playerRow.id)),
+  ]);
 
   const sessionRow = sessionRows[0];
   if (!sessionRow) return null;
 
+  const scoringConfig = parseScoringConfig(sessionRow.scoringConfigJson);
   const tierRows = tierRawRows.map(toRewardTierDTO);
-  const hintClueIds = new Set(hintRows.map((h) => h.clueId));
-  const solvedBeforeCutoffIds = new Set<string>();
-  const latestCorrectAtByClue = new Map<string, number>();
-  const solvedAnyByClue = new Set<string>();
+  const hintQuestionIds = new Set(hintRows.map((h) => h.questionId));
+  const boothMap = new Map(boothRows.map((b) => [b.id, b]));
+  const questionMap = new Map(questionRows.map((q) => [q.id, q]));
 
-  for (const sub of playerSubmissions) {
-    if (!sub.isCorrect) continue;
-    solvedAnyByClue.add(sub.clueId);
-    const prev = latestCorrectAtByClue.get(sub.clueId);
-    if (prev === undefined || sub.createdAt < prev) {
-      latestCorrectAtByClue.set(sub.clueId, sub.createdAt);
-    }
-    if (sub.beforeCutoff) {
-      solvedBeforeCutoffIds.add(sub.clueId);
-    }
-  }
-
-  const solvedBeforeCutoffCount = solvedBeforeCutoffIds.size;
-  const aiAssistedCluesCount = hintClueIds.size;
+  const scoreBreakdown = computePlayerScoreBreakdown({
+    player: playerRow,
+    assignments: assignmentRows.map((a) => ({
+      assignmentId: a.id,
+      questionId: a.questionId,
+      isExcludedByRescue: a.isExcludedByRescue,
+    })),
+    submissions: playerSubmissions.map((s) => ({
+      assignmentId: s.assignmentId,
+      gradingStatus: s.gradingStatus,
+      isCorrect: s.isCorrect,
+      qualityScore: s.qualityScore,
+      pointsAwarded: s.pointsAwarded,
+      adminOverridePoints: s.adminOverridePoints,
+      beforeCutoff: s.beforeCutoff,
+    })),
+    aiHintQuestionIds: hintQuestionIds,
+    scoringConfig,
+    serverNow: now,
+  });
 
   const tierEvaluation = evaluatePlayerTier({
-    solvedBeforeCutoffCount,
-    aiAssistedCluesCount,
+    totalPoints: scoreBreakdown.totalPoints,
+    solvedBeforeCutoffCount: scoreBreakdown.solvedBeforeCutoffCount,
+    aiAssistedCluesCount: scoreBreakdown.aiAssistedCluesCount,
     tiers: tierRows,
   });
 
   let eligibilityStatus: VerifyLookupDTO["eligibilityStatus"] = "NOT_ELIGIBLE";
-  if (playerRow.redeemedAt !== null) {
+  if (playerRow.runStatus === "superseded") {
+    eligibilityStatus = "SUPERSEDED";
+  } else if (playerRow.redeemedAt !== null) {
     eligibilityStatus = "ALREADY_CLAIMED";
   } else if (tierEvaluation.isEligibleForAnyTier) {
     eligibilityStatus = "ELIGIBLE";
   }
 
-  const clueBreakdown: VerifyPlayerClueStatusDTO[] = activeClues.map((clue) => ({
-    clueId: clue.id,
-    courseCode: clue.courseCode,
-    title: clue.title,
-    isSolved: solvedAnyByClue.has(clue.id),
-    solvedBeforeCutoff: solvedBeforeCutoffIds.has(clue.id),
-    usedAiHint: hintClueIds.has(clue.id),
-    solvedAt: latestCorrectAtByClue.get(clue.id) ?? null,
-  }));
+  const subsByAssignment = new Map<string, SubmissionRow[]>();
+  for (const sub of playerSubmissions) {
+    const list = subsByAssignment.get(sub.assignmentId);
+    if (list) list.push(sub);
+    else subsByAssignment.set(sub.assignmentId, [sub]);
+  }
+
+  const assignmentStatuses: VerifyPlayerAssignmentStatusDTO[] = assignmentRows.map((asg) => {
+    const booth = boothMap.get(asg.boothId);
+    const question = questionMap.get(asg.questionId);
+    const asgSubs = subsByAssignment.get(asg.id) ?? [];
+
+    let bestPoints = 0;
+    let isSolved = false;
+    let solvedBeforeCutoff = false;
+    let solvedAt: number | null = null;
+    let latestGradingStatus: VerifyPlayerAssignmentStatusDTO["gradingStatus"] = null;
+    let latestSubCreatedAt = -1;
+
+    for (const sub of asgSubs) {
+      if (sub.createdAt >= latestSubCreatedAt) {
+        latestSubCreatedAt = sub.createdAt;
+        latestGradingStatus = sub.gradingStatus;
+      }
+
+      const effectivePoints =
+        sub.gradingStatus === "overridden" && sub.adminOverridePoints !== null
+          ? Math.max(0, sub.adminOverridePoints)
+          : Math.max(0, sub.pointsAwarded);
+      if (effectivePoints > bestPoints) {
+        bestPoints = effectivePoints;
+      }
+
+      const subSolved =
+        sub.isCorrect ||
+        (sub.gradingStatus === "overridden" &&
+          sub.adminOverridePoints !== null &&
+          sub.adminOverridePoints > 0) ||
+        (sub.gradingStatus === "graded" &&
+          sub.qualityScore >= scoringConfig.passQualityThreshold);
+
+      if (subSolved) {
+        isSolved = true;
+        if (solvedAt === null || sub.createdAt < solvedAt) {
+          solvedAt = sub.createdAt;
+        }
+        if (sub.beforeCutoff) {
+          solvedBeforeCutoff = true;
+        }
+      }
+    }
+
+    return {
+      assignmentId: asg.id,
+      boothId: asg.boothId,
+      courseCode: booth?.courseCode ?? "—",
+      boothTitle: booth?.title ?? asg.boothId,
+      questionId: asg.questionId,
+      promptTitle: question?.promptTitle ?? asg.questionId,
+      isExcludedByRescue: asg.isExcludedByRescue,
+      isSolved,
+      solvedBeforeCutoff,
+      usedAiHint: hintQuestionIds.has(asg.questionId),
+      pointsAwarded: bestPoints,
+      gradingStatus: latestGradingStatus,
+      solvedAt,
+    };
+  });
 
   return {
     serverNow: now,
     session: toPublicSessionDTO(sessionRow),
     player: toPublicPlayerDTO(playerRow),
-    solvedBeforeCutoffCount,
-    totalActiveClues: activeClues.length,
-    aiAssistedCluesCount,
+    scoreBreakdown,
     tierEvaluation,
     eligibilityStatus,
-    clues: clueBreakdown,
+    assignments: assignmentStatuses,
     redeemedByNote: playerRow.redeemedByNote,
   };
 }
 
-export async function computeSessionStats(sessionId: string): Promise<{
-  playerCount: number;
-  redeemedCount: number;
-  solvedSubmissionCount: number;
-  telemetry: SessionTelemetryDTO;
-}> {
-  const [sessionPlayers, activeCluesRows, tierRawRows, sessionSubmissions, sessionHints] =
-    await Promise.all([
-      db.select().from(players).where(eq(players.sessionId, sessionId)),
-      db.select({ id: clues.id }).from(clues).where(eq(clues.isActive, true)),
-      db.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
-      db.select().from(submissions).where(eq(submissions.sessionId, sessionId)),
-      db.select().from(aiHintUsages).where(eq(aiHintUsages.sessionId, sessionId)),
-    ]);
+export async function computeSessionStats(
+  sessionId: string,
+  executor: DbExecutor = db
+): Promise<SessionTelemetryDTO> {
+  const [sessionPlayers, sessionSubmissions] = await Promise.all([
+    executor
+      .select({
+        id: players.id,
+        runStatus: players.runStatus,
+        inWaitingRoom: players.inWaitingRoom,
+        redeemedAt: players.redeemedAt,
+      })
+      .from(players)
+      .where(eq(players.sessionId, sessionId)),
+    executor
+      .select({
+        flagStatus: submissions.flagStatus,
+        gradingStatus: submissions.gradingStatus,
+      })
+      .from(submissions)
+      .where(eq(submissions.sessionId, sessionId)),
+  ]);
 
-  const activeCluesCount = activeCluesRows.length;
-  const tierRows = tierRawRows.map(toRewardTierDTO);
-
-  const solvedBeforeCutoffByPlayer = new Map<string, Set<string>>();
-  const distinctCorrectPairs = new Set<string>();
-
-  for (const sub of sessionSubmissions) {
-    if (!sub.isCorrect || !sub.beforeCutoff) continue;
-    distinctCorrectPairs.add(`${sub.playerId}::${sub.clueId}`);
-    let set = solvedBeforeCutoffByPlayer.get(sub.playerId);
-    if (!set) {
-      set = new Set<string>();
-      solvedBeforeCutoffByPlayer.set(sub.playerId, set);
-    }
-    set.add(sub.clueId);
-  }
-
-  const hintsByPlayer = new Map<string, Set<string>>();
-  for (const hint of sessionHints) {
-    let set = hintsByPlayer.get(hint.playerId);
-    if (!set) {
-      set = new Set<string>();
-      hintsByPlayer.set(hint.playerId, set);
-    }
-    set.add(hint.clueId);
-  }
-
+  let notStartedCount = 0;
+  let runningCount = 0;
+  let pausedCount = 0;
+  let endedCount = 0;
+  let supersededCount = 0;
+  let inWaitingRoomCount = 0;
   let redeemedCount = 0;
-  let activeSolvers = 0;
-  let completedAllCount = 0;
-  const tierBreakdown: Record<string, number> = {};
 
-  for (const player of sessionPlayers) {
-    if (player.redeemedAt !== null) {
-      redeemedCount += 1;
+  for (const p of sessionPlayers) {
+    if (p.runStatus === "not_started") notStartedCount += 1;
+    else if (p.runStatus === "running") runningCount += 1;
+    else if (p.runStatus === "paused") pausedCount += 1;
+    else if (p.runStatus === "ended") endedCount += 1;
+    else if (p.runStatus === "superseded") supersededCount += 1;
+
+    if (p.inWaitingRoom && p.runStatus !== "superseded") inWaitingRoomCount += 1;
+    if (p.redeemedAt !== null) redeemedCount += 1;
+  }
+
+  let flaggedCount = 0;
+  let pendingReviewCount = 0;
+  for (const s of sessionSubmissions) {
+    if (s.flagStatus === "player_flagged" || s.flagStatus === "ai_low_confidence") {
+      flaggedCount += 1;
     }
-
-    const solvedCount = solvedBeforeCutoffByPlayer.get(player.id)?.size ?? 0;
-    const aiCount = hintsByPlayer.get(player.id)?.size ?? 0;
-
-    if (solvedCount > 0) {
-      activeSolvers += 1;
+    if (s.gradingStatus === "pending_review") {
+      pendingReviewCount += 1;
     }
-    if (activeCluesCount > 0 && solvedCount >= activeCluesCount) {
-      completedAllCount += 1;
-    }
-
-    const evaluation = evaluatePlayerTier({
-      solvedBeforeCutoffCount: solvedCount,
-      aiAssistedCluesCount: aiCount,
-      tiers: tierRows,
-    });
-
-    const tierLabel = evaluation.currentTier?.tierName ?? "No Tier Yet";
-    tierBreakdown[tierLabel] = (tierBreakdown[tierLabel] ?? 0) + 1;
   }
 
   return {
-    playerCount: sessionPlayers.length,
+    totalPlayers: sessionPlayers.length,
+    notStartedCount,
+    runningCount,
+    pausedCount,
+    endedCount,
+    supersededCount,
+    inWaitingRoomCount,
     redeemedCount,
-    solvedSubmissionCount: distinctCorrectPairs.size,
-    telemetry: {
-      totalJoined: sessionPlayers.length,
-      activeSolvers,
-      completedAllCount,
-      aiHintsTriggered: sessionHints.length,
-      redeemedCount,
-      tierBreakdown,
+    flaggedCount,
+    pendingReviewCount,
+  };
+}
+
+function parsePartyGameConfig(raw: string): PartyGameConfig {
+  const obj = safeParseJsonObject(raw);
+  const parsed = partyGameConfigSchema.safeParse(obj);
+  if (parsed.success) return parsed.data;
+  return partyGameConfigSchema.parse({});
+}
+
+const PARTY_GAME_TITLES: Record<string, string> = {
+  death_by_ai: "Death by AI: SIT Waiting Room Edition",
+};
+
+export async function buildActivePartyGameForSession(
+  sessionId: string,
+  executor: DbExecutor = db
+): Promise<{
+  activePartyGame: ActivePartyGameSummaryDTO | null;
+  partyEntries: PartyEntryDTO[];
+}> {
+  const [gameRow] = await executor
+    .select()
+    .from(partyGames)
+    .where(and(eq(partyGames.sessionId, sessionId), eq(partyGames.status, "active")))
+    .orderBy(desc(partyGames.createdAt))
+    .limit(1);
+
+  if (!gameRow) {
+    return { activePartyGame: null, partyEntries: [] };
+  }
+
+  const rounds = await executor
+    .select()
+    .from(partyRounds)
+    .where(eq(partyRounds.partyGameId, gameRow.id))
+    .orderBy(desc(partyRounds.roundNumber));
+
+  const currentRoundRow =
+    rounds.find((r) => r.roundNumber === gameRow.currentRoundNumber) ?? rounds[0] ?? null;
+
+  let entries: PartyEntryDTO[] = [];
+  let currentRound: PartyRoundDTO | null = null;
+
+  if (currentRoundRow) {
+    const rawEntries = await executor
+      .select()
+      .from(partyEntries)
+      .where(eq(partyEntries.partyRoundId, currentRoundRow.id))
+      .orderBy(asc(partyEntries.createdAt));
+
+    const playerIds = rawEntries.map((e) => e.playerId);
+    const entryPlayers =
+      playerIds.length > 0
+        ? await executor
+            .select({
+              id: players.id,
+              playerCode: players.playerCode,
+              nickname: players.nickname,
+            })
+            .from(players)
+            .where(inArray(players.id, playerIds))
+        : [];
+    const playerMap = new Map(entryPlayers.map((p) => [p.id, p]));
+
+    entries = rawEntries.map((e) => {
+      const p = playerMap.get(e.playerId);
+      const verdictObj = safeParseJsonObject(e.verdictJson);
+      return {
+        id: e.id,
+        partyRoundId: e.partyRoundId,
+        playerId: e.playerId,
+        playerCode: p?.playerCode ?? "????",
+        nickname: p?.nickname ?? "Explorer",
+        payload: safeParseJsonObject(e.payloadJson),
+        verdict: Object.keys(verdictObj).length > 0 ? verdictObj : null,
+        votedForEntryId: e.votedForEntryId,
+        voteCount: e.voteCount,
+        createdAt: e.createdAt,
+      };
+    });
+
+    const resultsObj = safeParseJsonObject(currentRoundRow.resultsJson);
+    const totalVoteCount = entries.reduce((sum, e) => sum + (e.votedForEntryId ? 1 : 0), 0);
+
+    currentRound = {
+      id: currentRoundRow.id,
+      partyGameId: currentRoundRow.partyGameId,
+      roundNumber: currentRoundRow.roundNumber,
+      phase: currentRoundRow.phase,
+      prompt: safeParseJsonObject(currentRoundRow.promptJson),
+      results: {
+        verdicts: Array.isArray(resultsObj.verdicts)
+          ? (resultsObj.verdicts as DeathByAiVerdict[])
+          : undefined,
+        spotlightEntryId:
+          typeof resultsObj.spotlightEntryId === "string"
+            ? resultsObj.spotlightEntryId
+            : null,
+        winnerEntryId:
+          typeof resultsObj.winnerEntryId === "string" ? resultsObj.winnerEntryId : null,
+      },
+      phaseEndsAt: currentRoundRow.phaseEndsAt,
+      submissionCount: entries.length,
+      totalVoteCount,
+    };
+  }
+
+  return {
+    activePartyGame: {
+      id: gameRow.id,
+      sessionId: gameRow.sessionId,
+      gameSlug: gameRow.gameSlug,
+      title: PARTY_GAME_TITLES[gameRow.gameSlug] ?? gameRow.gameSlug,
+      status: gameRow.status,
+      currentRoundNumber: gameRow.currentRoundNumber,
+      config: parsePartyGameConfig(gameRow.configJson),
+      currentRound,
     },
+    partyEntries: entries,
+  };
+}
+
+export async function buildGradingQueueItemById(
+  submissionId: string,
+  executor: DbExecutor = db
+): Promise<AdminGradingQueueItemDTO | null> {
+  const [sub] = await executor
+    .select()
+    .from(submissions)
+    .where(eq(submissions.id, submissionId))
+    .limit(1);
+  if (!sub) return null;
+
+  const [sessionRows, playerRows, boothRows, questionRows] = await Promise.all([
+    executor.select().from(sessions).where(eq(sessions.id, sub.sessionId)).limit(1),
+    executor.select().from(players).where(eq(players.id, sub.playerId)).limit(1),
+    executor.select().from(booths).where(eq(booths.id, sub.boothId)).limit(1),
+    executor.select().from(questions).where(eq(questions.id, sub.questionId)).limit(1),
+  ]);
+
+  const sessionRow = sessionRows[0];
+  const playerRow = playerRows[0];
+  const boothRow = boothRows[0];
+  const questionRow = questionRows[0];
+
+  const auditRaw = safeParseJsonObject(sub.gradingAuditJson);
+
+  return {
+    submissionId: sub.id,
+    sessionId: sub.sessionId,
+    sessionName: sessionRow?.name ?? sub.sessionId,
+    playerId: sub.playerId,
+    playerCode: playerRow?.playerCode ?? "????",
+    playerNickname: playerRow?.nickname ?? "Unknown",
+    assignmentId: sub.assignmentId,
+    boothId: sub.boothId,
+    courseCode: boothRow?.courseCode ?? "—",
+    boothTitle: boothRow?.title ?? sub.boothId,
+    questionId: sub.questionId,
+    promptTitle: questionRow?.promptTitle ?? sub.questionId,
+    questionType: questionRow?.questionType ?? "open_text",
+    maxPoints: questionRow?.maxPoints ?? 100,
+    attemptNumber: sub.attemptNumber,
+    submittedPayload: safeParseJsonObject(sub.submittedPayloadJson),
+    gradingStatus: sub.gradingStatus,
+    flagStatus: sub.flagStatus,
+    playerFlagReason: sub.playerFlagReason,
+    qualityScore: sub.qualityScore,
+    pointsAwarded: sub.pointsAwarded,
+    hintMultiplierApplied: sub.hintMultiplierApplied,
+    explainableFeedback: parseExplainableFeedback(sub.explainableFeedbackJson),
+    gradingAudit: auditRaw as unknown as GradingAuditDTO | Record<string, unknown>,
+    adminOverridePoints: sub.adminOverridePoints,
+    adminOverrideNote: sub.adminOverrideNote,
+    createdAt: sub.createdAt,
   };
 }
 

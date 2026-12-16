@@ -4,13 +4,19 @@ import {
   aiHintUsages,
   aiMessages,
   auditLogs,
-  clues,
+  booths,
+  playerAssignments,
   players,
+  questions,
   rewardTiers,
   sessions,
   submissions,
+  type PlayerAssignmentRow,
+  type SubmissionRow,
 } from "@/db/schema";
+import { computePlayerScoreBreakdown } from "@/lib/game/scoring-engine";
 import { evaluatePlayerTier } from "@/lib/game/tier-engine";
+import { parseScoringConfig } from "@/types/question";
 import type {
   AdminAiMessageLogDTO,
   AdminAuditLogDTO,
@@ -23,47 +29,51 @@ export type LogTab = "participants" | "submissions" | "ai" | "audit";
 
 export async function queryParticipantsLog(
   sessionId?: string | null,
-  search?: string
+  search?: string,
+  now = Date.now()
 ): Promise<AdminParticipantLogDTO[]> {
   const sessionFilter = sessionId && sessionId !== "all" ? sessionId : null;
 
-  const [allSessions, playerRows, tierRawRows, subRows, hintRows] = await Promise.all([
-    db.select().from(sessions),
-    sessionFilter
-      ? db
-          .select()
-          .from(players)
-          .where(eq(players.sessionId, sessionFilter))
-          .orderBy(desc(players.joinedAt))
-      : db.select().from(players).orderBy(desc(players.joinedAt)),
-    db.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
-    sessionFilter
-      ? db.select().from(submissions).where(eq(submissions.sessionId, sessionFilter))
-      : db.select().from(submissions),
-    sessionFilter
-      ? db.select().from(aiHintUsages).where(eq(aiHintUsages.sessionId, sessionFilter))
-      : db.select().from(aiHintUsages),
-  ]);
+  const [allSessions, playerRows, assignmentRows, tierRawRows, subRows, hintRows] =
+    await Promise.all([
+      db.select().from(sessions),
+      sessionFilter
+        ? db
+            .select()
+            .from(players)
+            .where(eq(players.sessionId, sessionFilter))
+            .orderBy(desc(players.joinedAt))
+        : db.select().from(players).orderBy(desc(players.joinedAt)),
+      sessionFilter
+        ? db
+            .select()
+            .from(playerAssignments)
+            .where(eq(playerAssignments.sessionId, sessionFilter))
+        : db.select().from(playerAssignments),
+      db.select().from(rewardTiers).orderBy(desc(rewardTiers.priority)),
+      sessionFilter
+        ? db.select().from(submissions).where(eq(submissions.sessionId, sessionFilter))
+        : db.select().from(submissions),
+      sessionFilter
+        ? db.select().from(aiHintUsages).where(eq(aiHintUsages.sessionId, sessionFilter))
+        : db.select().from(aiHintUsages),
+    ]);
 
-  const sessionNameMap = new Map(allSessions.map((s) => [s.id, s.name]));
+  const sessionMap = new Map(allSessions.map((s) => [s.id, s]));
   const tierRows = tierRawRows.map(toRewardTierDTO);
 
-  const solvedCluesByPlayer = new Map<string, Set<string>>();
-  const lastSolvedAtByPlayer = new Map<string, number>();
+  const assignmentsByPlayer = new Map<string, PlayerAssignmentRow[]>();
+  for (const asg of assignmentRows) {
+    const list = assignmentsByPlayer.get(asg.playerId);
+    if (list) list.push(asg);
+    else assignmentsByPlayer.set(asg.playerId, [asg]);
+  }
 
+  const subsByPlayer = new Map<string, SubmissionRow[]>();
   for (const sub of subRows) {
-    if (!sub.isCorrect) continue;
-    const prevLast = lastSolvedAtByPlayer.get(sub.playerId);
-    if (prevLast === undefined || sub.createdAt > prevLast) {
-      lastSolvedAtByPlayer.set(sub.playerId, sub.createdAt);
-    }
-    if (!sub.beforeCutoff) continue;
-    let set = solvedCluesByPlayer.get(sub.playerId);
-    if (!set) {
-      set = new Set<string>();
-      solvedCluesByPlayer.set(sub.playerId, set);
-    }
-    set.add(sub.clueId);
+    const list = subsByPlayer.get(sub.playerId);
+    if (list) list.push(sub);
+    else subsByPlayer.set(sub.playerId, [sub]);
   }
 
   const hintsByPlayer = new Map<string, Set<string>>();
@@ -73,30 +83,61 @@ export async function queryParticipantsLog(
       set = new Set<string>();
       hintsByPlayer.set(hint.playerId, set);
     }
-    set.add(hint.clueId);
+    set.add(hint.questionId);
   }
 
   let items: AdminParticipantLogDTO[] = playerRows.map((p) => {
-    const solvedBeforeCutoffCount = solvedCluesByPlayer.get(p.id)?.size ?? 0;
-    const aiAssistedCluesCount = hintsByPlayer.get(p.id)?.size ?? 0;
+    const sessionRow = sessionMap.get(p.sessionId);
+    const scoringConfig = parseScoringConfig(sessionRow?.scoringConfigJson ?? "{}");
+    const playerAsgs = assignmentsByPlayer.get(p.id) ?? [];
+    const playerSubs = subsByPlayer.get(p.id) ?? [];
+    const aiHintQuestionIds = hintsByPlayer.get(p.id) ?? new Set<string>();
+
+    const breakdown = computePlayerScoreBreakdown({
+      player: p,
+      assignments: playerAsgs.map((a) => ({
+        assignmentId: a.id,
+        questionId: a.questionId,
+        isExcludedByRescue: a.isExcludedByRescue,
+      })),
+      submissions: playerSubs.map((s) => ({
+        assignmentId: s.assignmentId,
+        gradingStatus: s.gradingStatus,
+        isCorrect: s.isCorrect,
+        qualityScore: s.qualityScore,
+        pointsAwarded: s.pointsAwarded,
+        adminOverridePoints: s.adminOverridePoints,
+        beforeCutoff: s.beforeCutoff,
+      })),
+      aiHintQuestionIds,
+      scoringConfig,
+      serverNow: now,
+    });
+
     const tierEval = evaluatePlayerTier({
-      solvedBeforeCutoffCount,
-      aiAssistedCluesCount,
+      totalPoints: breakdown.totalPoints,
+      solvedBeforeCutoffCount: breakdown.solvedBeforeCutoffCount,
+      aiAssistedCluesCount: breakdown.aiAssistedCluesCount,
       tiers: tierRows,
     });
 
     return {
       playerId: p.id,
       sessionId: p.sessionId,
-      sessionName: sessionNameMap.get(p.sessionId) ?? p.sessionId,
+      sessionName: sessionRow?.name ?? p.sessionId,
       playerCode: p.playerCode,
       nickname: p.nickname,
-      solvedBeforeCutoffCount,
-      aiAssistedCluesCount,
+      runStatus: p.runStatus,
+      solvedBeforeCutoffCount: breakdown.solvedBeforeCutoffCount,
+      totalPoints: breakdown.totalPoints,
+      aiAssistedCluesCount: breakdown.aiAssistedCluesCount,
       currentTierName: tierEval.currentTier?.tierName ?? null,
+      seededPoints: p.seededPoints,
+      seededSolvedCount: p.seededSolvedCount,
+      inWaitingRoom: p.inWaitingRoom,
       joinedAt: p.joinedAt,
       lastSeenAt: p.lastSeenAt,
-      lastSolvedAt: lastSolvedAtByPlayer.get(p.id) ?? null,
+      finishedAt: p.finishedAt,
       redeemedAt: p.redeemedAt,
       redeemedTierName: p.redeemedTierName,
     };
@@ -109,6 +150,7 @@ export async function queryParticipantsLog(
         item.playerCode.toLowerCase().includes(q) ||
         item.nickname.toLowerCase().includes(q) ||
         item.sessionName.toLowerCase().includes(q) ||
+        item.runStatus.toLowerCase().includes(q) ||
         (item.currentTierName?.toLowerCase().includes(q) ?? false)
     );
   }
@@ -122,7 +164,7 @@ export async function querySubmissionsLog(
 ): Promise<AdminSubmissionLogDTO[]> {
   const sessionFilter = sessionId && sessionId !== "all" ? sessionId : null;
 
-  const [subRows, playerRows, clueRows] = await Promise.all([
+  const [subRows, playerRows, boothRows, questionRows] = await Promise.all([
     sessionFilter
       ? db
           .select()
@@ -134,27 +176,47 @@ export async function querySubmissionsLog(
       .select({ id: players.id, playerCode: players.playerCode, nickname: players.nickname })
       .from(players),
     db
-      .select({ id: clues.id, courseCode: clues.courseCode, title: clues.title })
-      .from(clues),
+      .select({ id: booths.id, courseCode: booths.courseCode, title: booths.title })
+      .from(booths),
+    db
+      .select({
+        id: questions.id,
+        promptTitle: questions.promptTitle,
+        questionType: questions.questionType,
+      })
+      .from(questions),
   ]);
 
   const playerMap = new Map(playerRows.map((p) => [p.id, p]));
-  const clueMap = new Map(clueRows.map((c) => [c.id, c]));
+  const boothMap = new Map(boothRows.map((b) => [b.id, b]));
+  const questionMap = new Map(questionRows.map((q) => [q.id, q]));
 
   let items: AdminSubmissionLogDTO[] = subRows.map((s) => {
     const player = playerMap.get(s.playerId);
-    const clue = clueMap.get(s.clueId);
+    const booth = boothMap.get(s.boothId);
+    const question = questionMap.get(s.questionId);
     return {
       id: s.id,
       sessionId: s.sessionId,
       playerCode: player?.playerCode ?? "????",
       playerNickname: player?.nickname ?? "Unknown",
-      clueId: s.clueId,
-      courseCode: clue?.courseCode ?? "—",
-      clueTitle: clue?.title ?? s.clueId,
+      boothId: s.boothId,
+      courseCode: booth?.courseCode ?? "—",
+      questionId: s.questionId,
+      promptTitle: question?.promptTitle ?? s.questionId,
+      questionType: question?.questionType ?? "open_text",
       attemptNumber: s.attemptNumber,
       submittedPayloadJson: s.submittedPayloadJson,
+      gradingStatus: s.gradingStatus,
+      flagStatus: s.flagStatus,
       isCorrect: s.isCorrect,
+      qualityScore: s.qualityScore,
+      pointsAwarded: s.pointsAwarded,
+      hintMultiplierApplied: s.hintMultiplierApplied,
+      explainableFeedbackJson: s.explainableFeedbackJson,
+      gradingAuditJson: s.gradingAuditJson,
+      adminOverridePoints: s.adminOverridePoints,
+      adminOverrideNote: s.adminOverrideNote,
       beforeCutoff: s.beforeCutoff,
       createdAt: s.createdAt,
     };
@@ -167,7 +229,10 @@ export async function querySubmissionsLog(
         item.playerCode.toLowerCase().includes(q) ||
         item.playerNickname.toLowerCase().includes(q) ||
         item.courseCode.toLowerCase().includes(q) ||
-        item.clueTitle.toLowerCase().includes(q) ||
+        item.promptTitle.toLowerCase().includes(q) ||
+        item.questionType.toLowerCase().includes(q) ||
+        item.gradingStatus.toLowerCase().includes(q) ||
+        item.flagStatus.toLowerCase().includes(q) ||
         item.submittedPayloadJson.toLowerCase().includes(q)
     );
   }
@@ -181,7 +246,7 @@ export async function queryAiMessagesLog(
 ): Promise<AdminAiMessageLogDTO[]> {
   const sessionFilter = sessionId && sessionId !== "all" ? sessionId : null;
 
-  const [msgRows, playerRows, clueRows] = await Promise.all([
+  const [msgRows, playerRows, boothRows, questionRows] = await Promise.all([
     sessionFilter
       ? db
           .select()
@@ -192,22 +257,27 @@ export async function queryAiMessagesLog(
     db
       .select({ id: players.id, playerCode: players.playerCode, nickname: players.nickname })
       .from(players),
-    db.select({ id: clues.id, courseCode: clues.courseCode }).from(clues),
+    db.select({ id: booths.id, courseCode: booths.courseCode }).from(booths),
+    db
+      .select({ id: questions.id, boothId: questions.boothId })
+      .from(questions),
   ]);
 
   const playerMap = new Map(playerRows.map((p) => [p.id, p]));
-  const clueMap = new Map(clueRows.map((c) => [c.id, c]));
+  const boothMap = new Map(boothRows.map((b) => [b.id, b]));
+  const questionMap = new Map(questionRows.map((q) => [q.id, q]));
 
   let items: AdminAiMessageLogDTO[] = msgRows.map((m) => {
-    const player = playerMap.get(m.playerId);
-    const clue = clueMap.get(m.clueId);
+    const player = m.playerId ? playerMap.get(m.playerId) : undefined;
+    const question = m.questionId ? questionMap.get(m.questionId) : undefined;
+    const booth = question ? boothMap.get(question.boothId) : undefined;
     return {
       id: m.id,
       sessionId: m.sessionId,
-      playerCode: player?.playerCode ?? "????",
-      playerNickname: player?.nickname ?? "Unknown",
-      clueId: m.clueId,
-      courseCode: clue?.courseCode ?? "—",
+      playerCode: player?.playerCode ?? null,
+      playerNickname: player?.nickname ?? null,
+      questionId: m.questionId,
+      courseCode: booth?.courseCode ?? null,
       channel: m.channel,
       role: m.role,
       content: m.content,
@@ -220,9 +290,9 @@ export async function queryAiMessagesLog(
   if (q) {
     items = items.filter(
       (item) =>
-        item.playerCode.toLowerCase().includes(q) ||
-        item.playerNickname.toLowerCase().includes(q) ||
-        item.courseCode.toLowerCase().includes(q) ||
+        (item.playerCode?.toLowerCase().includes(q) ?? false) ||
+        (item.playerNickname?.toLowerCase().includes(q) ?? false) ||
+        (item.courseCode?.toLowerCase().includes(q) ?? false) ||
         item.content.toLowerCase().includes(q) ||
         item.channel.toLowerCase().includes(q)
     );

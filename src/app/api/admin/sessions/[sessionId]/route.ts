@@ -2,11 +2,14 @@ import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { players, sessions } from "@/db/schema";
+import { players, sessions, type SessionRow } from "@/db/schema";
 import { requireStaffRole } from "@/lib/auth/staff-auth";
+import { computeHardPlayCutoffAt } from "@/lib/game/timer-engine";
 import { jsonError, jsonOk } from "@/lib/utils/http";
+import { parseScoringConfig, scoringConfigSchema } from "@/types/question";
 import {
-  syncExpiredSessions,
+  computeSessionStats,
+  syncExpiredPlayerRuns,
   toPublicSessionDTO,
   writeAuditLog,
 } from "@/app/api/admin/_lib/helpers";
@@ -14,8 +17,14 @@ import {
 export const dynamic = "force-dynamic";
 
 const patchSessionSchema = z.object({
-  action: z.enum(["open_lobby", "start", "extend", "end"]),
-  deltaMinutes: z.number().int().min(-60).max(120).optional(),
+  action: z.enum(["activate", "end", "reopen", "update_settings", "extend_cutoff"]),
+  deltaMinutes: z.coerce.number().int().min(-180).max(240).optional(),
+  name: z.string().trim().min(2).max(100).optional(),
+  returnRoomLocation: z.string().trim().min(2).max(200).optional(),
+  playerDurationMinutes: z.coerce.number().int().min(5).max(180).optional(),
+  walkBackBufferMinutes: z.coerce.number().int().min(0).max(120).optional(),
+  returnByAt: z.number().int().positive().nullable().optional(),
+  scoringConfig: scoringConfigSchema.optional(),
 });
 
 export async function PATCH(
@@ -27,16 +36,7 @@ export async function PATCH(
 
   const { sessionId } = await context.params;
   const now = Date.now();
-  await syncExpiredSessions(now);
-
-  const [sessionRow] = await db
-    .select()
-    .from(sessions)
-    .where(eq(sessions.id, sessionId))
-    .limit(1);
-  if (!sessionRow) {
-    return jsonError("SESSION_NOT_FOUND", "Session not found", 404);
-  }
+  await syncExpiredPlayerRuns(now, db, sessionId);
 
   let body: unknown;
   try {
@@ -54,140 +54,236 @@ export async function PATCH(
     );
   }
 
-  const { action, deltaMinutes } = parsed.data;
-  let updates: Partial<typeof sessionRow> = { updatedAt: now };
-  let auditAction = "";
+  const txResult = await db.transaction(async (tx): Promise<
+    | { ok: false; code: string; message: string; status: number }
+    | { ok: true; updated: SessionRow }
+  > => {
+    const [sessionRow] = await tx
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, sessionId))
+      .limit(1);
 
-  if (action === "open_lobby") {
-    if (sessionRow.status !== "draft" && sessionRow.status !== "lobby") {
-      return jsonError(
-        "INVALID_TRANSITION",
-        `Cannot open lobby from "${sessionRow.status}" state`,
-        400
-      );
+    if (!sessionRow) {
+      return {
+        ok: false,
+        code: "SESSION_NOT_FOUND",
+        message: "Session not found",
+        status: 404,
+      };
     }
-    updates = {
-      status: "lobby",
-      updatedAt: now,
+
+    const data = parsed.data;
+    let updates: Partial<SessionRow> = { updatedAt: now };
+    let auditAction = "";
+    let auditDetails: Record<string, unknown> = {
+      previousStatus: sessionRow.status,
     };
-    auditAction = "SESSION_OPEN_LOBBY";
-  } else if (action === "start") {
-    if (sessionRow.status !== "draft" && sessionRow.status !== "lobby") {
-      return jsonError(
-        "INVALID_TRANSITION",
-        `Cannot start timer from "${sessionRow.status}" state`,
-        400
-      );
-    }
-    const durationMs = sessionRow.durationMinutes * 60_000;
-    updates = {
-      status: "active",
-      startedAt: now,
-      endsAt: now + durationMs,
-      endedAt: null,
-      updatedAt: now,
-    };
-    auditAction = "SESSION_START";
-  } else if (action === "extend") {
-    if (deltaMinutes === undefined || deltaMinutes === 0) {
-      return jsonError(
-        "VALIDATION_ERROR",
-        "deltaMinutes must be a non-zero integer",
-        400
-      );
-    }
 
-    const deltaMs = deltaMinutes * 60_000;
-
-    if (sessionRow.status === "active") {
-      const baseEndsAt = Math.max(now, sessionRow.endsAt ?? now);
-      const newEndsAt = baseEndsAt + deltaMs;
-      if (newEndsAt <= now) {
-        updates = {
-          status: "ended",
-          endsAt: now,
-          endedAt: now,
-          updatedAt: now,
-        };
-      } else {
-        updates = {
-          endsAt: newEndsAt,
-          updatedAt: now,
+    if (data.action === "activate") {
+      if (sessionRow.status === "active") {
+        return {
+          ok: false,
+          code: "INVALID_TRANSITION",
+          message: "Session is already active",
+          status: 400,
         };
       }
-    } else if (sessionRow.status === "ended") {
-      if (deltaMinutes <= 0) {
-        return jsonError(
-          "INVALID_TRANSITION",
-          "Cannot subtract time from an ended session",
-          400
-        );
+      if (sessionRow.status === "ended") {
+        return {
+          ok: false,
+          code: "INVALID_TRANSITION",
+          message: "Ended sessions should be reopened via 'reopen'",
+          status: 400,
+        };
       }
       updates = {
         status: "active",
-        startedAt: sessionRow.startedAt ?? now,
-        endsAt: now + deltaMs,
         endedAt: null,
         updatedAt: now,
       };
-    } else {
-      return jsonError(
-        "INVALID_TRANSITION",
-        `Cannot extend time while session is "${sessionRow.status}"`,
-        400
+      auditAction = "SESSION_ACTIVATE";
+      auditDetails = {
+        ...auditDetails,
+        newStatus: "active",
+      };
+    } else if (data.action === "end") {
+      if (sessionRow.status === "ended") {
+        return {
+          ok: false,
+          code: "INVALID_TRANSITION",
+          message: "Session is already ended",
+          status: 400,
+        };
+      }
+      updates = {
+        status: "ended",
+        endedAt: now,
+        updatedAt: now,
+      };
+      auditAction = "SESSION_END";
+      auditDetails = {
+        ...auditDetails,
+        newStatus: "ended",
+        endedAt: now,
+      };
+    } else if (data.action === "reopen") {
+      if (sessionRow.status !== "ended") {
+        return {
+          ok: false,
+          code: "INVALID_TRANSITION",
+          message: `Cannot reopen a session that is "${sessionRow.status}"`,
+          status: 400,
+        };
+      }
+
+      let nextReturnByAt = sessionRow.returnByAt;
+      let nextHardPlayCutoffAt = sessionRow.hardPlayCutoffAt;
+      if (data.deltaMinutes && data.deltaMinutes > 0 && nextReturnByAt !== null) {
+        nextReturnByAt += data.deltaMinutes * 60_000;
+        nextHardPlayCutoffAt = computeHardPlayCutoffAt(
+          nextReturnByAt,
+          sessionRow.walkBackBufferMinutes
+        );
+      }
+
+      updates = {
+        status: "active",
+        endedAt: null,
+        returnByAt: nextReturnByAt,
+        hardPlayCutoffAt: nextHardPlayCutoffAt,
+        updatedAt: now,
+      };
+      auditAction = "SESSION_REOPEN";
+      auditDetails = {
+        ...auditDetails,
+        newStatus: "active",
+        deltaMinutes: data.deltaMinutes ?? null,
+        returnByAt: nextReturnByAt,
+        hardPlayCutoffAt: nextHardPlayCutoffAt,
+      };
+    } else if (data.action === "update_settings") {
+      const nextName = data.name ?? sessionRow.name;
+      const nextReturnRoomLocation =
+        data.returnRoomLocation ?? sessionRow.returnRoomLocation;
+      const nextDuration =
+        data.playerDurationMinutes ?? sessionRow.playerDurationMinutes;
+      const nextBuffer =
+        data.walkBackBufferMinutes ?? sessionRow.walkBackBufferMinutes;
+      const nextReturnByAt =
+        data.returnByAt !== undefined ? data.returnByAt : sessionRow.returnByAt;
+      const nextHardCutoff = computeHardPlayCutoffAt(nextReturnByAt, nextBuffer);
+      const nextScoringConfig = data.scoringConfig
+        ? data.scoringConfig
+        : parseScoringConfig(sessionRow.scoringConfigJson);
+
+      updates = {
+        name: nextName,
+        returnRoomLocation: nextReturnRoomLocation,
+        playerDurationMinutes: nextDuration,
+        walkBackBufferMinutes: nextBuffer,
+        returnByAt: nextReturnByAt,
+        hardPlayCutoffAt: nextHardCutoff,
+        scoringConfigJson: JSON.stringify(nextScoringConfig),
+        updatedAt: now,
+      };
+      auditAction = "SESSION_UPDATE_SETTINGS";
+      auditDetails = {
+        name: nextName,
+        returnRoomLocation: nextReturnRoomLocation,
+        playerDurationMinutes: nextDuration,
+        walkBackBufferMinutes: nextBuffer,
+        returnByAt: nextReturnByAt,
+        hardPlayCutoffAt: nextHardCutoff,
+        scoringConfigUpdated: Boolean(data.scoringConfig),
+      };
+    } else if (data.action === "extend_cutoff") {
+      if (data.deltaMinutes === undefined || data.deltaMinutes === 0) {
+        return {
+          ok: false,
+          code: "VALIDATION_ERROR",
+          message: "deltaMinutes must be a non-zero integer",
+          status: 400,
+        };
+      }
+      if (sessionRow.returnByAt === null) {
+        return {
+          ok: false,
+          code: "VALIDATION_ERROR",
+          message:
+            "Session has no Return-By deadline set. Configure Return-By time in Room Settings first.",
+          status: 400,
+        };
+      }
+
+      const deltaMs = data.deltaMinutes * 60_000;
+      const nextReturnByAt = sessionRow.returnByAt + deltaMs;
+      const nextHardPlayCutoffAt = computeHardPlayCutoffAt(
+        nextReturnByAt,
+        sessionRow.walkBackBufferMinutes
       );
+
+      updates = {
+        returnByAt: nextReturnByAt,
+        hardPlayCutoffAt: nextHardPlayCutoffAt,
+        updatedAt: now,
+      };
+      auditAction = "SESSION_EXTEND_CUTOFF";
+      auditDetails = {
+        deltaMinutes: data.deltaMinutes,
+        previousReturnByAt: sessionRow.returnByAt,
+        nextReturnByAt,
+        previousHardPlayCutoffAt: sessionRow.hardPlayCutoffAt,
+        nextHardPlayCutoffAt,
+      };
     }
 
-    auditAction = "SESSION_EXTEND";
-  } else if (action === "end") {
-    if (sessionRow.status !== "lobby" && sessionRow.status !== "active") {
-      return jsonError(
-        "INVALID_TRANSITION",
-        `Session is already "${sessionRow.status}"`,
-        400
-      );
+    await tx.update(sessions).set(updates).where(eq(sessions.id, sessionId));
+
+    const [updated] = await tx
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, sessionId))
+      .limit(1);
+
+    if (!updated) {
+      return {
+        ok: false,
+        code: "INTERNAL_ERROR",
+        message: "Session update failed",
+        status: 500,
+      };
     }
-    const clampedEndsAt =
-      sessionRow.endsAt !== null && sessionRow.endsAt < now
-        ? sessionRow.endsAt
-        : now;
 
-    updates = {
-      status: "ended",
-      endsAt: clampedEndsAt,
-      endedAt: now,
-      updatedAt: now,
-    };
-    auditAction = "SESSION_END";
-  }
+    await writeAuditLog(
+      {
+        sessionId,
+        actorRole: auth.session.role,
+        action: auditAction,
+        targetId: sessionId,
+        details: auditDetails,
+        createdAt: now,
+      },
+      tx
+    );
 
-  await db.update(sessions).set(updates).where(eq(sessions.id, sessionId));
-  const [updated] = await db
-    .select()
-    .from(sessions)
-    .where(eq(sessions.id, sessionId))
-    .limit(1);
-  if (!updated) {
-    return jsonError("INTERNAL_ERROR", "Session update failed", 500);
-  }
-
-  await writeAuditLog({
-    sessionId,
-    actorRole: auth.session.role,
-    action: auditAction,
-    targetId: sessionId,
-    details: {
-      previousStatus: sessionRow.status,
-      newStatus: updated.status,
-      deltaMinutes: deltaMinutes ?? null,
-      endsAt: updated.endsAt,
-    },
-    createdAt: now,
+    return { ok: true, updated };
   });
+
+  if (!txResult.ok) {
+    return jsonError(txResult.code, txResult.message, txResult.status);
+  }
+
+  const telemetry = await computeSessionStats(sessionId);
 
   return jsonOk({
     serverNow: now,
-    session: toPublicSessionDTO(updated),
+    session: {
+      ...toPublicSessionDTO(txResult.updated),
+      createdAt: txResult.updated.createdAt,
+      updatedAt: txResult.updated.updatedAt,
+      telemetry,
+    },
   });
 }
 
@@ -199,45 +295,70 @@ export async function DELETE(
   if (!auth.ok) return auth.response;
 
   const { sessionId } = await context.params;
-  const [sessionRow] = await db
-    .select()
-    .from(sessions)
-    .where(eq(sessions.id, sessionId))
-    .limit(1);
-  if (!sessionRow) {
-    return jsonError("SESSION_NOT_FOUND", "Session not found", 404);
-  }
+  const now = Date.now();
 
-  if (sessionRow.status !== "draft") {
-    return jsonError(
-      "CANNOT_DELETE_SESSION",
-      "Only draft sessions with 0 players can be deleted",
-      400
+  const txResult = await db.transaction(async (tx): Promise<
+    | { ok: false; code: string; message: string; status: number }
+    | { ok: true }
+  > => {
+    const [sessionRow] = await tx
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, sessionId))
+      .limit(1);
+
+    if (!sessionRow) {
+      return {
+        ok: false,
+        code: "SESSION_NOT_FOUND",
+        message: "Session not found",
+        status: 404,
+      };
+    }
+
+    if (sessionRow.status !== "draft") {
+      return {
+        ok: false,
+        code: "CANNOT_DELETE_SESSION",
+        message: "Only draft sessions with 0 players can be deleted",
+        status: 400,
+      };
+    }
+
+    const playerRows = await tx
+      .select({ id: players.id })
+      .from(players)
+      .where(eq(players.sessionId, sessionId));
+
+    if (playerRows.length > 0) {
+      return {
+        ok: false,
+        code: "CANNOT_DELETE_SESSION",
+        message: "Cannot delete a session that already has participants",
+        status: 400,
+      };
+    }
+
+    await tx.delete(sessions).where(eq(sessions.id, sessionId));
+
+    await writeAuditLog(
+      {
+        sessionId,
+        actorRole: auth.session.role,
+        action: "SESSION_DELETE",
+        targetId: sessionId,
+        details: { name: sessionRow.name, joinCode: sessionRow.joinCode },
+        createdAt: now,
+      },
+      tx
     );
-  }
 
-  const playerRows = await db
-    .select({ id: players.id })
-    .from(players)
-    .where(eq(players.sessionId, sessionId));
-
-  if (playerRows.length > 0) {
-    return jsonError(
-      "CANNOT_DELETE_SESSION",
-      "Cannot delete a session that already has participants",
-      400
-    );
-  }
-
-  await db.delete(sessions).where(eq(sessions.id, sessionId));
-
-  await writeAuditLog({
-    sessionId,
-    actorRole: auth.session.role,
-    action: "SESSION_DELETE",
-    targetId: sessionId,
-    details: { name: sessionRow.name, joinCode: sessionRow.joinCode },
+    return { ok: true };
   });
+
+  if (!txResult.ok) {
+    return jsonError(txResult.code, txResult.message, txResult.status);
+  }
 
   return jsonOk({ deletedId: sessionId });
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  ClipboardCheck,
   Compass,
   ExternalLink,
   FileSpreadsheet,
@@ -15,8 +16,9 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/admin", label: "Sessions", icon: LayoutDashboard },
-  { href: "/admin/config", label: "Clues & Tiers", icon: Settings2 },
+  { href: "/admin", label: "Live Ops", icon: LayoutDashboard },
+  { href: "/admin/config", label: "Booths & Questions", icon: Settings2 },
+  { href: "/admin/grading", label: "Grading & Scoring", icon: ClipboardCheck },
   { href: "/admin/logs", label: "Logs & Export", icon: FileSpreadsheet },
 ];
 
@@ -83,7 +85,7 @@ export function AdminNav() {
             rel="noopener noreferrer"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
           >
-            <Monitor className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <Monitor className="h-4 w-4 text-blue-600" aria-hidden="true" />
             Projector
             <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
           </Link>

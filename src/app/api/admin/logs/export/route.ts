@@ -4,7 +4,7 @@ import { toCsvWithBom } from "@/lib/utils/csv";
 import { jsonError } from "@/lib/utils/http";
 import {
   formatTimestampForFilename,
-  syncExpiredSessions,
+  syncExpiredPlayerRuns,
 } from "@/app/api/admin/_lib/helpers";
 import {
   queryAiMessagesLog,
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const now = Date.now();
-  await syncExpiredSessions(now);
+  await syncExpiredPlayerRuns(now);
 
   const exportType = (request.nextUrl.searchParams.get("type") ?? "participants") as LogTab;
   if (!VALID_TYPES.has(exportType)) {
@@ -44,18 +44,23 @@ export async function GET(request: NextRequest) {
   let csvContent = "";
 
   if (exportType === "participants") {
-    const items = await queryParticipantsLog(sessionId, search);
+    const items = await queryParticipantsLog(sessionId, search, now);
     csvContent = toCsvWithBom(
       [
         "Player Code",
         "Nickname",
         "Session",
-        "Clues Solved (Before Cutoff)",
-        "AI-Assisted Clues",
+        "Run Status",
+        "Total Points",
+        "Solved (Before Cutoff)",
+        "AI-Assisted Questions",
         "Calculated Tier",
+        "Seeded Points",
+        "Seeded Solved",
+        "In Waiting Room",
         "Joined At (ISO)",
         "Last Seen At (ISO)",
-        "Last Solved At (ISO)",
+        "Finished At (ISO)",
         "Redeemed At (ISO)",
         "Redeemed Tier Snapshot",
       ],
@@ -63,12 +68,17 @@ export async function GET(request: NextRequest) {
         r.playerCode,
         r.nickname,
         r.sessionName,
+        r.runStatus,
+        r.totalPoints,
         r.solvedBeforeCutoffCount,
         r.aiAssistedCluesCount,
         r.currentTierName ?? "None",
+        r.seededPoints,
+        r.seededSolvedCount,
+        r.inWaitingRoom ? "TRUE" : "FALSE",
         formatIso(r.joinedAt),
         formatIso(r.lastSeenAt),
-        formatIso(r.lastSolvedAt),
+        formatIso(r.finishedAt),
         formatIso(r.redeemedAt),
         r.redeemedTierName ?? "",
       ])
@@ -82,11 +92,21 @@ export async function GET(request: NextRequest) {
         "Player Code",
         "Nickname",
         "Course Code",
-        "Clue Title",
+        "Prompt Title",
+        "Question Type",
         "Attempt #",
+        "Grading Status",
+        "Flag Status",
         "Is Correct",
+        "Quality Score",
+        "Points Awarded",
+        "Hint Multiplier",
+        "Override Points",
+        "Override Note",
         "Before Cutoff",
         "Submitted Payload JSON",
+        "Explainable Feedback JSON",
+        "Grading Audit JSON",
       ],
       items.map((r) => [
         formatIso(r.createdAt),
@@ -94,11 +114,21 @@ export async function GET(request: NextRequest) {
         r.playerCode,
         r.playerNickname,
         r.courseCode,
-        r.clueTitle,
+        r.promptTitle,
+        r.questionType,
         r.attemptNumber,
+        r.gradingStatus,
+        r.flagStatus,
         r.isCorrect ? "TRUE" : "FALSE",
+        r.qualityScore,
+        r.pointsAwarded,
+        r.hintMultiplierApplied,
+        r.adminOverridePoints ?? "",
+        r.adminOverrideNote ?? "",
         r.beforeCutoff ? "TRUE" : "FALSE",
         r.submittedPayloadJson,
+        r.explainableFeedbackJson,
+        r.gradingAuditJson,
       ])
     );
   } else if (exportType === "ai") {
@@ -118,9 +148,9 @@ export async function GET(request: NextRequest) {
       items.map((r) => [
         formatIso(r.createdAt),
         r.sessionId,
-        r.playerCode,
-        r.playerNickname,
-        r.courseCode,
+        r.playerCode ?? "",
+        r.playerNickname ?? "",
+        r.courseCode ?? "",
         r.channel,
         r.role,
         r.latencyMs ?? "",
