@@ -104,13 +104,13 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 | ID | Task | Details & Kickoff Prompt | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-05`** | **Phase 1 — v2 Schema, DTOs, Core Engines & Seed** | Upgrade `src/db/schema.ts` (13 tables), `src/types/` (`api.ts`, `question.ts`, `party-game.ts`), `src/lib/game/` (`timer-engine.ts`, `scoring-engine.ts`, `assignment-dealer.ts`, `text-normalize.ts`, `tier-engine.ts`), and `src/db/seed.ts`. Use **`Prompt 1`** in [IMPLEMENTATION_PLAN.md §5](./IMPLEMENTATION_PLAN.md#5-ready-to-paste-kickoff-prompts-for-teammates-ai-agents). | `Unclaimed` *(Priority #1)* |
+| **`T-05`** | **Phase 1 — v2 Schema, DTOs, Core Engines & Seed** | Upgrade `src/db/schema.ts` (13 tables), `src/types/` (`api.ts`, `question.ts`, `party-game.ts`), `src/lib/game/` (`timer-engine.ts`, `scoring-engine.ts`, `assignment-dealer.ts`, `text-normalize.ts`, `tier-engine.ts`), and `src/db/seed.ts`. Use **`Prompt 1`** in [IMPLEMENTATION_PLAN.md §5](./IMPLEMENTATION_PLAN.md#5-ready-to-paste-kickoff-prompts-for-teammates-ai-agents). | **`Claimed by H (In Progress)`** *(Priority #1)* |
 
 ### C. Quest Backend & Mobile Player UI
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | `Unclaimed` |
+| **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | **`Claimed by H (In Progress)`** |
 | **`T-07`** | **Track B (Part 1) — Mobile Player UI Base (`/`, `/play`, `/play/summary`)** | Initial mobile participant UI shell & join/play/summary screens. | **`Claimed by B (In Progress — pushing initial UI soon)`** |
 | **`T-08`** | **Track B (Part 2) — Player UI v2 Upgrade & 5 Touch-Friendly Quiz Renderers** | Integrate B's push with `T-05`: Pre-Start Ready Screen (Start-Soon warning, Return Room, hidden clues), `useQuestState` personal timer, `open_text` (w/ draft autosave), `short_text`, `mcq`, `drag_match` (drag + tap-to-pair), `drag_order` (drag + up/down buttons), Explainable Score ("Why I got this score") + Flag button, Return Pass → `/play/party`. *Needs `T-05` + `T-07`.* Use **`Prompt B`**. | **`Claimed by B (Next after initial UI push)`** |
 
@@ -125,8 +125,8 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-11`** | **Track C (Part 1) — Admin Live Ops & Player Rescue Console** | Upgrade `/admin` & `/api/admin/sessions/**` for room cutoff controls, live players table, Pause/Resume/Adjust timer, 1-click Reconnect QR, and **Provision Fresh Rescue Run** (pre-seeded points/solved count, excluded booths, custom remaining mins like `14m`, audit log). *Needs `T-05`.* Use **`Prompt C`**. | `Unclaimed` |
-| **`T-12`** | **Track C (Part 2) — Booth/Variant/Rubric CMS, Flagged Grades Override & Verify v2** | Upgrade `/admin/config` (booths + multi-variant pools + rubrics), build `/admin/grading` (Scoring Config + flagged/pending grades Human-in-the-Loop override), update `/admin/verify`, `/admin/logs`, and `/admin/projector` TV mount. *Needs `T-05`.* Use **`Prompt C`**. | `Unclaimed` |
+| **`T-11`** | **Track C (Part 1) — Admin Live Ops & Player Rescue Console** | Upgrade `/admin` & `/api/admin/sessions/**` for room cutoff controls, live players table, Pause/Resume/Adjust timer, 1-click Reconnect QR, and **Provision Fresh Rescue Run** (pre-seeded points/solved count, excluded booths, custom remaining mins like `14m`, audit log). *Needs `T-05`.* Use **`Prompt C`**. | **`Claimed by H (In Progress)`** |
+| **`T-12`** | **Track C (Part 2) — Booth/Variant/Rubric CMS, Flagged Grades Override & Verify v2** | Upgrade `/admin/config` (booths + multi-variant pools + rubrics), build `/admin/grading` (Scoring Config + flagged/pending grades Human-in-the-Loop override), update `/admin/verify`, `/admin/logs`, and `/admin/projector` TV mount. *Needs `T-05`.* Use **`Prompt C`**. | **`Claimed by H (In Progress)`** |
 
 ### F. Waiting-Room Live Party Minigames (TV + Phones)
 
