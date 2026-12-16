@@ -89,7 +89,7 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 ## 5. Remaining Tasks & Team Claim Board
 
-**How to Claim a Task:** Edit the **Owner / Status** cell below with your name/initials and status (`Claimed` / `In Progress` / `Done`) and push to `main` (or announce in group chat before editing so two people don't grab the same task).
+**How to Claim a Task:** Edit the **Owner / Status** cell below with your name/initials and status (`Claimed` / `In Progress` / `Done`) and push to `main` (or announce in group chat before editing so two people don't grab the same task). **Never mark a task `Done`** until every item for that task passes in **[VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md)**.
 
 ### A. Ideation, Content & Lecturer Alignment *(Can start immediately — no code blockers)*
 
@@ -152,6 +152,7 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 | **[docs/PRD.md](./PRD.md)** | Product Requirements Document (v2.0): event timeline, staggered timer math, booth pools, mobile screens, Admin Rescue, Responsible AI scoring requirements, Death by AI party game. | Product, UI, Backend, AI, Admin devs |
 | **[docs/TSD.md](./TSD.md)** | Technical Specification & Architecture Design Document (**TSD / ADD v2.0**): full Drizzle schema, REST API contracts, timer & rescue math, `@google/genai` grading/hint code, pluggable question & party-game interfaces. | All developers & AI agents |
 | **[docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** | v1 → v2 migration map, Phase 1 foundation steps, 5 conflict-free parallel tracks (`A`–`E`), copy-paste AI kickoff prompts, and UAT checklist. | Team leads & teammates picking a track |
+| **[docs/VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md)** | **Technical Definition of Done & Contract Audit** — Universal build/security gates, full API route checklist, per-task binary checks (`T-01`–`T-16`), and "Audit My Work" AI prompt. | **Everyone before marking a task `Done`** |
 
 ---
 
@@ -164,4 +165,4 @@ Read docs/START_HERE.md, AGENTS.md, docs/PRD.md, docs/TSD.md, and docs/IMPLEMENT
 Summarize the v2 architecture, current repo state, and wait for me to tell you which phase or track (Phase 1 or Track A/B/C/D/E) we are working on before editing any code.
 ```
 
-When you're ready to build, pick an unassigned track from **[docs/IMPLEMENTATION_PLAN.md §4](./IMPLEMENTATION_PLAN.md#4-parallel-developer--agent-tracks--file-ownership-matrix)** and paste its ready-to-use prompt from **§5** directly into your agent.
+When you're ready to build, pick an unassigned track from **[docs/IMPLEMENTATION_PLAN.md §4](./IMPLEMENTATION_PLAN.md#4-parallel-developer--agent-tracks--file-ownership-matrix)** and paste its ready-to-use prompt from **§5** directly into your agent. Before marking a task `Done`, run the **"Audit My Work"** prompt in **[docs/VERIFICATION_CHECKLIST.md §1](./VERIFICATION_CHECKLIST.md#1-how-to-use-this-file--audit-my-work-ai-prompt)** so your AI checks every API route, DB write, and build gate.

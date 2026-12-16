@@ -17,6 +17,7 @@ This repository is structured for seamless **multi-developer + AI agent collabor
 | **[docs/PRD.md](./docs/PRD.md)** | **Product Requirements Document (v2.0)** — Staggered timing & hard room cutoff, SIT booth pools, player/staff/TV screens, Admin Rescue flows, Responsible AI scoring math, and Waiting-Room party games. |
 | **[docs/TSD.md](./docs/TSD.md)** | **Technical Specification & Architecture Design Document (TSD / ADD v2.0)** — Architecture diagrams, exact folder tree, Drizzle + Turso (`@libsql/client`) schema, REST API contracts, `@google/genai` grading/hint patterns, and pluggable question & party-game interfaces. |
 | **[docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md)** | **Implementation Plan & Parallel Agent Guide (v2.0)** — v1 → v2 file migration map, Phase 1 deliverables, 5 conflict-free parallel tracks (`A`–`E`), kickoff prompts for teammates' AI agents, and UAT checklist. |
+| **[docs/VERIFICATION_CHECKLIST.md](./docs/VERIFICATION_CHECKLIST.md)** | **Technical Verification & Contract Audit Checklist** — Universal tech gates, master API/route audit table, per-task checks (`T-01`–`T-16`), and "Audit My Work" AI prompt. |
 
 ---
 
