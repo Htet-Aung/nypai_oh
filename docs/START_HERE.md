@@ -87,7 +87,64 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 ---
 
-## 5. Documentation Map (Read Order)
+## 5. Remaining Tasks & Team Claim Board
+
+**How to Claim a Task:** Edit the **Owner / Status** cell below with your name/initials and status (`Claimed` / `In Progress` / `Done`) and push to `main` (or announce in group chat before editing so two people don't grab the same task).
+
+### A. Ideation, Content & Lecturer Alignment *(Can start immediately — no code blockers)*
+
+| ID | Task | Details & Deliverable | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-01`** | **Ideate Waiting-Room Party Games (Beyond *Death by AI*)** | Brainstorm 2–3 genuinely fun, non-slop, turn-based TV + phone games for early finishers waiting back in the starting room (must work with soft player counts and Vercel + Turso polling). | `Unclaimed` |
+| **`T-02`** | **Ideate & Finalize Scoring Math + Responsible AI Rationale** | Tune `scoringConfigJson` weights ($Q_i$, AI-hint factor $H(h_i)$, completion bonus, staggered-fair time bonus), decide how points map to prizes, confirm waiting-room bonus policy (`0` by default), and prepare clear math/Responsible AI justification for our lecturer (see [PRD.md §6](./PRD.md#6-explainable-llm-grading-scoring-math--responsible-ai-requirements)). | `Unclaimed` |
+| **`T-03`** | **Author Booth Question Pools & Grading Rubrics** | Write 2–3 anti-copying question variants per SIT booth across the 5 quiz formats (`open_text`, `short_text`, `mcq`, `drag_match`, `drag_order`) + `boothReferenceFacts`, depth-band rubrics (generic vs. specific vs. in-depth), and `aiHintContext` (draft templates now; finalize once booth details arrive). | `Unclaimed` |
+| **`T-04`** | **Event-Day Room Logistics & Outside Volunteer QR Cards** | Confirm `returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, and prepare QR + 6-char join code cards/printouts for outside volunteers. | `Unclaimed` |
+
+### B. Core v2 Foundation *(Must finish first before v2 code tracks merge)*
+
+| ID | Task | Details & Kickoff Prompt | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-05`** | **Phase 1 — v2 Schema, DTOs, Core Engines & Seed** | Upgrade `src/db/schema.ts` (13 tables), `src/types/` (`api.ts`, `question.ts`, `party-game.ts`), `src/lib/game/` (`timer-engine.ts`, `scoring-engine.ts`, `assignment-dealer.ts`, `text-normalize.ts`, `tier-engine.ts`), and `src/db/seed.ts`. Use **`Prompt 1`** in [IMPLEMENTATION_PLAN.md §5](./IMPLEMENTATION_PLAN.md#5-ready-to-paste-kickoff-prompts-for-teammates-ai-agents). | `Unclaimed` *(Priority #1)* |
+
+### C. Quest Backend & Mobile Player UI
+
+| ID | Task | Details & Dependencies | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | `Unclaimed` |
+| **`T-07`** | **Track B (Part 1) — Mobile Player UI Base (`/`, `/play`, `/play/summary`)** | Initial mobile participant UI shell & join/play/summary screens. | **`Claimed by B (In Progress — pushing initial UI soon)`** |
+| **`T-08`** | **Track B (Part 2) — Player UI v2 Upgrade & 5 Touch-Friendly Quiz Renderers** | Integrate B's push with `T-05`: Pre-Start Ready Screen (Start-Soon warning, Return Room, hidden clues), `useQuestState` personal timer, `open_text` (w/ draft autosave), `short_text`, `mcq`, `drag_match` (drag + tap-to-pair), `drag_order` (drag + up/down buttons), Explainable Score ("Why I got this score") + Flag button, Return Pass → `/play/party`. *Needs `T-05` + `T-07`.* Use **`Prompt B`**. | **`Claimed by B (Next after initial UI push)`** |
+
+### D. Gemini Responsible AI Grader & Hints
+
+| ID | Task | Details & Dependencies | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-09`** | **Track D (Part 1) — Explainable LLM Open-Text Grader** | `src/lib/ai/client.ts` & `grading-service.ts` (`@google/genai >= 3.5.0`, `gemini-4-hydrogen`), `open-text/evaluator.ts`, structured rubric JSON, `<student_answer>` anti-injection fence, Singlish/typo fairness, `10s` `pending_review` fallback, `gradingAuditJson`. *Needs `T-05`.* Use **`Prompt D`**. | `Unclaimed` |
+| **`T-10`** | **Track D (Part 2) — Anti-Spoiler AI Hint Service & `<AiHintDrawer />`** | `hint-service.ts` (multi-turn + exact-answer scrubber), `rate-limit.ts`, `/api/questions/[assignmentId]/hints` (`confirmUnlock` gate, per-question cap), and mobile `<AiHintDrawer />`. *Needs `T-05`.* Use **`Prompt D`**. | `Unclaimed` |
+
+### E. Admin Dashboard v2, Player Rescue & CMS
+
+| ID | Task | Details & Dependencies | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-11`** | **Track C (Part 1) — Admin Live Ops & Player Rescue Console** | Upgrade `/admin` & `/api/admin/sessions/**` for room cutoff controls, live players table, Pause/Resume/Adjust timer, 1-click Reconnect QR, and **Provision Fresh Rescue Run** (pre-seeded points/solved count, excluded booths, custom remaining mins like `14m`, audit log). *Needs `T-05`.* Use **`Prompt C`**. | `Unclaimed` |
+| **`T-12`** | **Track C (Part 2) — Booth/Variant/Rubric CMS, Flagged Grades Override & Verify v2** | Upgrade `/admin/config` (booths + multi-variant pools + rubrics), build `/admin/grading` (Scoring Config + flagged/pending grades Human-in-the-Loop override), update `/admin/verify`, `/admin/logs`, and `/admin/projector` TV mount. *Needs `T-05`.* Use **`Prompt C`**. | `Unclaimed` |
+
+### F. Waiting-Room Live Party Minigames (TV + Phones)
+
+| ID | Task | Details & Dependencies | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-13`** | **Track E (Part 1) — Party Game Engine & *Death by AI* (TV + Phones)** | `src/modules/party-games/` registry & phase state machine, `party-judge.ts` (batch Gemini judging, `channel='party_game'`, zero quest penalty), `use-party-state.ts`, *Death by AI* `TvView` + `PhoneView`, `/play/party`, and `/admin/party` facilitator panel (live waiting count, soft player counts, no hard lockouts). *Needs `T-05`.* Use **`Prompt E`**. | `Unclaimed` |
+| **`T-14`** | **Track E (Part 2) — Build Additional Waiting-Room Minigames** | Implement the extra non-slop party games designed in `T-01` under `src/modules/party-games/<slug>/`. *Needs `T-01` + `T-13`.* | `Unclaimed` |
+
+### G. Integration, QA & Event-Day Deployment
+
+| ID | Task | Details & Dependencies | Owner / Status |
+| :--- | :--- | :--- | :--- |
+| **`T-15`** | **End-to-End UAT, Responsible AI Red-Teaming & Load Testing** | Execute [IMPLEMENTATION_PLAN.md §6](./IMPLEMENTATION_PLAN.md#6-pre-event-definition-of-done--verification-checklist) checklist (zero secret leaks, clock skew, `4:45 PM` → `30m` cap, Admin pause & `14m` Rescue Run, prompt-injection & Singlish tests, *Death by AI* TV+phone rehearsal, `70–200` concurrency test). *Needs `T-06`–`T-13`.* | `Unclaimed` |
+| **`T-16`** | **Vercel + Turso Production Setup & Event Dress Rehearsal** | Provision Turso DB + Vercel env vars, push schema & real booth questions (`T-03`), test on campus 4G/Wi-Fi + starting room TV. *Needs `T-03` + `T-15`.* | `Unclaimed` |
+
+---
+
+## 6. Documentation Map (Read Order)
 
 | Document | What It Covers | Who Needs It |
 | :--- | :--- | :--- |
@@ -98,7 +155,7 @@ Everything built so far is merged onto **`main`** (you can pull `main` and branc
 
 ---
 
-## 6. For Teammates Using AI Coding Agents
+## 7. For Teammates Using AI Coding Agents
 
 Want your AI assistant (Antigravity, Claude Code, Cursor, Windsurf, Copilot) to understand the whole project so you can ask it anything? Paste this first:
 
