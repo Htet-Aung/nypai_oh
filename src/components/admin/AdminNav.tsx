@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Monitor,
+  QrCode,
   Settings2,
   ShieldCheck,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/admin/grading", label: "Grading & Scoring", icon: ClipboardCheck },
   { href: "/admin/party", label: "Party Games", icon: Gamepad2 },
   { href: "/admin/logs", label: "Logs & Export", icon: FileSpreadsheet },
+  { href: "/admin/cards", label: "Join Cards", icon: QrCode },
 ];
 
 export function AdminNav() {
@@ -40,7 +42,7 @@ export function AdminNav() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs print:hidden">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
