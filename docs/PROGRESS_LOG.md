@@ -1,5 +1,21 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 - PR-06: Local concurrency load test harness (T-15, local half)
+
+### Completed scope
+- `scripts/load-test.mjs` - Added a zero-dependency Node 24 concurrency harness (`--players`, `--duration-seconds`, `--base-url`) that creates a fresh session, joins and starts N virtual players, polls `GET /api/state` every `2000ms +/- 300ms`, opens and submits booth assignments, runs a *Death by AI* round for a subset of players, and asserts N players created, 1 assignment per booth per player, zero secret leaks, and zero 5xx.
+
+### Verification evidence
+- `node --check scripts/load-test.mjs` exited `0`.
+- 3 consecutive `--players 70 --duration-seconds 60` trials on disposable `file:./data/pr06-t1.db` (removed after checks) under built `next start -p 3100` (`GEMINI_API_KEY=""`):
+  - Trial 1: `70/70` players, `2810` reqs (`42.8` req/s), `0` 5xx, `0` network errors, `/api/state` p50 `32` ms, p95 `237` ms, p99 `440` ms, max `754` ms, all invariants PASS.
+  - Trial 2: `70/70` players, `2830` reqs (`43.0` req/s), `0` 5xx, `0` network errors, `/api/state` p50 `34` ms, p95 `200` ms, p99 `457` ms, max `918` ms, all invariants PASS.
+  - Trial 3: `70/70` players, `2850` reqs (`43.2` req/s), `0` 5xx, `0` network errors, `/api/state` p50 `35` ms, p95 `188` ms, p99 `407` ms, max `926` ms, all invariants PASS.
+  - 70-player `/api/state` p95 summary: low `188` ms, median `200` ms, high `237` ms (all `<= 1500` ms).
+- Informational `--players 200 --duration-seconds 30` run: `200/200` players, `2356` reqs (`52.8` req/s), `0` 5xx, `0` network errors, `/api/state` p50 `824` ms, p95 `2098` ms, p99 `4576` ms, max `5920` ms, all invariants PASS (bound by single-process local SQLite contention). `T-15` remains open for the Vercel + Turso production concurrency test.
+
+---
+
 ## 2026-12-18 - PR-05: Repeatable local no-key UAT script (T-15)
 
 ### Completed scope
