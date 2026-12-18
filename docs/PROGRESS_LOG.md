@@ -1,5 +1,18 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 - PR-05: Repeatable local no-key UAT script (T-15)
+
+### Completed scope
+- `scripts/uat-local.mjs` - Added a zero-dependency Node 24 UAT script that drives all 10 no-key end-to-end checks against a live server (`/api/health`, staff role boundary, 3-player `not_started` clue lock and zero secret leaks, `hardPlayCutoffAt` cap, 3 distinct variants per booth and varied booth orders, deterministic grading with 429 cooldown and `-120m` expiry, `open_text` `pending_review` -> flag -> admin override + audit, hint 409/503 zero-penalty gate, admin pause/resume/adjust + rescue-player + audit, and *Death by AI* full lifecycle with unchanged quest scores and hint counts).
+
+### Verification evidence
+- `node --check scripts/uat-local.mjs`, `npm.cmd run typecheck`, and `npm.cmd run lint` exited `0` with `0` warnings or errors.
+- Two consecutive runs of `node --env-file=.env scripts/uat-local.mjs` on fresh seeded disposable DBs (`file:./data/pr05-run1.db` and `file:./data/pr05-run2.db`, removed after checks) under built `next start -p 3100` (`GEMINI_API_KEY=""`):
+  - Run 1: `10/10` PASS, `56` requests, `0` unexpected 5xx, slowest request `125` ms (`<= 2000` ms), wall time `1467` ms (`<= 180` s).
+  - Run 2: `10/10` PASS, `56` requests, `0` unexpected 5xx, slowest request `136` ms (`<= 2000` ms), wall time `1472` ms (`<= 180` s).
+
+---
+
 ## 2026-12-18 - PR-04: Printable A4 volunteer join cards and logistics checklist (T-04)
 
 ### Completed scope

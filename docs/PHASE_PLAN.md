@@ -113,22 +113,22 @@ Goal: print outside-volunteer QR and 6-character code cards from the live sessio
 
 Goal: prove the no-key quest, admin, rescue, and party flows with one rerunnable script instead of one-off manual checks.
 
-- [ ] **Depends on.** PR-01 to PR-04 merged, because the script records UAT results for that trunk.
-- [ ] **Files.** New `scripts/uat-local.mjs`, `docs/PROGRESS_LOG.md`.
-- [ ] **Change.** Add a Node script with no new dependencies. It uses Node 24 global `fetch` and runs with `node --env-file=.env scripts/uat-local.mjs`. It reads `BASE_URL`, `ADMIN_PASSWORD`, and `BOOTH_PIN` from env. It creates its own session through `POST /api/admin/sessions` with a return time and walk-back buffer that cap a 45-minute run to about 17 minutes, then drives the real HTTP APIs. It prints PASS or FAIL per check and exits non-zero on any failure. The checks are:
-  - [ ] `GET /api/health` returns ok.
-  - [ ] 3 joined players in `not_started` state get `assignments: []` from `GET /api/state`, and no public response contains `secretConfigJson`, `boothReferenceFacts`, `rubricCriteria`, `acceptedAnswers`, `correctOptionId`, `correctPairs`, `correctOrder`, or `aiHintContext`.
-  - [ ] Starting the players sets `runEndsAt` to `hardPlayCutoffAt` when the cutoff cap is tighter than the allocated duration.
-  - [ ] The 3 players receive 3 different variants per booth and different booth orders.
-  - [ ] Correct payloads for `mcq`, `short_text`, `drag_match`, and `drag_order` grade as solved with the expected points, using the question config from the admin API. A wrong answer is rejected during cooldown. An admin `adjust` of `-120` minutes sets the run end to now, and the next submission is rejected as expired.
-  - [ ] An `open_text` submission with the placeholder key returns `pending_review`. The player flag puts it in `GET /api/admin/grading`. An admin override through `POST /api/admin/grading/[submissionId]/override` updates the points and adds an audit log entry.
-  - [ ] A first hint request without `confirmUnlock` returns 409 `CONFIRMATION_REQUIRED`. With `confirmUnlock: true`, the request returns the `AI_UNAVAILABLE` error envelope and leaves `ai_hint_usages` unchanged.
-  - [ ] Admin pause makes submit return `RUN_PAUSED`, resume restores submission, and adjust `+5` extends `runEndsAt`. The rescue run with `remainingMinutes: 14`, `seededPoints: 250`, `seededSolvedCount: 3`, one excluded booth, and a reason returns a new reconnect token, marks the old player superseded, and writes audit logs.
-  - [ ] The *Death by AI* round advances `prompting` to `submitting` to `reveal` with `usedFallback: true` to `voting` to `results`, then ends. Pass when the players' quest scores and hint counts do not change.
-- [ ] **Result.** One script that reruns the local no-key UAT checks and exits 0.
-- [ ] **Unit check.** `node --check scripts/uat-local.mjs` passes. Universal Tech Gate still passes.
-- [ ] **Live check.** Use a disposable DB (`TURSO_DATABASE_URL=file:./data/uat.db`, `npm run db:push`, `npm run db:seed`), build, and start `npm run start -- -p 3100`. Run `node --env-file=.env scripts/uat-local.mjs`. Pass when it exits 0, every check prints PASS, there are zero 5xx responses, and a second run after a fresh seed also exits 0. Record the summary in `docs/PROGRESS_LOG.md`.
-- [ ] **Perf check.** Metric is the slowest single HTTP request and the total script wall time. Baseline is the first passing run on this PR's trunk. Fails if any request takes more than 2000 ms or the total wall time exceeds 180 seconds.
+- [x] **Depends on.** PR-01 to PR-04 merged, because the script records UAT results for that trunk.
+- [x] **Files.** New `scripts/uat-local.mjs`, `docs/PROGRESS_LOG.md`.
+- [x] **Change.** Add a Node script with no new dependencies. It uses Node 24 global `fetch` and runs with `node --env-file=.env scripts/uat-local.mjs`. It reads `BASE_URL`, `ADMIN_PASSWORD`, and `BOOTH_PIN` from env. It creates its own session through `POST /api/admin/sessions` with a return time and walk-back buffer that cap a 45-minute run to about 17 minutes, then drives the real HTTP APIs. It prints PASS or FAIL per check and exits non-zero on any failure. The checks are:
+  - [x] `GET /api/health` returns ok.
+  - [x] 3 joined players in `not_started` state get `assignments: []` from `GET /api/state`, and no public response contains `secretConfigJson`, `boothReferenceFacts`, `rubricCriteria`, `acceptedAnswers`, `correctOptionId`, `correctPairs`, `correctOrder`, or `aiHintContext`.
+  - [x] Starting the players sets `runEndsAt` to `hardPlayCutoffAt` when the cutoff cap is tighter than the allocated duration.
+  - [x] The 3 players receive 3 different variants per booth and different booth orders.
+  - [x] Correct payloads for `mcq`, `short_text`, `drag_match`, and `drag_order` grade as solved with the expected points, using the question config from the admin API. A wrong answer is rejected during cooldown. An admin `adjust` of `-120` minutes sets the run end to now, and the next submission is rejected as expired.
+  - [x] An `open_text` submission with the placeholder key returns `pending_review`. The player flag puts it in `GET /api/admin/grading`. An admin override through `POST /api/admin/grading/[submissionId]/override` updates the points and adds an audit log entry.
+  - [x] A first hint request without `confirmUnlock` returns 409 `CONFIRMATION_REQUIRED`. With `confirmUnlock: true`, the request returns the `AI_UNAVAILABLE` error envelope and leaves `ai_hint_usages` unchanged.
+  - [x] Admin pause makes submit return `RUN_PAUSED`, resume restores submission, and adjust `+5` extends `runEndsAt`. The rescue run with `remainingMinutes: 14`, `seededPoints: 250`, `seededSolvedCount: 3`, one excluded booth, and a reason returns a new reconnect token, marks the old player superseded, and writes audit logs.
+  - [x] The *Death by AI* round advances `prompting` to `submitting` to `reveal` with `usedFallback: true` to `voting` to `results`, then ends. Pass when the players' quest scores and hint counts do not change.
+- [x] **Result.** One script that reruns the local no-key UAT checks and exits 0.
+- [x] **Unit check.** `node --check scripts/uat-local.mjs` passes. Universal Tech Gate still passes.
+- [x] **Live check.** Use a disposable DB (`TURSO_DATABASE_URL=file:./data/uat.db`, `npm run db:push`, `npm run db:seed`), build, and start `npm run start -- -p 3100`. Run `node --env-file=.env scripts/uat-local.mjs`. Pass when it exits 0, every check prints PASS, there are zero 5xx responses, and a second run after a fresh seed also exits 0. Record the summary in `docs/PROGRESS_LOG.md`.
+- [x] **Perf check.** Metric is the slowest single HTTP request and the total script wall time. Baseline is the first passing run on this PR's trunk. Fails if any request takes more than 2000 ms or the total wall time exceeds 180 seconds.
 
 ---
 
