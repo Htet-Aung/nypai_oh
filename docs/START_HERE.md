@@ -107,7 +107,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 | **`T-01`** | **Ideate Waiting-Room Party Games (Beyond *Death by AI*)** | Brainstorm 2–3 genuinely fun, non-slop, turn-based TV + phone games for early finishers waiting back in the starting room (must work with soft player counts and Vercel + Turso polling). | `Unclaimed` |
 | **`T-02`** | **Ideate & Finalize Scoring Math + Responsible AI Rationale** | Tune `scoringConfigJson` weights ($Q_i$, AI-hint factor $H(h_i)$, completion bonus, staggered-fair time bonus), decide how points map to prizes, confirm waiting-room bonus policy (`0` by default), and prepare clear math/Responsible AI justification for our lecturer (see [RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)). | **`Done`** |
 | **`T-03`** | **Author Booth Question Pools & Grading Rubrics** | Write 2–3 anti-copying question variants per SIT booth across the 5 quiz formats (`open_text`, `short_text`, `mcq`, `drag_match`, `drag_order`) + `boothReferenceFacts`, depth-band rubrics (generic vs. specific vs. in-depth), and `aiHintContext` (see [BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md)). | `Draft ready, pending real booth details` |
-| **`T-04`** | **Event-Day Room Logistics & Outside Volunteer QR Cards** | Confirm `returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, and prepare QR + 6-char join code cards/printouts for outside volunteers. | `Unclaimed` |
+| **`T-04`** | **Event-Day Room Logistics & Outside Volunteer QR Cards** | Confirm `returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, and prepare QR + 6-char join code cards/printouts for outside volunteers (see `/admin/cards` and [EVENT_DAY_LOGISTICS.md](./EVENT_DAY_LOGISTICS.md)). | `Template ready, logistics values pending` |
 
 ### B. Core v2 Foundation *(Must finish first before v2 code tracks merge)*
 
@@ -166,6 +166,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 | **[docs/PHASE_PLAN.md](./PHASE_PLAN.md)** | The six-PR landing order for the remaining work that needs no Gemini key or hosting account (`PR-01` cleanup → `T-02` scoring rationale → `T-03` draft booth pools → `T-04` join cards → `T-15` local UAT & load), each with depends-on, file list, and unit/live/perf pass criteria. | Anyone picking up the next phase |
 | **[docs/RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)** | One-page lecturer brief locking `DEFAULT_SCORING_CONFIG`, `SEED_TIERS`, worked examples, and the six Responsible AI pillars mapped to repo files (verified by `npx tsx scripts/verify-scoring-examples.ts`). | Lecturers, reviewers, and team leads |
 | **[docs/BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md)** | Reference table of all 18 draft booth questions (3 variants and 3 formats per booth), rubric weights, reference facts, and hint guidance, with the swap procedure for final booth details. | Content authors and booth leads |
+| **[docs/EVENT_DAY_LOGISTICS.md](./EVENT_DAY_LOGISTICS.md)** | Event-day confirmation checklist for return room, return time, walk-back buffer, join code, public URL, and A4 volunteer card printing (`/admin/cards`). | Organizers, facilitators, and volunteers |
 
 ---
 

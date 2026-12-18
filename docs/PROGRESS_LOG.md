@@ -1,5 +1,19 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 - PR-04: Printable A4 volunteer join cards and logistics checklist (T-04)
+
+### Completed scope
+- `src/app/admin/(dashboard)/cards/page.tsx` and `src/components/admin/VolunteerCards.tsx` - Added `/admin/cards` to render printable 4-up A4 volunteer join cards from `GET /api/admin/sessions` with QR code, 6-character monospace join code, join URL (`NEXT_PUBLIC_APP_URL` -> override -> browser origin), return room, and return time.
+- `src/components/admin/AdminNav.tsx` and `src/app/globals.css` - Added the **Join Cards** link in `AdminNav` with `print:hidden` header chrome and A4 2x2 `@media print` grid rules with cut guides.
+- `docs/EVENT_DAY_LOGISTICS.md` and `docs/START_HERE.md` - Added the event-day confirmation checklist, marked `T-04` as `Template ready, logistics values pending`, and added `docs/EVENT_DAY_LOGISTICS.md` to the documentation map.
+
+### Verification evidence
+- `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build` exited `0` with `0` warnings or errors. `/admin/cards` First Load JS is `112 kB`, below the `139 kB` ceiling (`/admin/projector` baseline).
+- Live HTTP auth checks against `next start -p 3100` on disposable `file:./data/pr04-live.db` (removed after check): logged-out `GET /admin/cards` returned `307` to `/admin/login?next=%2Fadmin%2Fcards`, booth role returned `307` to `/admin/verify`, and admin role returned `200`.
+- Headless Chrome CDP check on `/admin/cards` (logged in as admin) confirmed `SIT27A` join code, `/?code=SIT27A` join URL, `17` rendered SVGs (including QR codes), `0` console errors, and `/?code=SIT27A` pre-filled `join-code` to `SIT27A`.
+
+---
+
 ## 2026-12-18 - PR-03: Draft 3-variant booth question pools and rubrics (T-03)
 
 ### Completed scope
