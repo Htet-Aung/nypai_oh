@@ -140,7 +140,7 @@ interface SeedQuestionInput {
 }
 
 const SEED_QUESTIONS: SeedQuestionInput[] = [
-  // C43 — 2 variants (open_text + drag_match)
+  // C43 — 3 variants (open_text + drag_match + mcq)
   {
     id: "q_c43_a",
     boothId: "booth_c43",
@@ -218,8 +218,47 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     aiHintContext:
       "Ask the visitor to match 'vision' with cameras, 'predictive' with historical trends, and 'guardrails' with safety checks.",
   },
+  {
+    id: "q_c43_c",
+    boothId: "booth_c43",
+    variantLabel: "Variant C",
+    promptTitle: "Responsible AI Guardrail Check",
+    narrativeText:
+      "Before deploying a student AI model at Open House, the C43 Applied AI & Analytics team runs a Responsible AI review. Ask a C43 presenter what their core workflow focuses on.",
+    questionType: "mcq",
+    maxPoints: 100,
+    publicConfig: {
+      question:
+        "Which practice is a core part of building trustworthy systems in C43 Applied AI & Analytics?",
+      options: [
+        {
+          id: "a",
+          text: "Training models on clean data, monitoring bias, and adding safety guardrails",
+        },
+        {
+          id: "b",
+          text: "Skipping all evaluation so predictions stay unverified",
+        },
+        {
+          id: "c",
+          text: "Replacing every software database with handwritten paper ledgers",
+        },
+        {
+          id: "d",
+          text: "Disabling user feedback after deployment",
+        },
+      ],
+    },
+    secretConfig: {
+      correctOptionId: "a",
+      explanationOnSolve:
+        "C43 teaches end-to-end machine learning pipelines paired with ethical AI evaluation and safety guardrails.",
+    },
+    aiHintContext:
+      "Direct the visitor to ask a C43 presenter how they keep machine learning models accurate, fair, and safe for real users.",
+  },
 
-  // C54 — 2 variants (open_text + short_text)
+  // C54 — 3 variants (open_text + short_text + drag_order)
   {
     id: "q_c54_a",
     boothId: "booth_c54",
@@ -284,8 +323,33 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     aiHintContext:
       "Point the visitor to the C54 Cyber Experience Chamber and suggest asking the booth ambassadors for the defensive network barrier keyword.",
   },
+  {
+    id: "q_c54_c",
+    boothId: "booth_c54",
+    variantLabel: "Variant C",
+    promptTitle: "Order the SOC Incident Response",
+    narrativeText:
+      "An alert just fired inside the C54 Cyber Experience Chamber! Check with the C54 team and arrange the Security Operations Center (SOC) response stages from first to last.",
+    questionType: "drag_order",
+    maxPoints: 100,
+    publicConfig: {
+      prompt: "Arrange the C54 incident response workflow from first step to final step:",
+      items: [
+        { id: "contain", text: "Isolate the affected host to stop lateral spread" },
+        { id: "detect", text: "Detect anomalous traffic in SOC monitoring logs" },
+        { id: "recover", text: "Restore clean systems and document forensic findings" },
+        { id: "triage", text: "Triage the alert and confirm whether it is a real threat" },
+      ],
+    },
+    secretConfig: {
+      correctOrder: ["detect", "triage", "contain", "recover"],
+      allowPartialCredit: false,
+    },
+    aiHintContext:
+      "Guide the visitor to think chronologically: defenders must spot and verify an alert before isolating affected systems and restoring normal operations.",
+  },
 
-  // C35 — 2 variants (mcq + drag_order)
+  // C35 — 3 variants (mcq + drag_order + open_text)
   {
     id: "q_c35_a",
     boothId: "booth_c35",
@@ -338,8 +402,52 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     aiHintContext:
       "Think sequentially: a customer first initiates the tap, then fraud checks run before funds settle and a receipt is sent.",
   },
+  {
+    id: "q_c35_c",
+    boothId: "booth_c35",
+    variantLabel: "Variant C",
+    promptTitle: "FinTech Innovation Brief",
+    narrativeText:
+      "Visit the C35 FinTech Innovation Pod and inspect a demo or speak with a student ambassador. In your own words, describe one financial technology use case shown at the booth and how it improves speed, trust, or decision-making.",
+    questionType: "open_text",
+    maxPoints: 100,
+    publicConfig: {
+      promptPlaceholder:
+        "Example: At the C35 booth, I saw a digital payment / fraud analytics demo that...",
+      minChars: 15,
+      maxChars: 500,
+      guidanceTip:
+        "Name a concrete FinTech feature from C35 (such as fraud detection, digital payments, or financial analytics) and explain its user benefit.",
+    },
+    secretConfig: {
+      boothReferenceFacts: [
+        "C35 Business & Financial Technology showcases digital payment flows, real-time fraud risk scoring, financial data analytics, and secure banking software.",
+        "Students combine business domain knowledge with software engineering to build trustworthy financial products.",
+      ],
+      rubricCriteria: [
+        {
+          id: "c35_fintech_feature",
+          label: "Names a specific C35 FinTech demo or capability",
+          weight: 0.6,
+          depthGuide:
+            "0.0 if off-topic; 0.45 if only generic 'apps handle money'; 0.8-1.0 if citing digital payments, fraud checks, ledger settlement, or financial analytics from the booth.",
+        },
+        {
+          id: "c35_user_value",
+          label: "Explains how it improves trust, speed, or business decisions",
+          weight: 0.4,
+          depthGuide:
+            "0.0 if missing; 0.5 if vague ('it is faster'); 0.85-1.0 if explaining how the feature prevents fraud, speeds settlement, or informs financial choices.",
+        },
+      ],
+      genericExampleWarning:
+        "Writing only 'FinTech uses technology for banking' without citing a C35 booth concept is generic (~45%).",
+    },
+    aiHintContext:
+      "Encourage the visitor to ask a C35 ambassador what financial problem their demo solves and how it keeps transactions fast and trustworthy.",
+  },
 
-  // C85 — 2 variants (drag_order + short_text)
+  // C85 — 3 variants (drag_order + short_text + open_text)
   {
     id: "q_c85_a",
     boothId: "booth_c85",
@@ -385,8 +493,52 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     aiHintContext:
       "Encourage the visitor to chat with the C85 Software & Cloud Lab presenters for their cloud release tag.",
   },
+  {
+    id: "q_c85_c",
+    boothId: "booth_c85",
+    variantLabel: "Variant C",
+    promptTitle: "Cloud & Software Architecture Note",
+    narrativeText:
+      "Stop by the C85 Software & Cloud Lab showcase and ask a student presenter about their project architecture. Describe one software or cloud engineering practice used in the demo and why it helps the app run reliably.",
+    questionType: "open_text",
+    maxPoints: 100,
+    publicConfig: {
+      promptPlaceholder:
+        "Example: The C85 team used automated CI testing / cloud containers so that...",
+      minChars: 15,
+      maxChars: 500,
+      guidanceTip:
+        "Reference a specific engineering practice from C85 (such as full-stack APIs, CI/CD, containers, or live monitoring) and its reliability impact.",
+    },
+    secretConfig: {
+      boothReferenceFacts: [
+        "C85 Diploma in Computing showcases full-stack web and mobile applications, cloud container deployment, automated CI/CD pipelines, and live health monitoring.",
+        "Students learn software architecture, scalable backend engineering, and DevOps practices.",
+      ],
+      rubricCriteria: [
+        {
+          id: "c85_engineering_practice",
+          label: "Identifies a concrete C85 software or cloud engineering practice",
+          weight: 0.5,
+          depthGuide:
+            "0.0 if off-topic; 0.45 if only generic 'they write code'; 0.8-1.0 if citing full-stack architecture, CI/CD, containers, cloud deployment, or live monitoring.",
+        },
+        {
+          id: "c85_reliability_benefit",
+          label: "Explains how the practice improves reliability, scaling, or release speed",
+          weight: 0.5,
+          depthGuide:
+            "0.0 if missing; 0.5 if vague ('works better'); 0.85-1.0 if clearly linking the practice to fewer bugs, smoother updates, or stable uptime.",
+        },
+      ],
+      genericExampleWarning:
+        "Writing 'Computing students build apps and websites' without naming a C85 cloud or DevOps practice is generic (~45%).",
+    },
+    aiHintContext:
+      "Suggest asking a C85 presenter how their team tests, deploys, or monitors their application in the cloud.",
+  },
 
-  // C36 — 2 variants (mcq + open_text)
+  // C36 — 3 variants (mcq + open_text + drag_match)
   {
     id: "q_c36_a",
     boothId: "booth_c36",
@@ -460,8 +612,41 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     aiHintContext:
       "Suggest asking the C36 advisor how Year 1 lets undecided students sample different IT tracks before picking their diploma.",
   },
+  {
+    id: "q_c36_c",
+    boothId: "booth_c36",
+    variantLabel: "Variant C",
+    promptTitle: "Match the SIT Streaming Pathways",
+    narrativeText:
+      "After Year 1 in the Common ICT Programme (C36), students stream into specialized SIT diplomas. Match each SIT diploma on the left with its primary focus area on the right.",
+    questionType: "drag_match",
+    maxPoints: 100,
+    publicConfig: {
+      prompt: "Match each specialized SIT diploma with its main focus:",
+      leftItems: [
+        { id: "c43", text: "Applied AI & Analytics (C43)" },
+        { id: "c54", text: "Cybersecurity & Digital Forensics (C54)" },
+        { id: "c85", text: "Diploma in Computing (C85)" },
+      ],
+      rightItems: [
+        { id: "r_c85", text: "Full-stack software engineering & cloud systems" },
+        { id: "r_c43", text: "Machine learning models & predictive data analytics" },
+        { id: "r_c54", text: "Threat defense, SOC monitoring & digital forensics" },
+      ],
+    },
+    secretConfig: {
+      correctPairs: {
+        c43: "r_c43",
+        c54: "r_c54",
+        c85: "r_c85",
+      },
+      allowPartialCredit: false,
+    },
+    aiHintContext:
+      "Point the visitor to the C36 Pathway Advisory board to compare how AI, Cybersecurity, and Computing each specialize after Year 1.",
+  },
 
-  // C24 — 2 variants (mcq + drag_match)
+  // C24 — 3 variants (mcq + drag_match + open_text)
   {
     id: "q_c24_a",
     boothId: "booth_c24",
@@ -524,6 +709,50 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
     },
     aiHintContext:
       "Match each school's name directly to its core discipline: Business -> Commerce, Engineering -> Smart Systems, IT -> Software & Data.",
+  },
+  {
+    id: "q_c24_c",
+    boothId: "booth_c24",
+    variantLabel: "Variant C",
+    promptTitle: "Cross-Disciplinary Career Reflection",
+    narrativeText:
+      "Talk to an advisor at the C24 Common Business & Technology booth about how the programme bridges three NYP schools. In your own words, explain how combining business, engineering, and IT skills helps solve a real-world problem.",
+    questionType: "open_text",
+    maxPoints: 100,
+    publicConfig: {
+      promptPlaceholder:
+        "Example: C24 combines SBM, SEG, and SIT so students can explore how business strategy connects with...",
+      minChars: 15,
+      maxChars: 500,
+      guidanceTip:
+        "Mention at least two of the partner schools (Business, Engineering, IT) and give a concrete example of how they work together.",
+    },
+    secretConfig: {
+      boothReferenceFacts: [
+        "C24 Common Business & Technology Programme is jointly offered by NYP's School of Business Management (SBM), School of Engineering (SEG), and School of Information Technology (SIT).",
+        "Students explore cross-disciplinary foundations in Year 1 before streaming into a diploma across business, engineering, or tech.",
+      ],
+      rubricCriteria: [
+        {
+          id: "c24_school_bridge",
+          label: "References the multi-school C24 bridge across Business, Engineering, and IT",
+          weight: 0.5,
+          depthGuide:
+            "0.0 if off-topic; 0.45 if vague ('learns many things'); 0.8-1.0 if naming at least two of SBM/Business, SEG/Engineering, and SIT/IT and their Year 1 exploration.",
+        },
+        {
+          id: "c24_applied_example",
+          label: "Connects cross-disciplinary skills to a real-world problem or career path",
+          weight: 0.5,
+          depthGuide:
+            "0.0 if missing; 0.5 if generic ('helps get a job'); 0.85-1.0 if giving a concrete example such as smart retail, product launch, or tech-enabled operations.",
+        },
+      ],
+      genericExampleWarning:
+        "Writing 'It teaches business and technology' without referencing the partner schools or a concrete cross-disciplinary example is generic (~45%).",
+    },
+    aiHintContext:
+      "Ask the C24 advisor how Business Management, Engineering, and IT modules fit together in Year 1 and what kinds of roles use more than one discipline.",
   },
 ];
 
@@ -600,7 +829,7 @@ async function runSeed() {
         .onConflictDoNothing({ target: booths.id });
     }
 
-    // 2. Seed 12 Multi-Variant Questions (2+ per booth, validated by Zod)
+    // 2. Seed 18 Multi-Variant Questions (3 per booth, validated by Zod)
     for (const q of SEED_QUESTIONS) {
       const validation = validateQuestionConfigsByType(
         q.questionType,
@@ -1485,7 +1714,7 @@ async function runSeed() {
   });
 
   console.log(
-    "v2 Seed completed successfully (6 booths, 12 questions, 4 tiers, 2 sessions, 4 demo players)."
+    "v2 Seed completed successfully (6 booths, 18 questions, 4 tiers, 2 sessions, 4 demo players)."
   );
 }
 
