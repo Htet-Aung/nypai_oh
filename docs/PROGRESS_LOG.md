@@ -1,5 +1,20 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 - PR-03: Draft 3-variant booth question pools and rubrics (T-03)
+
+### Completed scope
+- `src/db/seed.ts` - Added Variant C for all 6 placeholder SIT booths (`18` total questions, `3` variants and `3` distinct formats per booth), complete `open_text` rubrics with weights summing to `1.0`, and non-spoiler `aiHintContext` on every question.
+- `docs/BOOTH_CONTENT_PACK.md` - Added the 18-question reference pack with booth variants, formats, rubric weights, reference facts, hint guidance, and swap procedure.
+- `docs/START_HERE.md` - Marked `T-03` as `Draft ready, pending real booth details` and added `docs/BOOTH_CONTENT_PACK.md` to the documentation map.
+
+### Verification evidence
+- `npx.cmd tsx scripts/verify-scoring-examples.ts` exited `0` (9 of 9 PASS). `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build` exited `0` with `0` warnings or errors.
+- Disposable DB (`file:./data/pr03-live.db`, removed after check) `db:push` and double `db:seed` verified `18` unique questions (`3` per booth, `0` duplicates). `db:seed` 3-run median was `1171` ms (range `1152` to `1227` ms) against the `6db1466` baseline median of `1255` ms (range `1173` to `1256` ms), within the `2x` ceiling (`2510` ms).
+- Live check against built `next start -p 3100` (`GEMINI_API_KEY=""`): `GET /api/admin/questions` returned `18` unique questions (`3` per booth); 3 players joined and started a fresh session (`PR03L2`), each received `6` assignments with `3` distinct variants per booth across all 6 booths and `3/3` distinct booth orders; an `open_text` submission returned `gradingStatus: pending_review`.
+- 20 sequential `POST /api/sessions/join` calls (`0` errors) measured p95 `11.13` ms (p50 `9.56` ms, range `8.2` to `12.74` ms) against the `6db1466` baseline p95 of `12.45` ms (range `8.24` to `53.06` ms), within the `1.2x` ceiling (`14.94` ms).
+
+---
+
 ## 2026-12-18 - PR-02: Scoring math, Responsible AI rationale, and verifier script (T-02)
 
 ### Completed scope

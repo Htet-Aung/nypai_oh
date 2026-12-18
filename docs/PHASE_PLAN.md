@@ -79,14 +79,14 @@ Goal: give the lecturer one page that explains the scoring formulas and the six 
 
 Goal: give every seeded booth 3 anti-copying variants with complete rubrics and hint guidance, so only the booth facts need swapping when the real details arrive.
 
-- [ ] **Depends on.** PR-02 merged, because both edit `src/db/seed.ts` and the doc status rows.
-- [ ] **Files.** `src/db/seed.ts`, new `docs/BOOTH_CONTENT_PACK.md`, `docs/START_HERE.md`, `docs/PROGRESS_LOG.md`.
-- [ ] **Change.** Add a third variant for each of the 6 placeholder booths in `src/db/seed.ts`, taking the pool from 12 to 18 questions across the five formats. Every `open_text` variant has `boothReferenceFacts`, weighted rubric criteria, and `genericExampleWarning`. Every question has `aiHintContext` text that gives guidance without raw secret answers. Write `docs/BOOTH_CONTENT_PACK.md` as a reference table of each booth's variants, formats, rubric weights, reference facts, and hint guidance, and link the swap procedure in `docs/IMPLEMENTATION_PLAN.md` under "Later Template". Mark T-03 as `Draft ready — pending real booth details`.
-- [ ] **Result.** 18 seeded questions, 3 per booth, validated by `validateQuestionConfigsByType`, plus the content pack reference doc.
-- [ ] **Unit check.** Universal Tech Gate passes. `npm run db:push`, then `npm run db:seed` twice. Pass when the second run exits 0, the question count is 18, each booth has 3 rows, and no duplicate rows exist.
-- [ ] **Live check.** Join 3 new players to the active session. Pass when each player receives 6 assignments, one per booth; each booth deals 3 different variant IDs across the 3 players; and the 3 players have different booth orders. As admin, `/admin/config` lists 3 variants per booth and an `open_text` rubric editor shows facts, criteria, and hint context. A player `open_text` submission with the placeholder key returns `pending_review`.
-- [ ] **Perf check.** Metric is `npm run db:seed` wall time and `POST /api/sessions/join` p95 across 20 sequential joins. Baseline is measured on `main` before the PR. Fails if seed time is more than 2 times baseline or join p95 is more than 20% above baseline.
-- [ ] **Review gate.** Operator reviews the content pack before merge.
+- [x] **Depends on.** PR-02 merged, because both edit `src/db/seed.ts` and the doc status rows.
+- [x] **Files.** `src/db/seed.ts`, new `docs/BOOTH_CONTENT_PACK.md`, `docs/START_HERE.md`, `docs/PROGRESS_LOG.md`.
+- [x] **Change.** Add a third variant for each of the 6 placeholder booths in `src/db/seed.ts`, taking the pool from 12 to 18 questions across the five formats. Every `open_text` variant has `boothReferenceFacts`, weighted rubric criteria, and `genericExampleWarning`. Every question has `aiHintContext` text that gives guidance without raw secret answers. Write `docs/BOOTH_CONTENT_PACK.md` as a reference table of each booth's variants, formats, rubric weights, reference facts, and hint guidance, and link the swap procedure in `docs/IMPLEMENTATION_PLAN.md` under "Later Template". Mark T-03 as `Draft ready — pending real booth details`.
+- [x] **Result.** 18 seeded questions, 3 per booth, validated by `validateQuestionConfigsByType`, plus the content pack reference doc.
+- [x] **Unit check.** Universal Tech Gate passes. `npm run db:push`, then `npm run db:seed` twice. Pass when the second run exits 0, the question count is 18, each booth has 3 rows, and no duplicate rows exist.
+- [x] **Live check.** Join 3 new players to the active session. Pass when each player receives 6 assignments, one per booth; each booth deals 3 different variant IDs across the 3 players; and the 3 players have different booth orders. As admin, `/admin/config` lists 3 variants per booth and an `open_text` rubric editor shows facts, criteria, and hint context. A player `open_text` submission with the placeholder key returns `pending_review`.
+- [x] **Perf check.** Metric is `npm run db:seed` wall time and `POST /api/sessions/join` p95 across 20 sequential joins. Baseline is measured on `main` before the PR. Fails if seed time is more than 2 times baseline or join p95 is more than 20% above baseline.
+- [x] **Review gate.** Operator reviews the content pack before merge.
 
 ---
 
