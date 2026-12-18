@@ -8,6 +8,7 @@ import {
   Compass,
   ExternalLink,
   FileSpreadsheet,
+  Gamepad2,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Live Ops", icon: LayoutDashboard },
   { href: "/admin/config", label: "Booths & Questions", icon: Settings2 },
   { href: "/admin/grading", label: "Grading & Scoring", icon: ClipboardCheck },
+  { href: "/admin/party", label: "Party Games", icon: Gamepad2 },
   { href: "/admin/logs", label: "Logs & Export", icon: FileSpreadsheet },
 ];
 

@@ -1,0 +1,368 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { playerFetch } from "@/lib/auth/player-client";
+import type {
+  AiHintMessageDTO,
+  AiHintThreadDTO,
+  AskAiHintResponseDTO,
+} from "@/types/api";
+
+export interface AiHintDrawerProps {
+  assignmentId: string;
+  courseCode: string;
+  boothTitle: string;
+  usedAiHintInitial: boolean;
+  disabled?: boolean;
+  onHintUnlocked?: (aiAssistedCluesCount: number) => void;
+}
+
+const QUICK_PROMPTS = [
+  "What should I look for at this booth?",
+  "What is a good question to ask the booth helper?",
+  "Give me a small nudge without spoiling the answer.",
+] as const;
+
+export function AiHintDrawer({
+  assignmentId,
+  courseCode,
+  boothTitle,
+  usedAiHintInitial,
+  disabled = false,
+  onHintUnlocked,
+}: AiHintDrawerProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLoadingThread, setIsLoadingThread] = useState(false);
+  const [unlocked, setUnlocked] = useState(usedAiHintInitial);
+  const [confirmedUnlock, setConfirmedUnlock] = useState(usedAiHintInitial);
+  const [messages, setMessages] = useState<AiHintMessageDTO[]>([]);
+  const [remainingOnQuestion, setRemainingOnQuestion] = useState<number>(5);
+  const [remainingForPlayer, setRemainingForPlayer] = useState<number>(20);
+  const [draft, setDraft] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cooldownUntilMs, setCooldownUntilMs] = useState<number | null>(null);
+  const [cooldownSecondsLeft, setCooldownSecondsLeft] = useState(0);
+
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (usedAiHintInitial) {
+      setUnlocked(true);
+      setConfirmedUnlock(true);
+    }
+  }, [usedAiHintInitial]);
+
+  useEffect(() => {
+    if (!cooldownUntilMs) {
+      setCooldownSecondsLeft(0);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const remaining = Math.ceil((cooldownUntilMs - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setCooldownUntilMs(null);
+        setCooldownSecondsLeft(0);
+      } else {
+        setCooldownSecondsLeft(remaining);
+      }
+    };
+
+    updateCountdown();
+    const interval = window.setInterval(updateCountdown, 250);
+    return () => window.clearInterval(interval);
+  }, [cooldownUntilMs]);
+
+  const loadThread = useCallback(async () => {
+    setIsLoadingThread(true);
+    setErrorMessage(null);
+    const res = await playerFetch<AiHintThreadDTO>(
+      `/api/questions/${encodeURIComponent(assignmentId)}/hints`
+    );
+    setIsLoadingThread(false);
+
+    if (!res.ok) {
+      setErrorMessage(res.error.message);
+      return;
+    }
+
+    setUnlocked(res.data.unlocked);
+    if (res.data.unlocked) {
+      setConfirmedUnlock(true);
+    }
+    setMessages(res.data.messages);
+    setRemainingOnQuestion(res.data.remainingMessagesOnQuestion);
+    setRemainingForPlayer(res.data.remainingMessagesForPlayer);
+  }, [assignmentId]);
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadThread();
+    }
+  }, [isOpen, loadThread]);
+
+  useEffect(() => {
+    if (isOpen && messages.length > 0) {
+      threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [isOpen, messages.length]);
+
+  const sendHintMessage = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || isSending || disabled || cooldownSecondsLeft > 0) {
+      return;
+    }
+
+    setIsSending(true);
+    setErrorMessage(null);
+
+    const res = await playerFetch<AskAiHintResponseDTO>(
+      `/api/questions/${encodeURIComponent(assignmentId)}/hints`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          message: trimmed,
+          confirmUnlock: !unlocked ? confirmedUnlock : undefined,
+        }),
+      }
+    );
+
+    setIsSending(false);
+
+    if (!res.ok) {
+      if (res.error.code === "COOLDOWN_ACTIVE" && res.error.retryAfterMs) {
+        setCooldownUntilMs(Date.now() + res.error.retryAfterMs);
+      }
+      if (res.error.code === "CONFIRMATION_REQUIRED") {
+        setConfirmedUnlock(false);
+      }
+      setErrorMessage(res.error.message);
+      return;
+    }
+
+    const wasUnlocked = unlocked;
+    setUnlocked(true);
+    setConfirmedUnlock(true);
+    setMessages(res.data.messages);
+    setRemainingOnQuestion(res.data.remainingMessagesOnQuestion);
+    setRemainingForPlayer(res.data.remainingMessagesForPlayer);
+    setDraft("");
+    setCooldownUntilMs(Date.now() + 4_000);
+
+    if (!wasUnlocked) {
+      onHintUnlocked?.(res.data.aiAssistedCluesCount);
+    }
+  };
+
+  const canSend =
+    !disabled &&
+    !isSending &&
+    confirmedUnlock &&
+    cooldownSecondsLeft === 0 &&
+    remainingOnQuestion > 0 &&
+    remainingForPlayer > 0 &&
+    draft.trim().length >= 2;
+
+  return (
+    <section
+      aria-label="AI Hint Guide"
+      className="rounded-2xl border border-indigo-200 bg-white shadow-sm"
+    >
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-indigo-50/60"
+        aria-expanded={isOpen}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Need a nudge? Ask AI Hint Guide
+            </p>
+            <p className="text-xs text-slate-600">
+              {unlocked
+                ? `Unlocked on this question (${remainingOnQuestion} left here)`
+                : "Anti-spoiler booth nudge • 0.85× multiplier on this question"}
+            </p>
+          </div>
+        </div>
+        <span className="text-slate-500">
+          {isOpen ? (
+            <ChevronUp className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-5 w-5" aria-hidden="true" />
+          )}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="border-t border-indigo-100 px-4 py-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span className="font-medium text-indigo-800">
+              {courseCode} • {boothTitle}
+            </span>
+            <span>
+              {remainingOnQuestion}/5 left on this question • {remainingForPlayer}/20 total
+            </span>
+          </div>
+
+          {isLoadingThread ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Loading hint history...
+            </div>
+          ) : !confirmedUnlock ? (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
+                  aria-hidden="true"
+                />
+                <div className="space-y-2 text-sm text-amber-950">
+                  <p className="font-semibold">
+                    Unlock AI Hint Guide for this question?
+                  </p>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    Using AI hints on this question applies a{" "}
+                    <strong>0.85× score multiplier</strong> to this question only.
+                    Follow-up nudges on this same question incur{" "}
+                    <strong>no extra penalty</strong>, and the guide will never spoil
+                    the exact answer.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setConfirmedUnlock(true)}
+                      className="min-h-11 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Unlock Hints (0.85×)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsOpen(false)}
+                      className="min-h-11 rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100"
+                    >
+                      Keep Trying Without Hint
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {messages.length > 0 ? (
+                <div className="max-h-64 space-y-2.5 overflow-y-auto rounded-xl bg-slate-50 p-3">
+                  {messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex ${
+                        msg.role === "user" ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                          msg.role === "user"
+                            ? "bg-indigo-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-800"
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={threadEndRef} />
+                </div>
+              ) : (
+                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                  Ask what to look for or what to ask the student helpers at this
+                  booth.
+                </p>
+              )}
+
+              {remainingOnQuestion > 0 && remainingForPlayer > 0 && !disabled && (
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      disabled={isSending || cooldownSecondsLeft > 0}
+                      onClick={() => void sendHintMessage(prompt)}
+                      className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-left text-xs font-medium text-indigo-900 transition hover:bg-indigo-100 disabled:opacity-50"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {errorMessage && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+                >
+                  {errorMessage}
+                </p>
+              )}
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendHintMessage(draft);
+                }}
+                className="flex items-stretch gap-2"
+              >
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={240}
+                  disabled={
+                    disabled ||
+                    isSending ||
+                    remainingOnQuestion === 0 ||
+                    remainingForPlayer === 0
+                  }
+                  placeholder={
+                    remainingOnQuestion === 0
+                      ? "Question hint limit reached"
+                      : "Ask for a booth nudge..."
+                  }
+                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
+                />
+                <button
+                  type="submit"
+                  disabled={!canSend}
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                  {isSending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : cooldownSecondsLeft > 0 ? (
+                    <span>{cooldownSecondsLeft}s</span>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                      <span className="sr-only sm:not-sr-only">Send</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

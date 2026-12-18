@@ -661,7 +661,16 @@ async function runSeed() {
         createdAt: now - 30 * 60 * 1000,
         updatedAt: now,
       })
-      .onConflictDoNothing({ target: sessions.id });
+      .onConflictDoUpdate({
+        target: sessions.id,
+        set: {
+          status: "active",
+          returnByAt,
+          hardPlayCutoffAt,
+          endedAt: null,
+          updatedAt: now,
+        },
+      });
 
     await tx
       .insert(sessions)

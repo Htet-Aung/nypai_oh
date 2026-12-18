@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Clock,
-  Flame,
   Gamepad2,
   MapPin,
   Maximize2,
@@ -15,12 +14,11 @@ import {
   Play,
   SlidersHorizontal,
   Sparkles,
-  Trophy,
   Users,
   X,
 } from "lucide-react";
 import type { AdminSessionSummaryDTO, ProjectorStateDTO } from "@/types/api";
-import type { DeathByAiPrompt } from "@/types/party-game";
+import { PartyTvShell } from "@/components/party/PartyTvShell";
 import {
   adminFetch,
   formatCountdown,
@@ -133,14 +131,6 @@ export function ProjectorDisplay() {
   const cutoffRemainingMs =
     session?.hardPlayCutoffAt != null
       ? Math.max(0, session.hardPlayCutoffAt - tickNow)
-      : null;
-
-  const returnRemainingMs =
-    session?.returnByAt != null ? Math.max(0, session.returnByAt - tickNow) : null;
-
-  const partyPhaseRemainingMs =
-    activePartyGame?.currentRound?.phaseEndsAt != null
-      ? Math.max(0, activePartyGame.currentRound.phaseEndsAt - tickNow)
       : null;
 
   async function toggleFullscreen() {
@@ -284,197 +274,14 @@ export function ProjectorDisplay() {
             </p>
           </div>
         ) : activePartyGame ? (
-          /* PARTY GAME LIVE TV MODE */
-          <div className="mx-auto max-w-6xl space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-500/40 bg-blue-950/50 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500 text-white">
-                  <Gamepad2 className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                    Waiting-Room Party Arena • Round {activePartyGame.currentRoundNumber}
-                  </p>
-                  <h2 className="text-2xl font-black text-white">
-                    {activePartyGame.title}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-center">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">Phase</p>
-                  <p className="font-mono text-lg font-black uppercase text-emerald-400">
-                    {activePartyGame.currentRound?.phase ?? "prompting"}
-                  </p>
-                </div>
-
-                {partyPhaseRemainingMs !== null ? (
-                  <div className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-center">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Timer</p>
-                    <p className="font-mono text-2xl font-black text-amber-300">
-                      {formatCountdown(partyPhaseRemainingMs)}
-                    </p>
-                  </div>
-                ) : null}
-
-                <div className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-center">
-                  <p className="text-[11px] font-bold uppercase text-slate-400">
-                    In Room / Submissions
-                  </p>
-                  <p className="text-xl font-black text-white">
-                    {telemetry?.inWaitingRoomCount ?? 0} /{" "}
-                    {activePartyGame.currentRound?.submissionCount ?? 0}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {activePartyGame.currentRound ? (
-              <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-                {/* Scenario & Outcomes */}
-                <div className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/90 p-6">
-                  {(() => {
-                    const prompt = activePartyGame.currentRound.prompt as Partial<DeathByAiPrompt>;
-                    return (
-                      <>
-                        <div className="inline-flex items-center gap-2 rounded-full bg-rose-500/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-300">
-                          <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                          {prompt.category || "SIT Crisis Scenario"}
-                        </div>
-                        <h3 className="text-3xl font-black text-white">
-                          {prompt.title || "Survival Challenge"}
-                        </h3>
-                        <p className="text-xl leading-relaxed text-slate-200">
-                          {prompt.scenario || "Submit your survival plan on /play/party!"}
-                        </p>
-                      </>
-                    );
-                  })()}
-
-                  {activePartyGame.currentRound.phase === "reveal" ||
-                  activePartyGame.currentRound.phase === "voting" ||
-                  activePartyGame.currentRound.phase === "results" ? (
-                    <div className="space-y-3 border-t border-slate-800 pt-4">
-                      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                        <Trophy className="h-4 w-4" aria-hidden="true" />
-                        AI Survival Verdicts
-                      </p>
-                      <div className="grid gap-3">
-                        {partyEntries.map((entry) => {
-                          const verdict = entry.verdict as
-                            | { survived?: boolean; headline?: string; story?: string }
-                            | null;
-                          const isWinner =
-                            activePartyGame.currentRound?.results?.winnerEntryId === entry.id;
-                          return (
-                            <div
-                              key={entry.id}
-                              className={`rounded-2xl border p-4 ${
-                                isWinner
-                                  ? "border-amber-400 bg-amber-500/15"
-                                  : verdict?.survived
-                                    ? "border-emerald-500/40 bg-emerald-950/30"
-                                    : "border-rose-500/40 bg-rose-950/30"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-bold text-white">
-                                  #{entry.playerCode} {entry.nickname}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  {entry.voteCount > 0 ? (
-                                    <span className="rounded-full bg-blue-500/30 px-2.5 py-0.5 text-xs font-bold text-blue-200">
-                                      {entry.voteCount} votes
-                                    </span>
-                                  ) : null}
-                                  <span
-                                    className={`rounded-full px-2.5 py-0.5 text-xs font-black uppercase ${
-                                      verdict?.survived
-                                        ? "bg-emerald-500 text-slate-950"
-                                        : "bg-rose-500 text-white"
-                                    }`}
-                                  >
-                                    {verdict?.survived ? "SURVIVED" : "ELIMINATED"}
-                                  </span>
-                                </div>
-                              </div>
-                              {verdict?.headline ? (
-                                <p className="mt-1 font-bold text-amber-200">
-                                  {verdict.headline}
-                                </p>
-                              ) : null}
-                              {verdict?.story ? (
-                                <p className="mt-1 text-sm text-slate-200">{verdict.story}</p>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                      <p className="text-sm font-semibold text-blue-300">
-                        Join on your phone at <span className="font-mono">/play/party</span>!
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {partyEntries.length} survival plan(s) locked in for Round{" "}
-                        {activePartyGame.currentRoundNumber}.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Return Deadline & Room QR Sidebar */}
-                <div className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/90 p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Return Room
-                      </p>
-                      <p className="mt-1 text-base font-bold text-white">
-                        {session.returnRoomLocation}
-                      </p>
-                    </div>
-                    {returnRemainingMs !== null ? (
-                      <div className="text-right">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                          Return By
-                        </p>
-                        <p className="font-mono text-2xl font-black text-emerald-400">
-                          {formatTimeOnly(session.returnByAt)}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className="flex items-center gap-4 rounded-2xl border border-slate-800 bg-slate-950/80 p-4">
-                    <div className="rounded-xl bg-white p-2.5">
-                      <QRCodeSVG
-                        value={joinUrl}
-                        size={110}
-                        level="M"
-                        bgColor="#ffffff"
-                        fgColor="#0f172a"
-                      />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Room Join Code
-                      </p>
-                      <p className="font-mono text-4xl font-black tracking-widest text-white">
-                        {session.joinCode}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {telemetry?.runningCount ?? 0} exploring •{" "}
-                        {telemetry?.inWaitingRoomCount ?? 0} returned
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <PartyTvShell
+            session={session}
+            telemetry={telemetry}
+            activePartyGame={activePartyGame}
+            partyEntries={partyEntries}
+            serverNow={tickNow}
+            joinUrl={joinUrl}
+          />
         ) : session.status === "draft" ? (
           /* MODE 1: DRAFT PREVIEW */
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[auto_1fr]">
