@@ -1,5 +1,23 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 - PR-02: Scoring math, Responsible AI rationale, and verifier script (T-02)
+
+### Completed scope
+- `docs/RESPONSIBLE_AI_AND_SCORING.md` - Added a one-page lecturer brief locking `DEFAULT_SCORING_CONFIG` (`src/types/question.ts`) and `SEED_TIERS` (`src/db/seed.ts`), documenting `Q_i = round(M_i * q_i * H(h_i))`, depth bands, completion bonus, staggered-fair time bonus, admin rescue seeded points, waiting-room bonus default of `0`, worked examples (`#1042` full run = `694` pts, admin rescue = `654` pts), and the six Responsible AI pillars mapped to exact repo files.
+- `scripts/verify-scoring-examples.ts` - Added a zero-dependency TypeScript verifier that imports `DEFAULT_SCORING_CONFIG`, `SEED_TIERS`, `src/lib/game/scoring-engine.ts`, and `src/lib/game/tier-engine.ts` and asserts all 9 groups of worked numbers and tier boundaries.
+- `src/db/seed.ts` - Exported `SEED_TIERS: RewardTierDTO[]` behind a Windows-safe `isDirectRun` guard so the verifier imports the single source of truth without triggering a database seed, and added `scoringConfigJson: JSON.stringify(DEFAULT_SCORING_CONFIG)` to `SIT27A`'s `onConflictDoUpdate` block so re-seeding refreshes scoring weights idempotently.
+- `docs/START_HERE.md` - Marked `T-02` `Done` and linked `docs/RESPONSIBLE_AI_AND_SCORING.md` in the documentation map.
+
+### Verification evidence
+- `npx.cmd tsx scripts/verify-scoring-examples.ts` exited `0` with 9 of 9 checks printing `PASS` and zero seed side effects.
+- `npm.cmd run typecheck` exited `0`. `npm.cmd run lint` exited `0` with zero warnings or errors.
+- Forbidden SDK, model, and driver scan and `TODO`/`FIXME` scan across `src/` and `scripts/` returned `0` matches.
+- `npm.cmd run build` exited `0` with byte-identical route table and First Load JS on every route compared to the `main` (`c63af25`) baseline.
+- `db:seed` second-run perf check on disposable SQLite (`5` runs each, `0` errors, identical row counts `booths=6`, `questions=12`, `reward_tiers=4`, `sessions=2`, `players=4`, `player_assignments=24`, `submissions=13`, `ai_hint_usages=7`, `ai_messages=4`, `audit_logs=2`): baseline on `main` median `1212` ms (range `1210` to `1410` ms), post-PR median `1187` ms (range `1139` to `1208` ms), no measurable regression, bound by `tsx` startup and local SQLite transaction I/O.
+- Live check against built `next start -p 3100` on disposable `file:./data/pr02-live.db` (removed after check): double `db:seed` preserved identical row counts, mutating `SIT27A.scoring_config_json` and re-seeding reset it back to `DEFAULT_SCORING_CONFIG`, `/api/health` returned ok, `/admin/grading` returned HTTP `200`, `/api/admin/sessions` and `/api/admin/tiers` matched the documented tables, and `GET /api/admin/verify/lookup?playerCode=1042` returned `totalPoints = 694` (`questionPointsTotal = 556`, `completionBonus = 100`, `timeBonus = 38`, `solvedBeforeCutoffCount = 6`, `aiAssistedCluesCount = 2`) and `tier_1_gold`.
+
+---
+
 ## 2026-12-18 — PR-01 Cleanup: Duplicate AI Timeout Helper and Comment Noise Removed
 
 ### Completed Scope

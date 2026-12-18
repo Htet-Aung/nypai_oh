@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   aiHintUsages,
   aiMessages,
@@ -13,6 +14,7 @@ import {
   submissions,
 } from "./schema";
 import { dealBoothAssignments } from "@/lib/game/assignment-dealer";
+import type { RewardTierDTO } from "@/types/api";
 import {
   DEFAULT_SCORING_CONFIG,
   validateQuestionConfigsByType,
@@ -525,7 +527,7 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
   },
 ];
 
-const SEED_TIERS = [
+export const SEED_TIERS: RewardTierDTO[] = [
   {
     id: "tier_1_gold",
     tierName: "Tier 1 (Gold Explorer)",
@@ -667,6 +669,7 @@ async function runSeed() {
           status: "active",
           returnByAt,
           hardPlayCutoffAt,
+          scoringConfigJson: JSON.stringify(DEFAULT_SCORING_CONFIG),
           endedAt: null,
           updatedAt: now,
         },
@@ -1486,11 +1489,18 @@ async function runSeed() {
   );
 }
 
-runSeed()
-  .then(() => {
-    process.exit(0);
-  })
-  .catch((err) => {
-    console.error("Seed failed:", err);
-    process.exit(1);
-  });
+const isDirectRun =
+  typeof process.argv[1] === "string" &&
+  path.resolve(process.argv[1]).toLowerCase() ===
+    path.resolve(fileURLToPath(import.meta.url)).toLowerCase();
+
+if (isDirectRun) {
+  runSeed()
+    .then(() => {
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("Seed failed:", err);
+      process.exit(1);
+    });
+}

@@ -49,7 +49,7 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 | **Admin Rescue Flow** | **Confirmed** | Pause/resume/+time per player, 1-click reconnect QR, and fresh rescue run with pre-seeded points/solved count + custom remaining minutes. |
 | **Responsible AI Grading Architecture** | **Confirmed** | LLM outputs structured rubric criteria + quotes + flags; deterministic TS computes points; player sees breakdown + can flag for facilitator; Admin can override. |
 | **Actual Booth Locations & Real Questions** | **TBD (Later)** | Booth details haven't been handed over yet. Seed placeholder booths/variants now; edit/populate via Admin CMS later. |
-| **Exact Scoring Weights & Points→Prize Rule** | **TBD (Configurable)** | Proposed math model is in [PRD.md §6](./PRD.md#6-explainable-llm-grading-scoring-math--responsible-ai-requirements) & [TSD.md §9](./TSD.md#9-explainable-llm-grading-deterministic-scoring-engine--googlegenai-patterns), stored as data-driven `scoringConfigJson` so lecturer/team can adjust without code changes. |
+| **Exact Scoring Weights & Points→Prize Rule** | **Confirmed (Configurable)** | Defaults are locked and verified in [RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md) (`DEFAULT_SCORING_CONFIG` + `SEED_TIERS`), and remain editable per session in `/admin/grading` without code changes. |
 | **Waiting-Room Bonus Points** | **TBD (Default 0)** | Party games default to non-scoring (`0` quest pts), with an optional configurable bonus toggle if the team later decides to award small points. |
 | **Additional Waiting-Room Minigames** | **TBD (Later)** | **Death by AI** (TV + Phones) is confirmed as Game #1. More non-slop turn-based games will be brainstormed later and plugged into `src/modules/party-games/`. |
 
@@ -59,7 +59,7 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), Track B Mobile Player UI (`T-07`, `T-08`), Track C Admin v2 (`T-11`, `T-12`), Track D Gemini Responsible AI (`T-09`, `T-10`), and Track E Waiting-Room Party Arena (`T-13`)** — are implemented and verified on **`main`**. See [PROGRESS_LOG.md](./PROGRESS_LOG.md) for the full milestone & verification log.
 
-The remaining work that needs **no Gemini key, Vercel or Turso account** is sequenced as six PRs in [PHASE_PLAN.md](./PHASE_PLAN.md). **PR-01 is complete and verified**: the duplicate `withTimeout` wrapper was removed from both AI services (the `@google/genai` `{ timeout_ms }` option is now the single timeout mechanism) and 105 section-label comments were deleted from 16 TSX files, with no runtime behavior change and an unchanged build route table.
+The remaining work that needs **no Gemini key, Vercel or Turso account** is sequenced as six PRs in [PHASE_PLAN.md](./PHASE_PLAN.md). **PR-01 and PR-02 are complete and merged on `main`**: duplicate `withTimeout` wrappers and 105 section-label comments were removed (`PR-01`), and `T-02` scoring defaults, Responsible AI rationale, and `scripts/verify-scoring-examples.ts` were locked and verified (`PR-02`).
 
 ### Already Implemented & Working Today
 1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
@@ -91,7 +91,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
    * `src/lib/ai/party-judge.ts` (batch Gemini judging logged with `channel = 'party_game'`, zero quest penalty, deterministic fallback), `src/modules/party-games/` registry + *Death by AI* (`TvView`, `PhoneView`, 12 SIT scenarios), `use-party-state.ts`, `/play/party`, `/admin/party` (linked in `AdminNav.tsx`), and `<PartyTvShell />` mounted in `/admin/projector`.
 
 ### What Is NOT Built Yet (Next Up)
-* **Ideation & Content (`T-01`–`T-04`, `T-14`):** Extra waiting-room party games beyond *Death by AI*, lecturer Responsible AI & scoring math rationale doc, final SIT booth details/rubrics, and outside volunteer QR cards.
+* **Ideation & Content (`T-01`, `T-03`, `T-04`, `T-14`):** Extra waiting-room party games beyond *Death by AI*, final SIT booth details/rubrics, and outside volunteer QR cards.
 * **Event-Day Deployment (`T-15` load test, `T-16`):** `70–200` concurrency load test and Vercel + Turso production deployment with live `GEMINI_API_KEY`.
 
 ---
@@ -105,7 +105,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 | ID | Task | Details & Deliverable | Owner / Status |
 | :--- | :--- | :--- | :--- |
 | **`T-01`** | **Ideate Waiting-Room Party Games (Beyond *Death by AI*)** | Brainstorm 2–3 genuinely fun, non-slop, turn-based TV + phone games for early finishers waiting back in the starting room (must work with soft player counts and Vercel + Turso polling). | `Unclaimed` |
-| **`T-02`** | **Ideate & Finalize Scoring Math + Responsible AI Rationale** | Tune `scoringConfigJson` weights ($Q_i$, AI-hint factor $H(h_i)$, completion bonus, staggered-fair time bonus), decide how points map to prizes, confirm waiting-room bonus policy (`0` by default), and prepare clear math/Responsible AI justification for our lecturer (see [PRD.md §6](./PRD.md#6-explainable-llm-grading-scoring-math--responsible-ai-requirements)). | `Unclaimed` |
+| **`T-02`** | **Ideate & Finalize Scoring Math + Responsible AI Rationale** | Tune `scoringConfigJson` weights ($Q_i$, AI-hint factor $H(h_i)$, completion bonus, staggered-fair time bonus), decide how points map to prizes, confirm waiting-room bonus policy (`0` by default), and prepare clear math/Responsible AI justification for our lecturer (see [RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)). | **`Done`** |
 | **`T-03`** | **Author Booth Question Pools & Grading Rubrics** | Write 2–3 anti-copying question variants per SIT booth across the 5 quiz formats (`open_text`, `short_text`, `mcq`, `drag_match`, `drag_order`) + `boothReferenceFacts`, depth-band rubrics (generic vs. specific vs. in-depth), and `aiHintContext` (draft templates now; finalize once booth details arrive). | `Unclaimed` |
 | **`T-04`** | **Event-Day Room Logistics & Outside Volunteer QR Cards** | Confirm `returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, and prepare QR + 6-char join code cards/printouts for outside volunteers. | `Unclaimed` |
 
@@ -164,6 +164,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 | **[docs/VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md)** | **Technical Definition of Done & Contract Audit** — Universal build/security gates, full API route checklist, per-task binary checks (`T-01`–`T-16`), and "Audit My Work" AI prompt. | **Everyone before marking a task `Done`** |
 | **[docs/PROGRESS_LOG.md](./PROGRESS_LOG.md)** | Session-by-session milestone log, verified test evidence, and exact next-session resume checklist. | Anyone resuming work |
 | **[docs/PHASE_PLAN.md](./PHASE_PLAN.md)** | The six-PR landing order for the remaining work that needs no Gemini key or hosting account (`PR-01` cleanup → `T-02` scoring rationale → `T-03` draft booth pools → `T-04` join cards → `T-15` local UAT & load), each with depends-on, file list, and unit/live/perf pass criteria. | Anyone picking up the next phase |
+| **[docs/RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)** | One-page lecturer brief locking `DEFAULT_SCORING_CONFIG`, `SEED_TIERS`, worked examples, and the six Responsible AI pillars mapped to repo files (verified by `npx tsx scripts/verify-scoring-examples.ts`). | Lecturers, reviewers, and team leads |
 
 ---
 
