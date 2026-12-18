@@ -470,7 +470,6 @@ export function VerifyLookupWorkspace() {
                   </div>
                 ) : null}
 
-                {/* Score & Tier Cards */}
                 <div className="grid gap-4 sm:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -552,7 +551,6 @@ export function VerifyLookupWorkspace() {
                   </div>
                 </div>
 
-                {/* Booth Assignments Breakdown */}
                 <div>
                   <h2 className="mb-2.5 text-sm font-bold uppercase tracking-wide text-slate-600">
                     Assigned Booths Breakdown

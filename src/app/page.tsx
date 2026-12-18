@@ -53,7 +53,6 @@ function JoinPageContent() {
   const [magicError, setMagicError] = useState<string | null>(null);
   const magicAttemptedRef = useRef(false);
 
-  // Sync ?code= param into inputs
   useEffect(() => {
     if (codeParam) {
       setJoinCode((prev) => (prev ? prev : codeParam));
@@ -61,7 +60,6 @@ function JoinPageContent() {
     }
   }, [codeParam]);
 
-  // Check stored session or live cookie session for Resume banner
   useEffect(() => {
     const stored = getStoredPlayerSummary();
     if (stored) {
@@ -87,7 +85,6 @@ function JoinPageContent() {
     };
   }, []);
 
-  // Auto-handle ?recover=<token> magic QR link
   useEffect(() => {
     if (!recoverTokenParam || magicAttemptedRef.current) return;
     magicAttemptedRef.current = true;
@@ -216,7 +213,6 @@ function JoinPageContent() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
       <div className="space-y-5">
-        {/* Brand Header */}
         <header className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
             <Compass className="h-6 w-6" />
@@ -229,7 +225,6 @@ function JoinPageContent() {
           </p>
         </header>
 
-        {/* Magic QR Recovery Status */}
         {magicStatus === "loading" ? (
           <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold text-indigo-900">
             <RefreshCw className="h-4 w-4 animate-spin" />
@@ -247,7 +242,6 @@ function JoinPageContent() {
           </div>
         ) : null}
 
-        {/* Resume Banner */}
         {resumeSummary ? (
           <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 p-4 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
@@ -284,7 +278,6 @@ function JoinPageContent() {
           </section>
         ) : null}
 
-        {/* Join Form */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <h2 className="text-lg font-bold text-slate-950">Join a Quest</h2>
           <p className="mt-0.5 text-xs text-slate-600">
@@ -356,7 +349,6 @@ function JoinPageContent() {
           </form>
         </section>
 
-        {/* Collapsible 3-Field Recovery Drawer */}
         <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
           <button
             type="button"

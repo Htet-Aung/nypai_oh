@@ -162,7 +162,6 @@ export default function QuestionDetailPage() {
       ) : null}
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
-        {/* Back Nav */}
         <Link
           href="/play"
           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200/60 hover:text-slate-950"
@@ -171,7 +170,6 @@ export default function QuestionDetailPage() {
           <span>Back to All Booths</span>
         </Link>
 
-        {/* Paused / Expired Notice */}
         {isPaused ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
             <PauseCircle className="h-5 w-5 shrink-0 text-amber-600" />
@@ -189,7 +187,6 @@ export default function QuestionDetailPage() {
           </div>
         ) : null}
 
-        {/* Booth & Prompt Card */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -233,7 +230,6 @@ export default function QuestionDetailPage() {
           ) : null}
         </section>
 
-        {/* Pluggable Question Renderer */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           {QuestionView ? (
             <QuestionView
@@ -258,7 +254,6 @@ export default function QuestionDetailPage() {
           )}
         </section>
 
-        {/* Explainable Score Card */}
         {detail.explainableFeedback ? (
           <ExplainableScoreCard
             assignmentId={detail.assignmentId}
@@ -272,7 +267,6 @@ export default function QuestionDetailPage() {
           />
         ) : null}
 
-        {/* AI Hint Drawer (Track D component, mounted as-is) */}
         <AiHintDrawer
           assignmentId={detail.assignmentId}
           courseCode={detail.courseCode}

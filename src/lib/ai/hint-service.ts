@@ -44,24 +44,6 @@ export function scrubForbiddenAnswers(
   return scrubbed;
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error(`Gemini hint timed out after ${timeoutMs}ms`));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-  }
-}
-
 export async function requestAntiSpoilerHint(
   params: RequestAntiSpoilerHintParams
 ): Promise<RequestAntiSpoilerHintResult> {
@@ -99,23 +81,20 @@ export async function requestAntiSpoilerHint(
   const startedAt = Date.now();
 
   const callCreate = async (previousInteractionId?: string | null) =>
-    withTimeout(
-      ai.interactions.create(
-        {
-          model,
-          input: sanitizedInput,
-          system_instruction: systemInstruction,
-          generation_config: {
-            temperature: 0.3,
-            max_output_tokens: 250,
-          },
-          ...(previousInteractionId
-            ? { previous_interaction_id: previousInteractionId }
-            : {}),
+    ai.interactions.create(
+      {
+        model,
+        input: sanitizedInput,
+        system_instruction: systemInstruction,
+        generation_config: {
+          temperature: 0.3,
+          max_output_tokens: 250,
         },
-        { timeout_ms: HINT_TIMEOUT_MS }
-      ),
-      HINT_TIMEOUT_MS
+        ...(previousInteractionId
+          ? { previous_interaction_id: previousInteractionId }
+          : {}),
+      },
+      { timeout_ms: HINT_TIMEOUT_MS }
     );
 
   let interaction;

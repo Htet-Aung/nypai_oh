@@ -14,7 +14,6 @@ export function TiersEditor() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
-  // Simulator controls
   const [simPoints, setSimPoints] = useState(520);
   const [simSolved, setSimSolved] = useState(5);
   const [simAi, setSimAi] = useState(2);
@@ -135,7 +134,6 @@ export function TiersEditor() {
         </div>
       ) : null}
 
-      {/* Live Tier Rule Simulator */}
       <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">

@@ -51,7 +51,6 @@ export function PreStartScreen({
 
   return (
     <div className="mx-auto max-w-md space-y-5 px-4 py-6">
-      {/* Player Identity Card */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -77,7 +76,6 @@ export function PreStartScreen({
         </p>
       </section>
 
-      {/* Return Room & Cutoff Banner */}
       <section className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white shadow-xs">
         <div className="flex items-start gap-3">
           <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
@@ -108,7 +106,6 @@ export function PreStartScreen({
         </div>
       </section>
 
-      {/* Projected Personal Duration */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -130,7 +127,6 @@ export function PreStartScreen({
         </div>
       </section>
 
-      {/* Dynamic Start Warning Banner */}
       {liveStartWarningLevel === "soon" ? (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
@@ -185,7 +181,6 @@ export function PreStartScreen({
         </div>
       ) : null}
 
-      {/* Primary Start CTA */}
       <button
         type="button"
         disabled={isBlocked || actionLoading}

@@ -52,7 +52,6 @@ interface QuestionFormDraft {
   aiHintContext: string;
   isActive: boolean;
 
-  // open_text
   otPlaceholder: string;
   otMinChars: number;
   otMaxChars: number;
@@ -61,32 +60,27 @@ interface QuestionFormDraft {
   otRubricCriteria: RubricCriterion[];
   otGenericWarning: string;
 
-  // short_text
   stPlaceholder: string;
   stHelperText: string;
   stAcceptedAnswersText: string;
   stMatchMode: "exact_normalized" | "contains_keyword";
 
-  // mcq
   mcqQuestion: string;
   mcqOptions: ItemEntry[];
   mcqCorrectOptionId: string;
   mcqExplanation: string;
 
-  // drag_match
   dmPrompt: string;
   dmLeftItems: ItemEntry[];
   dmRightItems: ItemEntry[];
   dmCorrectPairs: Record<string, string>;
   dmAllowPartial: boolean;
 
-  // drag_order
   doPrompt: string;
   doItems: ItemEntry[];
   doCorrectOrder: string[];
   doAllowPartial: boolean;
 
-  // raw JSON
   rawJsonMode: boolean;
   rawPublicJson: string;
   rawSecretJson: string;
@@ -326,13 +320,11 @@ export function BoothQuestionCms() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
-  // Booth Modal
   const [boothModalOpen, setBoothModalOpen] = useState(false);
   const [boothDraft, setBoothDraft] = useState<BoothFormDraft>(() => emptyBoothDraft(1));
   const [boothModalError, setBoothModalError] = useState<string | null>(null);
   const [deleteBoothTarget, setDeleteBoothTarget] = useState<AdminBoothDTO | null>(null);
 
-  // Question Modal
   const [qModalOpen, setQModalOpen] = useState(false);
   const [qDraft, setQDraft] = useState<QuestionFormDraft>(() => emptyQuestionDraft("", 1));
   const [qModalError, setQModalError] = useState<string | null>(null);
@@ -375,7 +367,6 @@ export function BoothQuestionCms() {
     return map;
   }, [questions]);
 
-  // --- Booth Actions ---
   async function handleSaveBooth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving) return;
@@ -471,7 +462,6 @@ export function BoothQuestionCms() {
     await fetchAll();
   }
 
-  // --- Question Config Assembly ---
   function buildConfigsFromDraft(
     d: QuestionFormDraft
   ):
@@ -714,7 +704,6 @@ export function BoothQuestionCms() {
                   booth.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50/70 opacity-80"
                 }`}
               >
-                {/* Booth Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -809,7 +798,6 @@ export function BoothQuestionCms() {
                   </div>
                 </div>
 
-                {/* Question Variants Pool */}
                 <div className="mt-4 space-y-2.5">
                   {pool.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
@@ -886,7 +874,6 @@ export function BoothQuestionCms() {
         </div>
       )}
 
-      {/* Booth Editor Modal */}
       <AdminDialog
         open={boothModalOpen}
         onClose={() => setBoothModalOpen(false)}
@@ -1036,7 +1023,6 @@ export function BoothQuestionCms() {
         </form>
       </AdminDialog>
 
-      {/* Question Variant & Rubric Editor Modal */}
       <AdminDialog
         open={qModalOpen}
         onClose={() => setQModalOpen(false)}
@@ -1196,7 +1182,6 @@ export function BoothQuestionCms() {
             />
           </div>
 
-          {/* Type-Specific Configuration */}
           {qDraft.rawJsonMode ? (
             <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
               <div>
@@ -1902,7 +1887,6 @@ export function BoothQuestionCms() {
         </form>
       </AdminDialog>
 
-      {/* Delete Booth Confirmation */}
       <AdminDialog
         open={Boolean(deleteBoothTarget)}
         onClose={() => setDeleteBoothTarget(null)}
@@ -1932,7 +1916,6 @@ export function BoothQuestionCms() {
         </div>
       </AdminDialog>
 
-      {/* Delete Question Confirmation */}
       <AdminDialog
         open={Boolean(deleteQTarget)}
         onClose={() => setDeleteQTarget(null)}

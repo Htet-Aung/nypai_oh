@@ -30,7 +30,6 @@ export function PartyTvShell({
 
   return (
     <div className="mx-auto grid max-w-7xl items-start gap-6 xl:grid-cols-[1fr_20rem]">
-      {/* Active Party Game Stage */}
       <div className="min-w-0">
         {TvView ? (
           <TvView
@@ -50,7 +49,6 @@ export function PartyTvShell({
         )}
       </div>
 
-      {/* Compact Room QR, Join Code & Return Deadline Sidebar */}
       <aside className="flex flex-col gap-4 rounded-3xl border border-slate-700/80 bg-slate-900/95 p-5 shadow-xl">
         <div className="flex flex-col items-center rounded-2xl border border-slate-800 bg-slate-950/85 p-4 text-center">
           <div className="rounded-xl bg-white p-2.5">

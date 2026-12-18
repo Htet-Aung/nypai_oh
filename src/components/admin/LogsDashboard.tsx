@@ -150,7 +150,6 @@ export function LogsDashboard() {
         </div>
       ) : null}
 
-      {/* Filter & Tab Controls */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
@@ -259,7 +258,6 @@ export function LogsDashboard() {
         </search>
       </section>
 
-      {/* Data Table */}
       <div
         tabIndex={0}
         role="region"

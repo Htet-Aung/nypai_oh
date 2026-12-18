@@ -151,7 +151,6 @@ export function ProjectorDisplay() {
   return (
     <main className="relative flex min-h-dvh flex-col justify-between overflow-hidden bg-slate-950 px-6 py-6 text-white sm:px-10 sm:py-8">
 
-      {/* Top Header Bar */}
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="rounded-xl bg-blue-500/20 px-3.5 py-1.5 text-sm font-bold uppercase tracking-wider text-blue-200 ring-1 ring-blue-400/30">
@@ -189,7 +188,6 @@ export function ProjectorDisplay() {
         </div>
       </header>
 
-      {/* Collapsible Controls Drawer */}
       {controlsOpen ? (
         <aside className="relative z-20 mt-4 rounded-2xl border border-slate-700 bg-slate-900/95 p-4 shadow-2xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -259,7 +257,6 @@ export function ProjectorDisplay() {
         </aside>
       ) : null}
 
-      {/* Main Projector Stage */}
       <section className="relative z-10 my-auto py-6">
         {errorMsg ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-rose-500/40 bg-rose-950/50 p-6 text-center text-rose-200">
@@ -283,7 +280,6 @@ export function ProjectorDisplay() {
             joinUrl={joinUrl}
           />
         ) : session.status === "draft" ? (
-          /* MODE 1: DRAFT PREVIEW */
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[auto_1fr]">
             <div className="mx-auto rounded-3xl bg-white p-6 shadow-2xl ring-8 ring-white/10">
               <QRCodeSVG
@@ -322,7 +318,6 @@ export function ProjectorDisplay() {
             </div>
           </div>
         ) : session.status === "active" ? (
-          /* MODE 2: ACTIVE STAGGERED QUEST + RETURN CUTOFF BOARD */
           <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1fr_auto]">
             <div className="space-y-6 text-center lg:text-left">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
@@ -414,7 +409,6 @@ export function ProjectorDisplay() {
               </div>
             </div>
 
-            {/* Room Join QR */}
             <div className="mx-auto flex flex-col items-center rounded-3xl border border-slate-800 bg-slate-900/90 p-6 text-center shadow-xl">
               <div className="rounded-2xl bg-white p-4">
                 <QRCodeSVG
@@ -437,7 +431,6 @@ export function ProjectorDisplay() {
             </div>
           </div>
         ) : (
-          /* MODE 3: ENDED / PRIZE AWARDING */
           <div className="mx-auto max-w-4xl space-y-6 text-center">
             <div className="inline-flex items-center gap-2 rounded-full bg-rose-500/20 px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-rose-300 ring-1 ring-rose-400/30">
               Session Ended
@@ -481,7 +474,6 @@ export function ProjectorDisplay() {
         )}
       </section>
 
-      {/* Footer Strip */}
       <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-xs text-slate-400">
         <span>Discovery Quest • School of Information Technology, Nanyang Polytechnic</span>
         <span>

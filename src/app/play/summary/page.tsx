@@ -57,7 +57,6 @@ export default function SummaryPage() {
   const { session, player, progress, assignments } = state;
   const { scoreBreakdown, tierEvaluation } = progress;
 
-  // Deduplicate SIT courses discovered
   const discoveredCourses = Array.from(
     new Map(
       assignments.map((a) => [
@@ -78,7 +77,6 @@ export default function SummaryPage() {
 
   return (
     <main className="mx-auto max-w-md space-y-5 px-4 py-6 pb-12">
-      {/* Prominent Return-to-Room Banner */}
       <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-950 p-4 text-white shadow-sm">
         <div className="flex items-start gap-3">
           <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
@@ -100,7 +98,6 @@ export default function SummaryPage() {
         </div>
       </section>
 
-      {/* Live Return Pass Card */}
       <ReturnPassCard
         player={player}
         currentTier={tierEvaluation.currentTier}
@@ -108,7 +105,6 @@ export default function SummaryPage() {
         liveServerNow={liveServerNow}
       />
 
-      {/* Prominent Waiting-Room Party Games CTA */}
       <Link
         href="/play/party"
         className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-indigo-600 px-5 py-3.5 text-base font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800"
@@ -127,7 +123,6 @@ export default function SummaryPage() {
         </Link>
       ) : null}
 
-      {/* Full Score Breakdown Table */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600">
           Score Breakdown
@@ -189,7 +184,6 @@ export default function SummaryPage() {
         </dl>
       </section>
 
-      {/* SIT Courses Discovered */}
       {discoveredCourses.length > 0 ? (
         <section className="space-y-2.5">
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600">

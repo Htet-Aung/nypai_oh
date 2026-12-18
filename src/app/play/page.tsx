@@ -38,14 +38,12 @@ export default function PlayHubPage() {
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
 
-  // Redirect on UNAUTHORIZED
   useEffect(() => {
     if (!loading && errorCode === "UNAUTHORIZED") {
       router.replace("/");
     }
   }, [loading, errorCode, router]);
 
-  // Auto-route to /play/summary when run or session has ended
   useEffect(() => {
     if (!state) return;
     if (state.player.runStatus === "ended" || state.session.status === "ended") {
@@ -119,7 +117,6 @@ export default function PlayHubPage() {
     );
   }
 
-  // P2: Pre-Start Ready Screen (clues completely hidden)
   if (state.player.runStatus === "not_started") {
     return (
       <PreStartScreen
@@ -132,7 +129,6 @@ export default function PlayHubPage() {
     );
   }
 
-  // P3: Active Quest Hub (running or paused)
   const { player, session, progress, assignments, activePartyGameSummary } = state;
   const { tierEvaluation, scoreBreakdown } = progress;
 
@@ -158,7 +154,6 @@ export default function PlayHubPage() {
       />
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
-        {/* Return Room Reminder Strip */}
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2.5 text-xs text-white">
           <span className="flex min-w-0 items-center gap-1.5 font-medium">
             <MapPin className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -169,7 +164,6 @@ export default function PlayHubPage() {
           </span>
         </div>
 
-        {/* Active Waiting-Room Party Banner */}
         {activePartyGameSummary ? (
           <Link
             href="/play/party"
@@ -189,7 +183,6 @@ export default function PlayHubPage() {
           </Link>
         ) : null}
 
-        {/* Progress & Tier Strip */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -251,7 +244,6 @@ export default function PlayHubPage() {
           ) : null}
         </section>
 
-        {/* Assigned Booth Cards */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h1 className="text-sm font-bold uppercase tracking-wide text-slate-600">
@@ -275,7 +267,6 @@ export default function PlayHubPage() {
           </div>
         ) : null}
 
-        {/* Finish Run CTA */}
         <div className="pt-2">
           <button
             type="button"

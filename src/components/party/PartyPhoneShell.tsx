@@ -65,7 +65,6 @@ export function PartyPhoneShell() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-slate-50 px-4 pb-8 pt-4 text-slate-900">
-      {/* Top Bar */}
       <header className="mb-4 flex items-center justify-between gap-2">
         <Link
           href="/play/summary"
@@ -85,7 +84,6 @@ export function PartyPhoneShell() {
         </button>
       </header>
 
-      {/* Player & Room Strip */}
       <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
         <div className="min-w-0">
           <p className="truncate text-sm font-black text-slate-900">
@@ -101,7 +99,6 @@ export function PartyPhoneShell() {
         </div>
       </div>
 
-      {/* Main Content */}
       <div className="flex-1">
         {activeGame && PhoneView ? (
           <PhoneView

@@ -70,24 +70,6 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error(`Gemini grading timed out after ${timeoutMs}ms`));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-  }
-}
-
 function buildPendingFallback(args: {
   model: string;
   rubricCriteria: RubricCriterion[];
@@ -204,65 +186,62 @@ export async function gradeOpenTextWithExplainability(
   let rawJsonText = "";
 
   try {
-    const interaction = await withTimeout(
-      ai.interactions.create(
-        {
-          model,
-          input: sanitizedInput,
-          system_instruction: systemInstruction,
-          generation_config: {
-            temperature: 0.1,
-            max_output_tokens: 700,
-          },
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: {
-              type: "object",
-              properties: {
-                depthBand: {
-                  type: "string",
-                  enum: ["off_topic", "generic", "specific", "in_depth"],
-                },
-                criteriaScores: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      criterionId: { type: "string" },
-                      label: { type: "string" },
-                      scoreRatio: { type: "number" },
-                      evidenceQuote: { type: "string" },
-                      reason: { type: "string" },
-                    },
-                    required: [
-                      "criterionId",
-                      "label",
-                      "scoreRatio",
-                      "evidenceQuote",
-                      "reason",
-                    ],
-                  },
-                },
-                playerFeedback: { type: "string" },
-                improvementTip: { type: "string" },
-                confidence: { type: "string", enum: ["high", "medium", "low"] },
-                injectionSuspected: { type: "boolean" },
+    const interaction = await ai.interactions.create(
+      {
+        model,
+        input: sanitizedInput,
+        system_instruction: systemInstruction,
+        generation_config: {
+          temperature: 0.1,
+          max_output_tokens: 700,
+        },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              depthBand: {
+                type: "string",
+                enum: ["off_topic", "generic", "specific", "in_depth"],
               },
-              required: [
-                "depthBand",
-                "criteriaScores",
-                "playerFeedback",
-                "improvementTip",
-                "confidence",
-                "injectionSuspected",
-              ],
+              criteriaScores: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    criterionId: { type: "string" },
+                    label: { type: "string" },
+                    scoreRatio: { type: "number" },
+                    evidenceQuote: { type: "string" },
+                    reason: { type: "string" },
+                  },
+                  required: [
+                    "criterionId",
+                    "label",
+                    "scoreRatio",
+                    "evidenceQuote",
+                    "reason",
+                  ],
+                },
+              },
+              playerFeedback: { type: "string" },
+              improvementTip: { type: "string" },
+              confidence: { type: "string", enum: ["high", "medium", "low"] },
+              injectionSuspected: { type: "boolean" },
             },
+            required: [
+              "depthBand",
+              "criteriaScores",
+              "playerFeedback",
+              "improvementTip",
+              "confidence",
+              "injectionSuspected",
+            ],
           },
         },
-        { timeout_ms: GRADING_TIMEOUT_MS }
-      ),
-      GRADING_TIMEOUT_MS
+      },
+      { timeout_ms: GRADING_TIMEOUT_MS }
     );
 
     const latencyMs = Date.now() - startedAt;

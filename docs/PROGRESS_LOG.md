@@ -1,5 +1,21 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-18 — PR-01 Cleanup: Duplicate AI Timeout Helper and Comment Noise Removed
+
+### Completed Scope
+- `src/lib/ai/grading-service.ts` and `src/lib/ai/hint-service.ts` — Deleted the local `withTimeout` `Promise.race` wrapper and unwrapped both `ai.interactions.create` call sites. `@google/genai` already owns the timeout through the `{ timeout_ms: GRADING_TIMEOUT_MS }` and `{ timeout_ms: HINT_TIMEOUT_MS }` request option, so exactly one timeout mechanism remains per service. No runtime behavior change: grading still returns the `pending_review` fallback from its catch path, and hints still throw into the route's zero-penalty `503 AI_HINT_UNAVAILABLE` path.
+- 16 TSX files under `src/app/**` and `src/components/**` — Removed 105 standalone section-label comments such as `{/* Filters */}`, `// Override Modal`, and `/* MODE 1: DRAFT PREVIEW */`. Kept the 4 comments that carry a non-obvious invariant: `// Ignore clipboard failure` (3 sites) and `// Refresh both detail and quest state so points & feedback stay in sync`.
+- Closes resume-checklist item 2 (`comment-sicko` cleanup) in the entry below.
+
+### Verification Evidence
+- `npm.cmd run typecheck`: `0` errors. `npm.cmd run lint`: `0` warnings/errors.
+- Forbidden SDK / model / driver scan and `TODO`/`FIXME` scan: `0` matches. `grep -rn withTimeout src`: `0` matches.
+- `git diff -U0 -- src/app src/components`: 105 changed lines, all deletions, every one a comment line, `0` insertions.
+- `npm.cmd run build`: exit `0`. Route table (54 rows) and every route's First Load JS byte-identical to the pre-edit baseline captured on `c63af25`.
+- Live no-key check on a disposable DB (`file:./data/pr01-live.db`, since removed) with `GEMINI_API_KEY=""` under `next start -p 3100`: 12/12 PASS. Empty rather than the committed placeholder because `your-gemini-api-key-here` is non-empty, so `getGenAIClient()` returns a real client and would attempt a live network call instead of exercising the no-key branch. Results: `/api/health` ok; join returns `assignments: []` while `not_started`; start returns 6 assignments; public `/api/state` leaks none of the 8 secret keys; `open_text` submit returns `gradingStatus: pending_review` with `0` points, `ai_low_confidence`, and the facilitator-review feedback; hint without `confirmUnlock` returns `409 CONFIRMATION_REQUIRED`; hint with `confirmUnlock: true` returns `503 AI_HINT_UNAVAILABLE`; the player ends with `ai_hint_usages = 0` and `ai_messages(channel='hint') = 0`, so the failed AI call applied no penalty; the server log contains no error line.
+
+---
+
 ## 2026-12-18 — Core v2 Platform Completed (Tracks B, D, E + Seams + Live Verification)
 
 ### Completed Scope

@@ -81,13 +81,11 @@ export function SessionsDashboard() {
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Players list state
   const [players, setPlayers] = useState<AdminPlayerSummaryDTO[]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
   const [playerSearch, setPlayerSearch] = useState("");
   const [playerStatusFilter, setPlayerStatusFilter] = useState("all");
 
-  // Create Session Modal
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newReturnRoom, setNewReturnRoom] = useState("SIT Block L, Level 3 — Auditorium L301");
@@ -96,7 +94,6 @@ export function SessionsDashboard() {
   const [newReturnByLocal, setNewReturnByLocal] = useState("");
   const [newJoinCode, setNewJoinCode] = useState("");
 
-  // Edit Room Settings Modal
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editReturnRoom, setEditReturnRoom] = useState("");
@@ -104,25 +101,21 @@ export function SessionsDashboard() {
   const [editBuffer, setEditBuffer] = useState(15);
   const [editReturnByLocal, setEditReturnByLocal] = useState("");
 
-  // Confirmations
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [confirmDeleteSession, setConfirmDeleteSession] =
     useState<AdminSessionSummaryDTO | null>(null);
 
-  // Player Timer Adjust Modal
   const [timerModalPlayer, setTimerModalPlayer] = useState<AdminPlayerSummaryDTO | null>(null);
   const [timerAction, setTimerAction] = useState<"pause" | "resume" | "adjust">("adjust");
   const [timerDeltaMinutes, setTimerDeltaMinutes] = useState(5);
   const [timerReason, setTimerReason] = useState("");
   const [timerRespectCutoff, setTimerRespectCutoff] = useState(false);
 
-  // Reconnect QR & Rescue Modals
   const [reconnectData, setReconnectData] = useState<ReconnectTokenResponseDTO | null>(null);
   const [rescueModalOpen, setRescueModalOpen] = useState(false);
   const [rescueTargetPlayer, setRescueTargetPlayer] =
     useState<AdminPlayerSummaryDTO | null>(null);
 
-  // Clock sync
   const clockOffsetRef = useRef(0);
   const [tickNow, setTickNow] = useState(() => Date.now());
 
@@ -439,7 +432,6 @@ export function SessionsDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
@@ -530,7 +522,6 @@ export function SessionsDashboard() {
         </div>
       ) : (
         <>
-          {/* Selected Session Control Deck */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-5">
               <div className="space-y-2">
@@ -605,7 +596,6 @@ export function SessionsDashboard() {
               </div>
             </div>
 
-            {/* Lifecycle & Room Cutoff Action Buttons */}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 {selectedSession.status === "draft" ? (
@@ -701,7 +691,6 @@ export function SessionsDashboard() {
               </div>
             </div>
 
-            {/* Live v2 Telemetry Cards */}
             <div className="mt-6 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2 lg:grid-cols-6">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -780,7 +769,6 @@ export function SessionsDashboard() {
             </div>
           </section>
 
-          {/* Live Players & 4-Layer Rescue Table */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1017,7 +1005,6 @@ export function SessionsDashboard() {
             </div>
           </section>
 
-          {/* All Sessions Selector List */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <h2 className="mb-4 text-lg font-bold text-slate-900">All Sessions</h2>
             <div className="grid gap-3 md:grid-cols-2">
@@ -1068,7 +1055,6 @@ export function SessionsDashboard() {
         </>
       )}
 
-      {/* Create Session Modal */}
       <AdminDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
@@ -1212,7 +1198,6 @@ export function SessionsDashboard() {
         </form>
       </AdminDialog>
 
-      {/* Edit Room & Cutoff Settings Modal */}
       <AdminDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -1343,7 +1328,6 @@ export function SessionsDashboard() {
         </form>
       </AdminDialog>
 
-      {/* Player Timer Action Modal */}
       <AdminDialog
         open={Boolean(timerModalPlayer)}
         onClose={() => setTimerModalPlayer(null)}
@@ -1446,7 +1430,6 @@ export function SessionsDashboard() {
         ) : null}
       </AdminDialog>
 
-      {/* End Session Confirmation Modal */}
       <AdminDialog
         open={confirmEndOpen}
         onClose={() => setConfirmEndOpen(false)}
@@ -1480,7 +1463,6 @@ export function SessionsDashboard() {
         </div>
       </AdminDialog>
 
-      {/* Delete Draft Confirmation Modal */}
       <AdminDialog
         open={Boolean(confirmDeleteSession)}
         onClose={() => setConfirmDeleteSession(null)}
@@ -1511,14 +1493,12 @@ export function SessionsDashboard() {
         </div>
       </AdminDialog>
 
-      {/* 1-Click Reconnect QR Modal */}
       <ReconnectQrModal
         open={Boolean(reconnectData)}
         onClose={() => setReconnectData(null)}
         data={reconnectData}
       />
 
-      {/* Fresh Rescue Run Modal */}
       {selectedSession ? (
         <PlayerRescueModal
           open={rescueModalOpen}

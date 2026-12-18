@@ -157,7 +157,6 @@ export function PartyControlPanel() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900">
@@ -222,7 +221,6 @@ export function PartyControlPanel() {
         </div>
       ) : (
         <>
-          {/* Live Waiting-Room Telemetry Strip */}
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -276,7 +274,6 @@ export function PartyControlPanel() {
             </div>
           </div>
 
-          {/* Launch Panel (when idle) */}
           {!activeGame ? (
             <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex items-start gap-3">
@@ -384,7 +381,6 @@ export function PartyControlPanel() {
               </button>
             </section>
           ) : (
-            /* Live Round Controls */
             <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                 <div>
@@ -434,7 +430,6 @@ export function PartyControlPanel() {
                 </div>
               </div>
 
-              {/* Next Round Custom Prompt */}
               <div>
                 <label
                   htmlFor="next-round-custom-prompt"
@@ -453,7 +448,6 @@ export function PartyControlPanel() {
                 />
               </div>
 
-              {/* Entries & Spotlight Selector */}
               <div className="space-y-2.5">
                 <h3 className="text-sm font-bold text-slate-900">
                   Submitted Survival Plans ({entries.length})

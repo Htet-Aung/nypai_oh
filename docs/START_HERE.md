@@ -59,6 +59,8 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), Track B Mobile Player UI (`T-07`, `T-08`), Track C Admin v2 (`T-11`, `T-12`), Track D Gemini Responsible AI (`T-09`, `T-10`), and Track E Waiting-Room Party Arena (`T-13`)** — are implemented and verified on **`main`**. See [PROGRESS_LOG.md](./PROGRESS_LOG.md) for the full milestone & verification log.
 
+The remaining work that needs **no Gemini key, Vercel or Turso account** is sequenced as six PRs in [PHASE_PLAN.md](./PHASE_PLAN.md). **PR-01 is complete and verified**: the duplicate `withTimeout` wrapper was removed from both AI services (the `@google/genai` `{ timeout_ms }` option is now the single timeout mechanism) and 105 section-label comments were deleted from 16 TSX files, with no runtime behavior change and an unchanged build route table.
+
 ### Already Implemented & Working Today
 1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
    * `src/db/index.ts` (`@libsql/client` supporting local `file:./data/quest.db` and remote Turso `libsql://`), `next.config.ts`, `drizzle.config.ts`, `src/env.ts`, `eslint.config.mjs`, and `/api/health`.
@@ -161,6 +163,7 @@ All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend 
 | **[docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** | v1 → v2 migration map, Phase 1 foundation steps, 5 conflict-free parallel tracks (`A`–`E`), copy-paste AI kickoff prompts, and UAT checklist. | Team leads & teammates picking a track |
 | **[docs/VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md)** | **Technical Definition of Done & Contract Audit** — Universal build/security gates, full API route checklist, per-task binary checks (`T-01`–`T-16`), and "Audit My Work" AI prompt. | **Everyone before marking a task `Done`** |
 | **[docs/PROGRESS_LOG.md](./PROGRESS_LOG.md)** | Session-by-session milestone log, verified test evidence, and exact next-session resume checklist. | Anyone resuming work |
+| **[docs/PHASE_PLAN.md](./PHASE_PLAN.md)** | The six-PR landing order for the remaining work that needs no Gemini key or hosting account (`PR-01` cleanup → `T-02` scoring rationale → `T-03` draft booth pools → `T-04` join cards → `T-15` local UAT & load), each with depends-on, file list, and unit/live/perf pass criteria. | Anyone picking up the next phase |
 
 ---
 

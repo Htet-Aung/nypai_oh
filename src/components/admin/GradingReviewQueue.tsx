@@ -32,7 +32,6 @@ export function GradingReviewQueue() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
-  // Override Modal
   const [overrideTarget, setOverrideTarget] =
     useState<AdminGradingQueueItemDTO | null>(null);
   const [overridePoints, setOverridePoints] = useState(0);
@@ -154,7 +153,6 @@ export function GradingReviewQueue() {
         </div>
       ) : null}
 
-      {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
           <button
@@ -350,7 +348,6 @@ export function GradingReviewQueue() {
         </div>
       )}
 
-      {/* Override Modal */}
       <AdminDialog
         open={Boolean(overrideTarget)}
         onClose={() => setOverrideTarget(null)}
