@@ -55,9 +55,9 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 ---
 
-## 4. What's Already Built & Working So Far (on `feat/admin-and-booth` / `main`)
+## 4. What's Already Built & Working So Far (on `main`)
 
-Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), and Track C Admin v2 (`T-11`, `T-12`)** are implemented and verified on **`feat/admin-and-booth`** (ready for morning review before merging into `main`). You can run `git log --stat -n 5` to inspect the exact commits.
+All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), Track B Mobile Player UI (`T-07`, `T-08`), Track C Admin v2 (`T-11`, `T-12`), Track D Gemini Responsible AI (`T-09`, `T-10`), and Track E Waiting-Room Party Arena (`T-13`)** — are implemented and verified on **`main`**. See [PROGRESS_LOG.md](./PROGRESS_LOG.md) for the full milestone & verification log.
 
 ### Already Implemented & Working Today
 1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
@@ -79,10 +79,18 @@ Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A 
    * **`/admin/projector`** — Fullscreen 16:9 Room TV with QR, Join Code, Return Room & Hard Cutoff countdown, live player counts, and live Party Game TV panel (`ProjectorDisplay.tsx`, `/api/admin/sessions/[sessionId]/projector`).
    * **`/admin/verify`** — Fast 4-digit Player ID lookup with v2 points breakdown, tier evaluation, Claim (`admin | booth`) & Undo (`admin` only) (`VerifyLookupWorkspace.tsx`, `/api/admin/verify/**`).
 
+6. **Track B — Mobile Player UI & 5 Touch-Friendly Quiz Renderers (`T-07`, `T-08`):**
+   * `src/lib/auth/player-client.ts` (dual cookie + `X-Player-Token` `localStorage` persistence) and `src/hooks/use-quest-state.ts` (server-synced `clockOffsetMs`, `250ms` local tick, `3s ± 300ms` jittered polling + `visibilitychange`).
+   * `/` (Join / Resume banner / 3-field Recover drawer / `?recover=` magic QR), `/play` (Pre-Start Ready Screen with hidden clues, Return Room, Start-Soon warning, Start confirmation → Active Quest Hub with sticky personal countdown, no player pause button, shuffled booth cards, Early Finish), `/play/questions/[assignmentId]` (all 5 pluggable mobile renderers: `open_text` w/ `localStorage` draft autosave, `short_text`, `mcq`, `drag_match` w/ tap-to-pair, `drag_order` w/ Up/Down buttons, `ExplainableScoreCard` + Flag modal), and `/play/summary` (Return Pass, giant 4-digit ID, live server clock, points breakdown, NYP course takeaways, `/play/party` CTA).
+7. **Track D — Gemini Responsible AI Grader & Anti-Spoiler Hints (`T-09`, `T-10`):**
+   * `src/lib/ai/{client,grading-service,hint-service,rate-limit}.ts`, `src/modules/questions/open-text/evaluator.ts` wired into `server-evaluators.ts`, `/api/questions/[assignmentId]/hints`, and `<AiHintDrawer />`.
+   * `@google/genai` `ai.interactions.create` (`gemini-4-hydrogen`), `<student_answer>` prompt-injection fence, Singlish/typo fairness, deterministic rubric math, `10s` `pending_review` fallback, `409 CONFIRMATION_REQUIRED` first-unlock gate with zero-penalty rollback on AI error, and exact-answer regex scrubbing.
+8. **Track E — Waiting-Room TV + Phone Party Arena (`T-13`):**
+   * `src/lib/ai/party-judge.ts` (batch Gemini judging logged with `channel = 'party_game'`, zero quest penalty, deterministic fallback), `src/modules/party-games/` registry + *Death by AI* (`TvView`, `PhoneView`, 12 SIT scenarios), `use-party-state.ts`, `/play/party`, `/admin/party` (linked in `AdminNav.tsx`), and `<PartyTvShell />` mounted in `/admin/projector`.
+
 ### What Is NOT Built Yet (Next Up)
-* **Track B (`T-07`, `T-08`):** Mobile Player UI (`/`, `/play`, `/play/questions/[assignmentId]`, `/play/summary`, `useQuestState`, 5 touch-friendly quiz renderers).
-* **Track D (`T-09`, `T-10`):** Gemini Responsible AI Open-Text Grader (`src/lib/ai/grading-service.ts`, `open-text/evaluator.ts`) & Anti-Spoiler AI Hint Service (`/api/questions/[assignmentId]/hints`, `<AiHintDrawer />`).
-* **Track E (`T-13`, `T-14`):** Waiting-Room TV + Phone Party Games (*Death by AI* in `src/modules/party-games/`, `/play/party`, `/admin/party`).
+* **Ideation & Content (`T-01`–`T-04`, `T-14`):** Extra waiting-room party games beyond *Death by AI*, lecturer Responsible AI & scoring math rationale doc, final SIT booth details/rubrics, and outside volunteer QR cards.
+* **Event-Day Deployment (`T-15` load test, `T-16`):** `70–200` concurrency load test and Vercel + Turso production deployment with live `GEMINI_API_KEY`.
 
 ---
 
@@ -110,15 +118,15 @@ Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
 | **`T-06`** | **Track A — Core Quest Backend, Staggered Timers & Recovery APIs** | `player-auth.ts`, `join`/`start`/`finish`/`recover` (3-field + magic QR), `/api/state` (hides clues while `not_started`), `/api/questions/[assignmentId]` + `/submit` + `/flag`, deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`). *Needs `T-05`.* Use **`Prompt A`**. | **`Done (H)`** |
-| **`T-07`** | **Track B (Part 1) — Mobile Player UI Base (`/`, `/play`, `/play/summary`)** | Initial mobile participant UI shell & join/play/summary screens. | **`Claimed by B (In Progress — pushing initial UI soon)`** |
-| **`T-08`** | **Track B (Part 2) — Player UI v2 Upgrade & 5 Touch-Friendly Quiz Renderers** | Integrate B's push with `T-05`: Pre-Start Ready Screen (Start-Soon warning, Return Room, hidden clues), `useQuestState` personal timer, `open_text` (w/ draft autosave), `short_text`, `mcq`, `drag_match` (drag + tap-to-pair), `drag_order` (drag + up/down buttons), Explainable Score ("Why I got this score") + Flag button, Return Pass → `/play/party`. *Needs `T-05` + `T-07`.* Use **`Prompt B`**. | **`Claimed by B (Next after initial UI push)`** |
+| **`T-07`** | **Track B (Part 1) — Mobile Player UI Base (`/`, `/play`, `/play/summary`)** | Initial mobile participant UI shell & join/play/summary screens. | **`Done`** |
+| **`T-08`** | **Track B (Part 2) — Player UI v2 Upgrade & 5 Touch-Friendly Quiz Renderers** | Pre-Start Ready Screen (Start-Soon warning, Return Room, hidden clues), `useQuestState` personal timer, `open_text` (w/ draft autosave), `short_text`, `mcq`, `drag_match` (drag + tap-to-pair), `drag_order` (drag + up/down buttons), Explainable Score ("Why I got this score") + Flag button, Return Pass → `/play/party`. | **`Done`** |
 
 ### D. Gemini Responsible AI Grader & Hints
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-09`** | **Track D (Part 1) — Explainable LLM Open-Text Grader** | `src/lib/ai/client.ts` & `grading-service.ts` (`@google/genai >= 3.5.0`, `gemini-4-hydrogen`), `open-text/evaluator.ts`, structured rubric JSON, `<student_answer>` anti-injection fence, Singlish/typo fairness, `10s` `pending_review` fallback, `gradingAuditJson`. *Needs `T-05`.* Use **`Prompt D`**. | `Unclaimed` |
-| **`T-10`** | **Track D (Part 2) — Anti-Spoiler AI Hint Service & `<AiHintDrawer />`** | `hint-service.ts` (multi-turn + exact-answer scrubber), `rate-limit.ts`, `/api/questions/[assignmentId]/hints` (`confirmUnlock` gate, per-question cap), and mobile `<AiHintDrawer />`. *Needs `T-05`.* Use **`Prompt D`**. | `Unclaimed` |
+| **`T-09`** | **Track D (Part 1) — Explainable LLM Open-Text Grader** | `src/lib/ai/client.ts` & `grading-service.ts` (`@google/genai >= 3.5.0`, `gemini-4-hydrogen`), `open-text/evaluator.ts`, structured rubric JSON, `<student_answer>` anti-injection fence, Singlish/typo fairness, `10s` `pending_review` fallback, `gradingAuditJson`. *Needs `T-05`.* Use **`Prompt D`**. | **`Done`** |
+| **`T-10`** | **Track D (Part 2) — Anti-Spoiler AI Hint Service & `<AiHintDrawer />`** | `hint-service.ts` (multi-turn + exact-answer scrubber), `rate-limit.ts`, `/api/questions/[assignmentId]/hints` (`confirmUnlock` gate, per-question cap), and mobile `<AiHintDrawer />`. *Needs `T-05`.* Use **`Prompt D`**. | **`Done`** |
 
 ### E. Admin Dashboard v2, Player Rescue & CMS
 
@@ -131,7 +139,7 @@ Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A 
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-13`** | **Track E (Part 1) — Party Game Engine & *Death by AI* (TV + Phones)** | `src/modules/party-games/` registry & phase state machine, `party-judge.ts` (batch Gemini judging, `channel='party_game'`, zero quest penalty), `use-party-state.ts`, *Death by AI* `TvView` + `PhoneView`, `/play/party`, and `/admin/party` facilitator panel (live waiting count, soft player counts, no hard lockouts). *Needs `T-05`.* Use **`Prompt E`**. | `Unclaimed` |
+| **`T-13`** | **Track E (Part 1) — Party Game Engine & *Death by AI* (TV + Phones)** | `src/modules/party-games/` registry & phase state machine, `party-judge.ts` (batch Gemini judging, `channel='party_game'`, zero quest penalty), `use-party-state.ts`, *Death by AI* `TvView` + `PhoneView`, `/play/party`, and `/admin/party` facilitator panel (live waiting count, soft player counts, no hard lockouts). *Needs `T-05`.* Use **`Prompt E`**. | **`Done`** |
 | **`T-14`** | **Track E (Part 2) — Build Additional Waiting-Room Minigames** | Implement the extra non-slop party games designed in `T-01` under `src/modules/party-games/<slug>/`. *Needs `T-01` + `T-13`.* | `Unclaimed` |
 
 ### G. Integration, QA & Event-Day Deployment
@@ -152,6 +160,7 @@ Baseline infrastructure is on **`main`**, and **v2 Foundation (`T-05`), Track A 
 | **[docs/TSD.md](./TSD.md)** | Technical Specification & Architecture Design Document (**TSD / ADD v2.0**): full Drizzle schema, REST API contracts, timer & rescue math, `@google/genai` grading/hint code, pluggable question & party-game interfaces. | All developers & AI agents |
 | **[docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** | v1 → v2 migration map, Phase 1 foundation steps, 5 conflict-free parallel tracks (`A`–`E`), copy-paste AI kickoff prompts, and UAT checklist. | Team leads & teammates picking a track |
 | **[docs/VERIFICATION_CHECKLIST.md](./VERIFICATION_CHECKLIST.md)** | **Technical Definition of Done & Contract Audit** — Universal build/security gates, full API route checklist, per-task binary checks (`T-01`–`T-16`), and "Audit My Work" AI prompt. | **Everyone before marking a task `Done`** |
+| **[docs/PROGRESS_LOG.md](./PROGRESS_LOG.md)** | Session-by-session milestone log, verified test evidence, and exact next-session resume checklist. | Anyone resuming work |
 
 ---
 
