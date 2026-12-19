@@ -1,5 +1,22 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2026-12-19 — Well-Traveled Passport UI Redesign (Player Quest, Party Arena, and Room Projector)
+
+### Completed scope
+- Locked visual direction `vernacular-ephemera-well-traveled-passport` in `PRODUCT.md`, `DESIGN.md`, `.impeccable/config.json`, `.impeccable/design.json`, and `.impeccable/surfaces/src-app-play-page-tsx.md`.
+- **Typography, tokens & chrome** (`src/app/layout.tsx`, `src/app/globals.css`, `src/components/player/PassportChrome.tsx`) — Added `Cinzel`, `Manrope`, and `JetBrains Mono`; burgundy (`#6b1426`) & gold foil (`#d4a843` / `#f2cf78`) palette; guilloché security-paper background (`.passport-paper-bg`), deep burgundy Room TV stage (`.passport-stage-bg`), reduced-motion stamp animation, and per-diploma tilted rubber stamps (`C43`, `C54`, `C35`, `C85`, `C36`, `C24`).
+- **Participant quest & quiz surfaces** (`src/app/page.tsx`, `src/app/play/{layout,page}.tsx`, `src/app/play/questions/[assignmentId]/page.tsx`, `src/app/play/summary/page.tsx`, `src/components/player/{PreStartScreen,StickyTimerBar,BoothCard,ReturnPassCard,ExplainableScoreCard,AiHintDrawer}.tsx`, `src/components/ui/ConfirmDialog.tsx`, and all 5 quiz renderers under `src/modules/questions/`).
+- **Waiting-Room Party Phone, Party TV, and Room Projector** (`src/components/party/{PartyPhoneShell,PartyTvShell}.tsx`, `src/modules/party-games/death-by-ai/{PhoneView,TvView}.tsx`, `src/components/admin/ProjectorDisplay.tsx`). Staff `/admin/*` ops console and `/admin/cards` A4 print layout left untouched.
+- Landed in commit `d0a334d`.
+
+### Verification evidence
+- `npx.cmd tsx scripts/verify-scoring-examples.ts`: `9/9` PASS.
+- `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build`: exit `0`, `0` warnings/errors; forbidden SDK/model/driver scan: `0` matches.
+- Live UAT (`node --env-file=.env scripts/uat-local.mjs`) against built `next start -p 3100` on disposable seeded SQLite DB (`file:./data/passport-ui-live.db`, removed after checks, `GEMINI_API_KEY=""`): `10/10` PASS (`56` requests, `0` unexpected 5xx, slowest `183` ms).
+- Live browser verification on `http://localhost:3100`: `0` console errors and `0` horizontal overflow across mobile (`390x844`: `/`, `/play` Pre-Start & Active Hub, `/play/questions/[assignmentId]`, `/play/summary`, `/play/party`) and desktop (`1440x900`: `/admin/login`, `/admin/projector`).
+
+---
+
 ## 2026-12-18 - PR-06: Local concurrency load test harness (T-15, local half)
 
 ### Completed scope

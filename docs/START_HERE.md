@@ -59,14 +59,14 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), Track B Mobile Player UI (`T-07`, `T-08`), Track C Admin v2 (`T-11`, `T-12`), Track D Gemini Responsible AI (`T-09`, `T-10`), and Track E Waiting-Room Party Arena (`T-13`)** — are implemented and verified on **`main`**. See [PROGRESS_LOG.md](./PROGRESS_LOG.md) for the full milestone & verification log.
 
-The remaining work that needs **no Gemini key, Vercel or Turso account** is sequenced as six PRs in [PHASE_PLAN.md](./PHASE_PLAN.md). **PR-01 and PR-02 are complete and merged on `main`**: duplicate `withTimeout` wrappers and 105 section-label comments were removed (`PR-01`), and `T-02` scoring defaults, Responsible AI rationale, and `scripts/verify-scoring-examples.ts` were locked and verified (`PR-02`).
+The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR-06`) and the **Well-Traveled Passport UI redesign** ([DESIGN.md](../DESIGN.md), commit `d0a334d`) are all complete and merged on `main`.
 
 ### Already Implemented & Working Today
 1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
    * `src/db/index.ts` (`@libsql/client` supporting local `file:./data/quest.db` and remote Turso `libsql://`), `next.config.ts`, `drizzle.config.ts`, `src/env.ts`, `eslint.config.mjs`, and `/api/health`.
 2. **v2 Core Foundation (`T-05`):**
    * Complete 13-table v2 Drizzle schema (`src/db/schema.ts`), v2 API/question/party-game contracts (`src/types/api.ts`, `src/types/question.ts`, `src/types/party-game.ts`), and pure deterministic engines (`src/lib/game/{timer-engine,scoring-engine,assignment-dealer,text-normalize,tier-engine}.ts`).
-   * Idempotent v2 seed (`src/db/seed.ts`): 6 SIT booths × 2 question variants each (`12` questions across `open_text` with rubrics, `short_text`, `mcq`, `drag_match`, `drag_order`), 4 v2 reward tiers, 2 sessions (`SIT27A` active with room cutoff & scoring config, `SIT27B` draft), and 4 demo players (`#1042`, `#2088`, `#3019`, `#4055`).
+   * Idempotent v2 seed (`src/db/seed.ts`): 6 SIT booths × 3 question variants each (`18` questions across `open_text` with rubrics, `short_text`, `mcq`, `drag_match`, `drag_order`), 4 v2 reward tiers, 2 sessions (`SIT27A` active with room cutoff & scoring config, `SIT27B` draft), and 4 demo players (`#1042`, `#2088`, `#3019`, `#4055`).
 3. **Dual-Role Staff Auth & Route Protection:**
    * `src/lib/auth/staff-auth.ts`, `src/middleware.ts`, and `/admin/login`.
    * `ADMIN_PASSWORD` grants full `admin` access; `BOOTH_PIN` grants `booth` role strictly restricted to `/admin/verify` and verification APIs.
@@ -148,7 +148,7 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-15`** | **End-to-End UAT, Responsible AI Red-Teaming & Load Testing** | Execute [IMPLEMENTATION_PLAN.md §6](./IMPLEMENTATION_PLAN.md#6-pre-event-definition-of-done--verification-checklist) checklist (zero secret leaks, clock skew, `4:45 PM` → `30m` cap, Admin pause & `14m` Rescue Run, prompt-injection & Singlish tests, *Death by AI* TV+phone rehearsal, `70–200` concurrency test). *Needs `T-06`–`T-13`.* | `Unclaimed` |
+| **`T-15`** | **End-to-End UAT, Responsible AI Red-Teaming & Load Testing** | Execute [IMPLEMENTATION_PLAN.md §6](./IMPLEMENTATION_PLAN.md#6-pre-event-definition-of-done--verification-checklist) checklist (zero secret leaks, clock skew, `4:45 PM` → `30m` cap, Admin pause & `14m` Rescue Run, prompt-injection & Singlish tests, *Death by AI* TV+phone rehearsal, `70–200` concurrency test). *Needs `T-06`–`T-13`.* | `Local UAT & load test done; live Gemini & Vercel/Turso pending` |
 | **`T-16`** | **Vercel + Turso Production Setup & Event Dress Rehearsal** | Provision Turso DB + Vercel env vars, push schema & real booth questions (`T-03`), test on campus 4G/Wi-Fi + starting room TV. *Needs `T-03` + `T-15`.* | `Unclaimed` |
 
 ---
@@ -167,6 +167,8 @@ The remaining work that needs **no Gemini key, Vercel or Turso account** is sequ
 | **[docs/RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)** | One-page lecturer brief locking `DEFAULT_SCORING_CONFIG`, `SEED_TIERS`, worked examples, and the six Responsible AI pillars mapped to repo files (verified by `npx tsx scripts/verify-scoring-examples.ts`). | Lecturers, reviewers, and team leads |
 | **[docs/BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md)** | Reference table of all 18 draft booth questions (3 variants and 3 formats per booth), rubric weights, reference facts, and hint guidance, with the swap procedure for final booth details. | Content authors and booth leads |
 | **[docs/EVENT_DAY_LOGISTICS.md](./EVENT_DAY_LOGISTICS.md)** | Event-day confirmation checklist for return room, return time, walk-back buffer, join code, public URL, and A4 volunteer card printing (`/admin/cards`). | Organizers, facilitators, and volunteers |
+| **[PRODUCT.md](../PRODUCT.md)** | Confirmed product truth, target surfaces, non-negotiable constraints, and visual design scope for Discovery Quest. | Designers, frontend devs, and AI agents |
+| **[DESIGN.md](../DESIGN.md)** | Built **Well-Traveled Passport** design system: color tokens, typography (`Cinzel`, `Manrope`, `JetBrains Mono`), guilloché/stage patterns, diploma stamps, and accessibility rules. | Frontend devs and UI reviewers |
 
 ---
 
