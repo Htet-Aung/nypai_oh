@@ -174,31 +174,31 @@ export function AiHintDrawer({
 
   return (
     <section
-      aria-label="AI Hint Guide"
-      className="rounded-2xl border border-indigo-200 bg-white shadow-sm"
+      aria-label="Travel Desk Hint Concierge"
+      className="overflow-hidden rounded-2xl border border-[#d4a843]/70 bg-[#fdfbf7] shadow-xs"
     >
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-indigo-50/60"
+        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#f3ece0]/70"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#6b1426] text-[#f2cf78]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-slate-900">
-              Need a nudge? Ask AI Hint Guide
+            <p className="text-sm font-bold text-[#1c1514]">
+              Travel Desk Hint Concierge
             </p>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[#6f615b]">
               {unlocked
-                ? `Unlocked on this question (${remainingOnQuestion} left here)`
+                ? `Unlocked on this page (${remainingOnQuestion} left here)`
                 : "Anti-spoiler booth nudge • 0.85× multiplier on this question"}
             </p>
           </div>
         </div>
-        <span className="text-slate-500">
+        <span className="text-[#6f615b]">
           {isOpen ? (
             <ChevronUp className="h-5 w-5" aria-hidden="true" />
           ) : (
@@ -208,33 +208,33 @@ export function AiHintDrawer({
       </button>
 
       {isOpen && (
-        <div className="border-t border-indigo-100 px-4 py-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span className="font-medium text-indigo-800">
-              {courseCode} • {boothTitle}
+        <div className="border-t border-[#e5dac7] px-4 py-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f615b]">
+            <span className="font-passport-mono font-bold text-[#6b1426]">
+              {courseCode} &bull; {boothTitle}
             </span>
-            <span>
-              {remainingOnQuestion}/5 left on this question • {remainingForPlayer}/20 total
+            <span className="font-passport-mono tabular-nums">
+              {remainingOnQuestion}/5 left here &bull; {remainingForPlayer}/20 total
             </span>
           </div>
 
           {isLoadingThread ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-[#6f615b]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#6b1426]" aria-hidden="true" />
               Loading hint history...
             </div>
           ) : !confirmedUnlock ? (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <div className="rounded-xl border border-[#d4a843] bg-[#fdf5e6] p-4">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]"
                   aria-hidden="true"
                 />
-                <div className="space-y-2 text-sm text-amber-950">
-                  <p className="font-semibold">
+                <div className="space-y-2 text-sm text-[#5c3d06]">
+                  <p className="font-bold">
                     Unlock AI Hint Guide for this question?
                   </p>
-                  <p className="text-xs leading-relaxed text-amber-900">
+                  <p className="text-xs leading-relaxed text-[#6b4407]">
                     Using AI hints on this question applies a{" "}
                     <strong>0.85× score multiplier</strong> to this question only.
                     Follow-up nudges on this same question incur{" "}
@@ -246,14 +246,14 @@ export function AiHintDrawer({
                       type="button"
                       disabled={disabled}
                       onClick={() => setConfirmedUnlock(true)}
-                      className="min-h-11 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                      className="min-h-11 rounded-xl bg-[#b45309] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#92400e] disabled:opacity-50"
                     >
                       Unlock Hints (0.85×)
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsOpen(false)}
-                      className="min-h-11 rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100"
+                      className="min-h-11 rounded-xl border border-[#d4a843] bg-white px-4 py-2 text-sm font-medium text-[#5c3d06] transition hover:bg-[#f3ece0]"
                     >
                       Keep Trying Without Hint
                     </button>
@@ -264,7 +264,7 @@ export function AiHintDrawer({
           ) : (
             <div className="space-y-3">
               {messages.length > 0 ? (
-                <div className="max-h-64 space-y-2.5 overflow-y-auto rounded-xl bg-slate-50 p-3">
+                <div className="max-h-64 space-y-2.5 overflow-y-auto rounded-xl border border-[#e5dac7] bg-[#faf6f0] p-3">
                   {messages.map((msg) => (
                     <div
                       key={msg.id}
@@ -275,8 +275,8 @@ export function AiHintDrawer({
                       <div
                         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                           msg.role === "user"
-                            ? "bg-indigo-600 text-white"
-                            : "border border-slate-200 bg-white text-slate-800"
+                            ? "bg-[#6b1426] text-[#faf6f0]"
+                            : "border border-[#e5dac7] bg-white text-[#1c1514]"
                         }`}
                       >
                         {msg.content}
@@ -286,7 +286,7 @@ export function AiHintDrawer({
                   <div ref={threadEndRef} />
                 </div>
               ) : (
-                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                <p className="rounded-xl bg-[#f3ece0] px-3 py-2.5 text-xs text-[#4a3e3a]">
                   Ask what to look for or what to ask the student helpers at this
                   booth.
                 </p>
@@ -300,7 +300,7 @@ export function AiHintDrawer({
                       type="button"
                       disabled={isSending || cooldownSecondsLeft > 0}
                       onClick={() => void sendHintMessage(prompt)}
-                      className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-left text-xs font-medium text-indigo-900 transition hover:bg-indigo-100 disabled:opacity-50"
+                      className="min-h-11 rounded-xl border border-[#d8cbb8] bg-[#f3ece0] px-3 py-2 text-left text-xs font-medium text-[#4a0c1b] transition hover:bg-[#eadcc8] disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -311,7 +311,7 @@ export function AiHintDrawer({
               {errorMessage && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+                  className="rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3 py-2 text-xs font-medium text-[#8a1c30]"
                 >
                   {errorMessage}
                 </p>
@@ -340,17 +340,17 @@ export function AiHintDrawer({
                       ? "Question hint limit reached"
                       : "Ask for a booth nudge..."
                   }
-                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
+                  className="min-h-11 flex-1 rounded-xl border border-[#d8cbb8] bg-white px-3.5 text-sm text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:outline-none disabled:bg-[#f3ece0]"
                 />
                 <button
                   type="submit"
                   disabled={!canSend}
-                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  className="passport-btn-primary flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSending ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : cooldownSecondsLeft > 0 ? (
-                    <span>{cooldownSecondsLeft}s</span>
+                    <span className="font-passport-mono tabular-nums">{cooldownSecondsLeft}s</span>
                   ) : (
                     <>
                       <Send className="h-4 w-4" aria-hidden="true" />

@@ -123,18 +123,18 @@ export function DeathByAiPhoneView({
   return (
     <div className="space-y-4">
       {/* Scenario Header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="font-passport-mono inline-flex items-center gap-1.5 rounded-full border border-[#d4a843] bg-[#fdf5e6] px-3 py-1 text-xs font-bold text-[#6b1426]">
+            <Flame className="h-3.5 w-3.5 text-[#b45309]" aria-hidden="true" />
             Round {round.roundNumber} · {prompt.category}
           </span>
           {remainingMs !== null ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-black tabular-nums ${
+              className={`font-passport-mono inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black tabular-nums ${
                 remainingMs <= 10_000
-                  ? "bg-rose-100 text-rose-800"
-                  : "bg-slate-900 text-white"
+                  ? "bg-[#fff5f6] text-[#b02a37] ring-1 ring-[#e3b5bc]"
+                  : "bg-[#6b1426] text-[#f2cf78]"
               }`}
             >
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -143,10 +143,10 @@ export function DeathByAiPhoneView({
           ) : null}
         </div>
 
-        <h2 className="mt-3 text-xl font-black tracking-tight text-slate-900">
+        <h2 className="font-passport-display mt-3 text-xl font-black tracking-tight text-[#1c1514]">
           {prompt.title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+        <p className="mt-2 text-sm leading-relaxed text-[#4a3e3a]">
           {prompt.scenario}
         </p>
       </section>
@@ -154,26 +154,26 @@ export function DeathByAiPhoneView({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          className="rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-4 py-3 text-sm font-medium text-[#8a1c30]"
         >
           {errorMsg}
         </div>
       ) : null}
 
       {feedbackMsg ? (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#166534]" aria-hidden="true" />
           {feedbackMsg}
         </div>
       ) : null}
 
       {/* PROMPTING */}
       {round.phase === "prompting" ? (
-        <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 text-center">
-          <p className="text-base font-bold text-blue-950">
+        <section className="rounded-2xl border border-[#d4a843] bg-[#fdf5e6] p-5 text-center">
+          <p className="font-passport-display text-base font-bold text-[#4a0c1b]">
             Read the crisis on the room TV!
           </p>
-          <p className="mt-1 text-sm text-blue-800">
+          <p className="mt-1 text-sm text-[#6b4407]">
             Submission opens in a moment. Think of your wildest SIT survival move.
           </p>
         </section>
@@ -183,16 +183,16 @@ export function DeathByAiPhoneView({
       {round.phase === "submitting" ? (
         <form
           onSubmit={handlePlanSubmit}
-          className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="space-y-3 rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-sm"
         >
           <div className="flex items-center justify-between">
             <label
               htmlFor="survival-plan-input"
-              className="text-sm font-bold text-slate-900"
+              className="text-sm font-bold text-[#1c1514]"
             >
               Your Survival Plan
             </label>
-            <span className="font-mono text-xs font-semibold tabular-nums text-slate-500">
+            <span className="font-passport-mono text-xs font-semibold tabular-nums text-[#6f615b]">
               {draftPlan.length}/{prompt.maxChars}
             </span>
           </div>
@@ -204,13 +204,13 @@ export function DeathByAiPhoneView({
             value={draftPlan}
             onChange={(e) => setDraftPlan(e.target.value)}
             placeholder="e.g., Bribe the delivery bot with a fresh USB-C cable and sprint to Block L..."
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-3 text-base text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:outline-none focus:ring-2 focus:ring-[#6b1426]/20"
           />
 
           <button
             type="submit"
             disabled={submitting || draftPlan.trim().length < 2}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-base font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="passport-btn-primary inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-base font-bold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -224,15 +224,15 @@ export function DeathByAiPhoneView({
 
       {/* JUDGING */}
       {round.phase === "judging" ? (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <section className="rounded-2xl border border-[#d4a843] bg-[#fdf5e6] p-6 text-center">
           <Loader2
-            className="mx-auto h-8 w-8 animate-spin text-amber-600"
+            className="mx-auto h-8 w-8 animate-spin text-[#6b1426]"
             aria-hidden="true"
           />
-          <p className="mt-3 text-base font-bold text-amber-950">
+          <p className="font-passport-display mt-3 text-base font-bold text-[#4a0c1b]">
             Gemini AI is judging all plans...
           </p>
-          <p className="mt-1 text-sm text-amber-800">
+          <p className="mt-1 text-sm text-[#6b4407]">
             Eyes up on the room TV for the dramatic reveal!
           </p>
         </section>
@@ -245,19 +245,19 @@ export function DeathByAiPhoneView({
             <div
               className={`rounded-2xl border-2 p-5 ${
                 myVerdict.survived
-                  ? "border-emerald-500 bg-emerald-50"
-                  : "border-rose-400 bg-rose-50"
+                  ? "border-[#166534] bg-[#f4fbf6]"
+                  : "border-[#b02a37] bg-[#fff5f6]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                <span className="font-passport-mono text-xs font-bold uppercase tracking-wide text-[#4a3e3a]">
                   Your AI Verdict
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black uppercase ${
+                  className={`font-passport-mono inline-flex -rotate-2 items-center gap-1 rounded-md border-2 px-3 py-1 text-xs font-black uppercase ${
                     myVerdict.survived
-                      ? "bg-emerald-600 text-white"
-                      : "bg-rose-600 text-white"
+                      ? "border-[#166534] text-[#166534]"
+                      : "border-[#b02a37] text-[#b02a37]"
                   }`}
                 >
                   {myVerdict.survived ? (
@@ -268,15 +268,15 @@ export function DeathByAiPhoneView({
                   {myVerdict.survived ? "SURVIVED" : "ELIMINATED"}
                 </span>
               </div>
-              <h3 className="mt-2 text-lg font-black text-slate-900">
+              <h3 className="font-passport-display mt-2 text-lg font-black text-[#1c1514]">
                 {myVerdict.headline}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+              <p className="mt-1.5 text-sm leading-relaxed text-[#3a2f2b]">
                 {myVerdict.story}
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-600">
+            <div className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 text-center text-sm text-[#6f615b]">
               Watch the room TV as AI verdicts are revealed!
             </div>
           )}
@@ -285,12 +285,12 @@ export function DeathByAiPhoneView({
 
       {/* VOTING */}
       {round.phase === "voting" ? (
-        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="space-y-3 rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-sm">
           <div>
-            <h3 className="text-base font-black text-slate-900">
+            <h3 className="font-passport-display text-base font-black text-[#1c1514]">
               Vote for the Funniest Survival
             </h3>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-[#6f615b]">
               {myEntry
                 ? "Tap one explorer below to cast or change your vote."
                 : "Submit a plan in the next round to unlock voting."}
@@ -310,19 +310,19 @@ export function DeathByAiPhoneView({
                   type="button"
                   disabled={!myEntry || disabledSelf || votingId !== null}
                   onClick={() => void handleVoteClick(entry.id)}
-                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${
+                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left transition ${
                     isSelected
-                      ? "border-blue-600 bg-blue-50 ring-2 ring-blue-600/20"
-                      : "border-slate-200 bg-slate-50 hover:bg-slate-100"
+                      ? "border-[#6b1426] bg-[#fdf2f4]"
+                      : "border-[#e5dac7] bg-white hover:bg-[#f3ece0]"
                   } disabled:cursor-not-allowed disabled:opacity-55`}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-slate-900">
+                    <p className="truncate text-sm font-bold text-[#1c1514]">
                       #{entry.playerCode} {entry.nickname}
                       {isMine ? " (You)" : ""}
                     </p>
                     {verdict ? (
-                      <p className="truncate text-xs text-slate-600">
+                      <p className="truncate text-xs text-[#6f615b]">
                         {verdict.headline}
                       </p>
                     ) : null}
@@ -330,8 +330,8 @@ export function DeathByAiPhoneView({
                   <span
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
                       isSelected
-                        ? "bg-blue-600 text-white"
-                        : "bg-white text-slate-700 ring-1 ring-slate-200"
+                        ? "bg-[#6b1426] text-[#f2cf78]"
+                        : "bg-[#f3ece0] text-[#4a3e3a]"
                     }`}
                   >
                     <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -346,22 +346,22 @@ export function DeathByAiPhoneView({
 
       {/* RESULTS */}
       {round.phase === "results" ? (
-        <section className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-5 text-center shadow-sm">
-          <Crown className="mx-auto h-10 w-10 text-amber-500" aria-hidden="true" />
-          <h3 className="mt-2 text-lg font-black text-slate-900">
+        <section className="rounded-2xl border-2 border-[#d4a843] bg-[#fdf5e6] p-5 text-center shadow-sm">
+          <Crown className="mx-auto h-10 w-10 text-[#b45309]" aria-hidden="true" />
+          <h3 className="font-passport-display mt-2 text-lg font-black text-[#1c1514]">
             {winnerEntry
               ? `#${winnerEntry.playerCode} ${winnerEntry.nickname} Wins!`
               : "Round Complete!"}
           </h3>
           {winnerEntry ? (
-            <p className="mt-1 text-sm font-semibold text-amber-900">
+            <p className="font-passport-mono mt-1 text-sm font-semibold text-[#6b1426]">
               {winnerEntry.voteCount} crowd vote{winnerEntry.voteCount === 1 ? "" : "s"}
               {game.config.bonusPointsEnabled
                 ? ` · +${game.config.bonusPointsPerWin} Bonus Points`
                 : ""}
             </p>
           ) : null}
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-[#6f615b]">
             Wait for the host to start Round {round.roundNumber + 1}, or check your Return Pass anytime.
           </p>
         </section>

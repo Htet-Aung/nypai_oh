@@ -58,22 +58,22 @@ export function McqQuestionView({
 
   return (
     <div className="space-y-4">
-      <p className="text-base font-semibold leading-snug text-slate-950">
+      <p className="text-base font-semibold leading-snug text-[#1c1514]">
         {publicConfig.question}
       </p>
 
       {cooldownSec > 0 ? (
-        <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
-          <div className="flex items-center justify-between text-sm font-semibold text-amber-900 tabular-nums">
+        <div className="space-y-1.5 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-3">
+          <div className="flex items-center justify-between text-sm font-semibold text-[#6b4407] tabular-nums">
             <span className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-600" />
+              <Clock className="h-4 w-4 text-[#b45309]" />
               Cooldown active
             </span>
-            <span>{cooldownSec}s</span>
+            <span className="font-passport-mono">{cooldownSec}s</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-amber-200">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#e5dac7]">
             <div
-              className="h-full bg-amber-600 transition-all duration-200"
+              className="h-full bg-[#b45309] transition-all duration-200"
               style={{ width: `${Math.min(100, (cooldownSec / 5) * 100)}%` }}
             />
           </div>
@@ -87,15 +87,15 @@ export function McqQuestionView({
           const disabled = isLocked || submitting || cooldownSec > 0;
 
           let cardClass =
-            "border-slate-300 bg-white text-slate-950 hover:border-indigo-400 hover:bg-indigo-50/40";
-          let badgeClass = "bg-slate-100 text-slate-800 border-slate-300";
+            "border-[#d8cbb8] bg-white text-[#1c1514] hover:border-[#6b1426] hover:bg-[#faf6f0]";
+          let badgeClass = "bg-[#f3ece0] text-[#4a3e3a] border-[#d8cbb8]";
 
           if (isSolved && isSelected) {
-            cardClass = "border-emerald-500 bg-emerald-50 text-emerald-950";
-            badgeClass = "bg-emerald-600 text-white border-emerald-600";
+            cardClass = "border-[#166534] bg-[#f4fbf6] text-[#14532d]";
+            badgeClass = "bg-[#166534] text-white border-[#166534]";
           } else if (isSelected) {
-            cardClass = "border-indigo-600 bg-indigo-50 text-indigo-950";
-            badgeClass = "bg-indigo-600 text-white border-indigo-600";
+            cardClass = "border-[#6b1426] bg-[#fdf2f4] text-[#4a0c1b]";
+            badgeClass = "bg-[#6b1426] text-[#f2cf78] border-[#6b1426]";
           }
 
           return (
@@ -107,7 +107,7 @@ export function McqQuestionView({
               className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${cardClass}`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${badgeClass}`}
+                className={`font-passport-mono flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${badgeClass}`}
               >
                 {letter}
               </span>
@@ -115,7 +115,7 @@ export function McqQuestionView({
                 {option.text}
               </span>
               {isSolved && isSelected ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-[#166534]" />
               ) : null}
             </button>
           );
@@ -123,14 +123,14 @@ export function McqQuestionView({
       </div>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
           <span>{localError}</span>
         </div>
       ) : null}
 
       {!isSolved && !canSubmit && submitting ? (
-        <p className="text-center text-sm font-medium text-indigo-700">
+        <p className="text-center text-sm font-medium text-[#6b1426]">
           Checking your answer...
         </p>
       ) : null}

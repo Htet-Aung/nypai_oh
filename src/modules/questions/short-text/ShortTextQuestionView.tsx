@@ -60,7 +60,7 @@ export function ShortTextQuestionView({
       <div>
         <label
           htmlFor={`short-text-${assignmentId}`}
-          className="mb-1.5 block text-sm font-semibold text-slate-900"
+          className="mb-1.5 block text-sm font-bold text-[#1c1514]"
         >
           Your Answer
         </label>
@@ -76,39 +76,39 @@ export function ShortTextQuestionView({
             publicConfig.inputPlaceholder ||
             "Enter your answer or booth keyword..."
           }
-          className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+          className="min-h-12 w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2.5 text-base text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none disabled:bg-[#f3ece0] disabled:text-[#6f615b]"
         />
         {publicConfig.helperText ? (
-          <p className="mt-1.5 text-xs text-slate-600">
+          <p className="mt-1.5 text-xs text-[#6f615b]">
             {publicConfig.helperText}
           </p>
         ) : null}
       </div>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
           <span>{localError}</span>
         </div>
       ) : null}
 
       {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900 tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
+          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
           <span>Wrong answer cooldown: try again in {cooldownSec}s</span>
         </div>
       ) : null}
 
       {isSolved ? (
-        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
           <CheckCircle2 className="h-5 w-5" />
-          <span>Solved!</span>
+          <span>Stamped &amp; Verified!</span>
         </div>
       ) : (
         <button
           type="submit"
           disabled={!canSubmit}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="h-5 w-5" />
           <span>{submitting ? "Checking..." : "Submit Answer"}</span>

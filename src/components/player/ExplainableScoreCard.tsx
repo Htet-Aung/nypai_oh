@@ -105,17 +105,20 @@ export function ExplainableScoreCard({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+    <section className="space-y-4 rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-slate-950">
+          <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c6b32]">
+            OFFICIAL ASSESSOR LEDGER
+          </p>
+          <h2 className="font-passport-display mt-0.5 text-sm font-bold text-[#1c1514]">
             Why I got this score
           </h2>
-          <p className="mt-0.5 text-sm text-slate-700">{feedback.summary}</p>
+          <p className="mt-0.5 text-sm text-[#4a3e3a]">{feedback.summary}</p>
         </div>
 
         <div className="flex flex-col items-end gap-1">
-          <span className="text-xl font-extrabold text-indigo-700 tabular-nums">
+          <span className="font-passport-mono text-xl font-extrabold text-[#6b1426] tabular-nums">
             +{feedback.pointsAwarded} / {feedback.maxPoints} pts
           </span>
           <div className="flex flex-wrap justify-end gap-1.5">
@@ -126,7 +129,7 @@ export function ExplainableScoreCard({
               </span>
             ) : null}
             {feedback.isOverridden ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-900">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#d4a843] bg-[#fdf5e6] px-2.5 py-0.5 text-xs font-bold text-[#6b1426]">
                 <ShieldCheck className="h-3 w-3" />
                 Facilitator Overridden
               </span>
@@ -142,21 +145,21 @@ export function ExplainableScoreCard({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Score Formula
+      <div className="rounded-xl border border-[#e5dac7] bg-[#f3ece0] px-3.5 py-2.5">
+        <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8c6b32]">
+          SCORE FORMULA
         </p>
-        <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+        <p className="font-passport-mono mt-1 text-sm font-bold text-[#1c1514] tabular-nums">
           {feedback.maxPoints} base &times; {qualityPct}% quality &times;{" "}
           {hintFactorText} hint factor ={" "}
-          <span className="text-indigo-700">{feedback.pointsAwarded} pts</span>
+          <span className="text-[#6b1426]">{feedback.pointsAwarded} pts</span>
         </p>
       </div>
 
       {feedback.criteriaScores && feedback.criteriaScores.length > 0 ? (
         <div className="space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Rubric Breakdown
+          <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8c6b32]">
+            RUBRIC BREAKDOWN
           </p>
           {feedback.criteriaScores.map((c) => {
             const pct = Math.round(c.scoreRatio * 100);
@@ -164,28 +167,28 @@ export function ExplainableScoreCard({
             return (
               <div
                 key={c.criterionId}
-                className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5"
+                className="space-y-1.5 rounded-xl border border-[#e5dac7] bg-white p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className="text-sm font-bold text-[#1c1514]">
                     {c.label}{" "}
-                    <span className="font-normal text-slate-500 tabular-nums">
+                    <span className="font-normal text-[#6f615b] tabular-nums">
                       ({weightPct}% weight)
                     </span>
                   </span>
-                  <span className="text-sm font-extrabold text-slate-900 tabular-nums">
+                  <span className="font-passport-mono text-sm font-extrabold text-[#6b1426] tabular-nums">
                     {pct}%
                   </span>
                 </div>
 
                 {c.evidenceQuote ? (
-                  <div className="flex items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs italic text-slate-700">
-                    <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <div className="flex items-start gap-1.5 rounded-lg bg-[#faf6f0] px-2.5 py-1.5 text-xs italic text-[#4a3e3a]">
+                    <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8c6b32]" />
                     <span>&ldquo;{c.evidenceQuote}&rdquo;</span>
                   </div>
                 ) : null}
 
-                <p className="text-xs leading-relaxed text-slate-700">
+                <p className="text-xs leading-relaxed text-[#4a3e3a]">
                   {c.reason}
                 </p>
               </div>
@@ -195,8 +198,8 @@ export function ExplainableScoreCard({
       ) : null}
 
       {feedback.improvementTip ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950">
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-3 text-sm text-[#5c3d06]">
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
           <div>
             <span className="font-bold">How to level up: </span>
             <span>{feedback.improvementTip}</span>
@@ -205,14 +208,14 @@ export function ExplainableScoreCard({
       ) : null}
 
       {feedback.explanationOnSolve ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-950">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-3.5 py-3 text-sm text-[#14532d]">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
           <span>{feedback.explanationOnSolve}</span>
         </div>
       ) : null}
 
       {feedback.adminOverrideNote ? (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-950">
+        <div className="rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-xs text-[#4a0c1b]">
           <span className="font-bold">Facilitator note: </span>
           {feedback.adminOverrideNote}
         </div>
@@ -221,8 +224,8 @@ export function ExplainableScoreCard({
       {submissionId ? (
         <div className="pt-1">
           {localFlagged || flagStatus === "player_flagged" ? (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-900">
-              <Flag className="h-4 w-4 shrink-0 text-rose-600" />
+            <div className="flex items-center gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-2.5 text-xs font-semibold text-[#8a1c30]">
+              <Flag className="h-4 w-4 shrink-0 text-[#b02a37]" />
               <span>
                 Flagged for facilitator review
                 {playerFlagReason ? `: "${playerFlagReason}"` : "."}
@@ -232,9 +235,9 @@ export function ExplainableScoreCard({
             <button
               type="button"
               onClick={() => setFlagModalOpen(true)}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2 text-xs font-semibold text-[#4a3e3a] hover:bg-[#f3ece0]"
             >
-              <Flag className="h-4 w-4 text-slate-500" />
+              <Flag className="h-4 w-4 text-[#8c6b32]" />
               <span>Disagree with grade? Flag for Facilitator</span>
             </button>
           )}
@@ -243,16 +246,16 @@ export function ExplainableScoreCard({
 
       {flagModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1514]/60 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="flag-modal-title"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-2">
               <h3
                 id="flag-modal-title"
-                className="text-base font-bold text-slate-950"
+                className="font-passport-display text-base font-bold text-[#1c1514]"
               >
                 Flag for Facilitator Review
               </h3>
@@ -260,13 +263,13 @@ export function ExplainableScoreCard({
                 type="button"
                 onClick={() => setFlagModalOpen(false)}
                 aria-label="Close"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-[#6f615b] hover:bg-[#f3ece0]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs leading-relaxed text-[#6f615b]">
               Tell our SIT facilitator why you think this grade should be reviewed. A human facilitator will inspect your answer.
             </p>
 
@@ -279,11 +282,11 @@ export function ExplainableScoreCard({
                 minLength={3}
                 maxLength={300}
                 placeholder="e.g. I mentioned the exact demo name from the booth..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none"
+                className="w-full rounded-xl border border-[#d8cbb8] bg-white px-3 py-2.5 text-sm text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none"
               />
 
               {flagError ? (
-                <div className="flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#b02a37]">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{flagError}</span>
                 </div>
@@ -294,14 +297,14 @@ export function ExplainableScoreCard({
                   type="button"
                   onClick={() => setFlagModalOpen(false)}
                   disabled={submittingFlag}
-                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                  className="min-h-11 flex-1 rounded-xl border border-[#d8cbb8] bg-white px-3 py-2 text-sm font-semibold text-[#4a3e3a] hover:bg-[#f3ece0]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingFlag || reason.trim().length < 3}
-                  className="min-h-11 flex-1 rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                  className="min-h-11 flex-1 rounded-xl bg-[#b02a37] px-3 py-2 text-sm font-semibold text-white hover:bg-[#8a1c30] disabled:opacity-50"
                 >
                   {submittingFlag ? "Sending..." : "Submit Flag"}
                 </button>

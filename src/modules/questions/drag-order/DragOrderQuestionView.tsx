@@ -97,10 +97,10 @@ export function DragOrderQuestionView({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
-        <p className="text-base font-semibold leading-snug text-slate-950">
+        <p className="text-base font-semibold leading-snug text-[#1c1514]">
           {publicConfig.prompt}
         </p>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-[#6f615b]">
           Use the Up/Down buttons or drag rows into the right order from first to last.
         </p>
       </div>
@@ -128,20 +128,20 @@ export function DragOrderQuestionView({
               onDragEnd={() => setDragIndex(null)}
               className={`flex items-center gap-2 rounded-xl border-2 bg-white p-2.5 transition-colors ${
                 dragIndex === index
-                  ? "border-indigo-500 bg-indigo-50/50"
+                  ? "border-[#6b1426] bg-[#fdf2f4]"
                   : isSolved
-                    ? "border-emerald-300 bg-emerald-50/40"
-                    : "border-slate-200"
+                    ? "border-[#86c9a0] bg-[#f4fbf6]"
+                    : "border-[#e5dac7]"
               }`}
             >
-              <div className="flex shrink-0 items-center gap-1.5 text-slate-400">
+              <div className="flex shrink-0 items-center gap-1.5 text-[#8c7b72]">
                 <GripVertical className="h-4 w-4" aria-hidden="true" />
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-800 tabular-nums">
+                <span className="font-passport-mono flex h-7 w-7 items-center justify-center rounded-lg bg-[#f3ece0] text-xs font-bold text-[#4a3e3a] tabular-nums">
                   {index + 1}
                 </span>
               </div>
 
-              <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-slate-950">
+              <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-[#1c1514]">
                 {item.text}
               </span>
 
@@ -151,7 +151,7 @@ export function DragOrderQuestionView({
                   disabled={isLocked || index === 0}
                   onClick={() => moveItem(index, index - 1)}
                   aria-label={`Move "${item.text}" up`}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#d8cbb8] bg-[#faf6f0] text-[#4a3e3a] hover:bg-[#f3ece0] active:bg-[#eadcc8] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
@@ -160,7 +160,7 @@ export function DragOrderQuestionView({
                   disabled={isLocked || index === orderedIds.length - 1}
                   onClick={() => moveItem(index, index + 1)}
                   aria-label={`Move "${item.text}" down`}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#d8cbb8] bg-[#faf6f0] text-[#4a3e3a] hover:bg-[#f3ece0] active:bg-[#eadcc8] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ArrowDown className="h-4 w-4" />
                 </button>
@@ -171,21 +171,21 @@ export function DragOrderQuestionView({
       </ol>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
           <span>{localError}</span>
         </div>
       ) : null}
 
       {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900 tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
+          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
           <span>Cooldown active: try again in {cooldownSec}s</span>
         </div>
       ) : null}
 
       {isSolved ? (
-        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
           <CheckCircle2 className="h-5 w-5" />
           <span>Sequence Solved!</span>
         </div>
@@ -193,7 +193,7 @@ export function DragOrderQuestionView({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="h-5 w-5" />
           <span>{submitting ? "Checking..." : "Submit Order"}</span>

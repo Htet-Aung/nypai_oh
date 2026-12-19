@@ -7,11 +7,11 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  Compass,
   KeyRound,
   LogOut,
   RefreshCw,
 } from "lucide-react";
+import { PassportCoverBanner } from "@/components/player/PassportChrome";
 import {
   clearStoredPlayerSession,
   getStoredPlayerSummary,
@@ -211,255 +211,256 @@ function JoinPageContent() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
-      <div className="space-y-5">
-        <header className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <Compass className="h-6 w-6" />
-          </div>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-950">
-            Discovery Quest
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            NYP School of Information Technology Open House 2027
-          </p>
-        </header>
+    <div className="passport-scope passport-paper-bg font-passport-sans min-h-dvh">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
+        <div className="space-y-5">
+          <PassportCoverBanner mrzLine="OFFICIAL OPEN HOUSE EXPLORER PASSPORT" />
 
-        {magicStatus === "loading" ? (
-          <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold text-indigo-900">
-            <RefreshCw className="h-4 w-4 animate-spin" />
-            <span>Reconnecting your quest session...</span>
-          </div>
-        ) : null}
-
-        {magicStatus === "error" && magicError ? (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-            <div>
-              <p className="font-bold">Reconnect link could not be used</p>
-              <p className="mt-0.5 text-rose-800">{magicError}</p>
+          {magicStatus === "loading" ? (
+            <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-[#d4a843] bg-[#fdfbf7] p-4 text-sm font-semibold text-[#6b1426] shadow-xs">
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              <span>Reconnecting your quest passport...</span>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {resumeSummary ? (
-          <section className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-              Active Session Found
-            </p>
-            <p className="mt-1 text-base font-bold text-slate-950">
-              {resumeSummary.nickname}{" "}
-              <span className="font-extrabold text-emerald-800 tabular-nums">
-                (#{resumeSummary.playerCode})
-              </span>
-            </p>
-            <p className="text-xs text-slate-700">{resumeSummary.sessionName}</p>
-
-            <div className="mt-3.5 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => router.push("/play")}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 active:bg-emerald-800"
-              >
-                <span>
-                  Resume as {resumeSummary.nickname} (#{resumeSummary.playerCode})
-                </span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSwitchPlayer()}
-                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Switch Player</span>
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h2 className="text-lg font-bold text-slate-950">Join a Quest</h2>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Enter the 6-character session code shown on the screen or volunteer card.
-          </p>
-
-          <form onSubmit={handleJoin} className="mt-4 space-y-4">
-            <div>
-              <label
-                htmlFor="join-code"
-                className="mb-1.5 block text-sm font-semibold text-slate-900"
-              >
-                Session Join Code
-              </label>
-              <input
-                id="join-code"
-                type="text"
-                required
-                maxLength={12}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="e.g. SIT2027"
-                autoCapitalize="characters"
-                autoComplete="off"
-                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-bold tracking-wider text-slate-950 uppercase placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="nickname"
-                className="mb-1.5 block text-sm font-semibold text-slate-900"
-              >
-                Nickname (2–24 characters)
-              </label>
-              <input
-                id="nickname"
-                type="text"
-                required
-                minLength={2}
-                maxLength={24}
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="e.g. Alex"
-                autoComplete="nickname"
-                className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none"
-              />
-            </div>
-
-            {joinError ? (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{joinError}</span>
+          {magicStatus === "error" && magicError ? (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#e3b5bc] bg-[#fff5f6] p-4 text-sm text-[#8a1c30]">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#b02a37]" />
+              <div>
+                <p className="font-bold">Reconnect link could not be used</p>
+                <p className="mt-0.5 text-[#7a1e2c]">{magicError}</p>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            <button
-              type="submit"
-              disabled={
-                joining ||
-                joinCode.trim().length === 0 ||
-                nickname.trim().length < 2
-              }
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-base font-bold text-white shadow-xs transition-colors hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span>{joining ? "Joining..." : "Join Session"}</span>
-              <ArrowRight className="h-5 w-5" />
-            </button>
-          </form>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <button
-            type="button"
-            onClick={() => setRecoverOpen((prev) => !prev)}
-            aria-expanded={recoverOpen}
-            className="flex min-h-12 w-full items-center justify-between gap-2 px-5 py-3.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <span className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-indigo-600" />
-              Lost connection? Recover my run
-            </span>
-            {recoverOpen ? (
-              <ChevronUp className="h-4 w-4 text-slate-500" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-500" />
-            )}
-          </button>
-
-          {recoverOpen ? (
-            <form
-              onSubmit={handleManualRecover}
-              className="space-y-3.5 border-t border-slate-200 px-5 py-4"
-            >
-              <p className="text-xs text-slate-600">
-                Enter your session code, 4-digit Player ID, and nickname to restore your progress.
+          {resumeSummary ? (
+            <section className="rounded-2xl border-2 border-[#166534] bg-[#f4fbf6] p-4 shadow-xs">
+              <p className="font-passport-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#166534]">
+                ACTIVE PASSPORT FOUND
+              </p>
+              <p className="mt-1 text-base font-bold text-[#1c1514]">
+                {resumeSummary.nickname}{" "}
+                <span className="font-passport-mono font-extrabold text-[#166534] tabular-nums">
+                  (#{resumeSummary.playerCode})
+                </span>
+              </p>
+              <p className="text-xs text-[#4a3e3a]">
+                {resumeSummary.sessionName}
               </p>
 
+              <div className="mt-3.5 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push("/play")}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#14532d] active:bg-[#0f3f22]"
+                >
+                  <span>
+                    Resume as {resumeSummary.nickname} (#{resumeSummary.playerCode})
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSwitchPlayer()}
+                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#166534]/30 bg-[#fdfbf7] px-3 py-2 text-xs font-semibold text-[#4a3e3a] hover:bg-[#f3ece0]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Switch Player</span>
+                </button>
+              </div>
+            </section>
+          ) : null}
+
+          <section className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-passport-display text-lg font-bold tracking-wide text-[#1c1514]">
+                Issue Quest Passport
+              </h2>
+              <span className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8c6b32]">
+                SIT &middot; 2027
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#6f615b]">
+              Enter the 6-character session code shown on the screen or volunteer card.
+            </p>
+
+            <form onSubmit={handleJoin} className="mt-4 space-y-4">
               <div>
                 <label
-                  htmlFor="rec-join-code"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  htmlFor="join-code"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#4a3e3a]"
                 >
                   Session Join Code
                 </label>
                 <input
-                  id="rec-join-code"
+                  id="join-code"
                   type="text"
                   required
-                  value={recJoinCode}
-                  onChange={(e) => setRecJoinCode(e.target.value.toUpperCase())}
-                  placeholder="SIT2027"
+                  maxLength={12}
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. SIT2027"
                   autoCapitalize="characters"
-                  className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold uppercase text-slate-950 focus:border-indigo-600 focus:outline-none"
+                  autoComplete="off"
+                  className="font-passport-mono min-h-12 w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2.5 text-base font-bold tracking-widest text-[#1c1514] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
-                  htmlFor="rec-player-code"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  htmlFor="nickname"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#4a3e3a]"
                 >
-                  4-Digit Player ID
+                  Explorer Nickname (2–24 characters)
                 </label>
                 <input
-                  id="rec-player-code"
+                  id="nickname"
                   type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]{4}"
-                  maxLength={4}
                   required
-                  value={recPlayerCode}
-                  onChange={(e) =>
-                    setRecPlayerCode(e.target.value.replace(/\D/g, "").slice(0, 4))
-                  }
-                  placeholder="1042"
-                  className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold tracking-widest text-slate-950 tabular-nums focus:border-indigo-600 focus:outline-none"
+                  minLength={2}
+                  maxLength={24}
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="e.g. Alex"
+                  autoComplete="nickname"
+                  className="min-h-12 w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2.5 text-base text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none"
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="rec-nickname"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
-                >
-                  Nickname
-                </label>
-                <input
-                  id="rec-nickname"
-                  type="text"
-                  required
-                  value={recNickname}
-                  onChange={(e) => setRecNickname(e.target.value)}
-                  placeholder="Alex"
-                  className="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-indigo-600 focus:outline-none"
-                />
-              </div>
-
-              {recoverError ? (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                  <span>{recoverError}</span>
+              {joinError ? (
+                <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
+                  <span>{joinError}</span>
                 </div>
               ) : null}
 
               <button
                 type="submit"
                 disabled={
-                  recovering ||
-                  !recJoinCode.trim() ||
-                  recPlayerCode.length !== 4 ||
-                  !recNickname.trim()
+                  joining ||
+                  joinCode.trim().length === 0 ||
+                  nickname.trim().length < 2
                 }
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-500"
+                className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-bold shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <span>{recovering ? "Recovering..." : "Recover My Quest"}</span>
+                <span>{joining ? "Issuing Passport..." : "Issue Quest Passport"}</span>
+                <ArrowRight className="h-5 w-5" />
               </button>
             </form>
-          ) : null}
-        </section>
-      </div>
-    </main>
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] shadow-xs">
+            <button
+              type="button"
+              onClick={() => setRecoverOpen((prev) => !prev)}
+              aria-expanded={recoverOpen}
+              className="flex min-h-12 w-full items-center justify-between gap-2 px-5 py-3.5 text-left text-sm font-semibold text-[#1c1514] hover:bg-[#f3ece0]/70"
+            >
+              <span className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#6b1426]" />
+                Lost connection? Recover my run
+              </span>
+              {recoverOpen ? (
+                <ChevronUp className="h-4 w-4 text-[#6f615b]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#6f615b]" />
+              )}
+            </button>
+
+            {recoverOpen ? (
+              <form
+                onSubmit={handleManualRecover}
+                className="space-y-3.5 border-t border-[#e5dac7] px-5 py-4"
+              >
+                <p className="text-xs text-[#6f615b]">
+                  Enter your session code, 4-digit Passport ID, and nickname to restore your progress.
+                </p>
+
+                <div>
+                  <label
+                    htmlFor="rec-join-code"
+                    className="mb-1 block text-xs font-semibold text-[#4a3e3a]"
+                  >
+                    Session Join Code
+                  </label>
+                  <input
+                    id="rec-join-code"
+                    type="text"
+                    required
+                    value={recJoinCode}
+                    onChange={(e) => setRecJoinCode(e.target.value.toUpperCase())}
+                    placeholder="SIT2027"
+                    autoCapitalize="characters"
+                    className="font-passport-mono min-h-11 w-full rounded-xl border border-[#d8cbb8] bg-white px-3 py-2 text-sm font-semibold uppercase text-[#1c1514] focus:border-[#6b1426] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="rec-player-code"
+                    className="mb-1 block text-xs font-semibold text-[#4a3e3a]"
+                  >
+                    4-Digit Player ID
+                  </label>
+                  <input
+                    id="rec-player-code"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                    maxLength={4}
+                    required
+                    value={recPlayerCode}
+                    onChange={(e) =>
+                      setRecPlayerCode(e.target.value.replace(/\D/g, "").slice(0, 4))
+                    }
+                    placeholder="1042"
+                    className="font-passport-mono min-h-11 w-full rounded-xl border border-[#d8cbb8] bg-white px-3 py-2 text-sm font-bold tracking-widest text-[#1c1514] tabular-nums focus:border-[#6b1426] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="rec-nickname"
+                    className="mb-1 block text-xs font-semibold text-[#4a3e3a]"
+                  >
+                    Nickname
+                  </label>
+                  <input
+                    id="rec-nickname"
+                    type="text"
+                    required
+                    value={recNickname}
+                    onChange={(e) => setRecNickname(e.target.value)}
+                    placeholder="Alex"
+                    className="min-h-11 w-full rounded-xl border border-[#d8cbb8] bg-white px-3 py-2 text-sm text-[#1c1514] focus:border-[#6b1426] focus:outline-none"
+                  />
+                </div>
+
+                {recoverError ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3 py-2.5 text-xs text-[#8a1c30]">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
+                    <span>{recoverError}</span>
+                  </div>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={
+                    recovering ||
+                    !recJoinCode.trim() ||
+                    recPlayerCode.length !== 4 ||
+                    !recNickname.trim()
+                  }
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#4a0c1b] px-4 py-2.5 text-sm font-bold text-[#faf6f0] hover:bg-[#6b1426] disabled:bg-[#d8cbb8] disabled:text-[#6f615b]"
+                >
+                  <span>{recovering ? "Recovering..." : "Recover My Quest"}</span>
+                </button>
+              </form>
+            ) : null}
+          </section>
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -467,11 +468,13 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4 py-8">
-          <div className="text-sm font-medium text-slate-600">
-            Loading Discovery Quest...
-          </div>
-        </main>
+        <div className="passport-scope passport-paper-bg font-passport-sans min-h-dvh">
+          <main className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4 py-8">
+            <div className="text-sm font-medium text-[#6f615b]">
+              Loading Discovery Quest...
+            </div>
+          </main>
+        </div>
       }
     >
       <JoinPageContent />

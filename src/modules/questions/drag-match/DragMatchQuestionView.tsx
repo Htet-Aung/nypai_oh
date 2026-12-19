@@ -103,17 +103,17 @@ export function DragMatchQuestionView({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1">
-        <p className="text-base font-semibold leading-snug text-slate-950">
+        <p className="text-base font-semibold leading-snug text-[#1c1514]">
           {publicConfig.prompt}
         </p>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-[#6f615b]">
           Tap an item in Step 1, then tap its match in Step 2 (or drag &amp; drop). Tap a paired chip to clear.
         </p>
       </div>
 
       {/* Left items */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="font-passport-mono flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#8c6b32]">
           <span>1. Select Item</span>
           <span className="tabular-nums">
             {pairedCount} / {totalLeft} paired
@@ -136,10 +136,10 @@ export function DragMatchQuestionView({
                 onDragEnd={() => setDraggedLeftId(null)}
                 className={`rounded-xl border-2 p-3 transition-colors ${
                   isSelected
-                    ? "border-indigo-600 bg-indigo-50"
+                    ? "border-[#6b1426] bg-[#fdf2f4]"
                     : matchedRight
-                      ? "border-emerald-300 bg-emerald-50/60"
-                      : "border-slate-200 bg-white"
+                      ? "border-[#86c9a0] bg-[#f4fbf6]"
+                      : "border-[#e5dac7] bg-white"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -154,17 +154,17 @@ export function DragMatchQuestionView({
                     className="flex min-h-11 flex-1 items-center gap-2.5 text-left"
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold tabular-nums ${
+                      className={`font-passport-mono flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold tabular-nums ${
                         isSelected
-                          ? "bg-indigo-600 text-white"
+                          ? "bg-[#6b1426] text-[#f2cf78]"
                           : matchedRight
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-200 text-slate-800"
+                            ? "bg-[#166534] text-white"
+                            : "bg-[#f3ece0] text-[#4a3e3a]"
                       }`}
                     >
                       {idx + 1}
                     </span>
-                    <span className="text-sm font-semibold text-slate-950">
+                    <span className="text-sm font-semibold text-[#1c1514]">
                       {left.text}
                     </span>
                   </button>
@@ -175,7 +175,7 @@ export function DragMatchQuestionView({
                       disabled={isLocked}
                       onClick={() => clearPair(left.id)}
                       title="Clear pair"
-                      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-60"
+                      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#86c9a0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#166534] hover:bg-[#fff5f6] hover:text-[#8a1c30] disabled:opacity-60"
                     >
                       <Unlink className="h-3.5 w-3.5" />
                       <span className="max-w-[110px] truncate">
@@ -183,7 +183,7 @@ export function DragMatchQuestionView({
                       </span>
                     </button>
                   ) : (
-                    <span className="shrink-0 text-xs font-medium text-slate-400">
+                    <span className="shrink-0 text-xs font-medium text-[#8c7b72]">
                       {isSelected ? "Tap match below" : "Unpaired"}
                     </span>
                   )}
@@ -196,7 +196,7 @@ export function DragMatchQuestionView({
 
       {/* Right items */}
       <div className="space-y-2">
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="font-passport-mono text-[11px] font-bold uppercase tracking-wider text-[#8c6b32]">
           2. Match With
         </div>
         <div className="grid grid-cols-1 gap-2">
@@ -226,21 +226,21 @@ export function DragMatchQuestionView({
                 }}
                 className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border-2 px-3.5 py-2.5 text-left transition-colors ${
                   canTapTarget
-                    ? "border-indigo-400 bg-indigo-50/40 hover:border-indigo-600 hover:bg-indigo-50"
+                    ? "border-[#6b1426]/60 bg-[#fdf2f4]/60 hover:border-[#6b1426] hover:bg-[#fdf2f4]"
                     : pairedNum
-                      ? "border-emerald-300 bg-emerald-50/40"
-                      : "border-slate-200 bg-white"
+                      ? "border-[#86c9a0] bg-[#f4fbf6]"
+                      : "border-[#e5dac7] bg-white"
                 } disabled:cursor-not-allowed disabled:opacity-70`}
               >
-                <span className="text-sm font-medium text-slate-900">
+                <span className="text-sm font-medium text-[#1c1514]">
                   {right.text}
                 </span>
                 {pairedNum ? (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900 tabular-nums">
+                  <span className="font-passport-mono flex shrink-0 items-center gap-1 rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-xs font-bold text-[#166534] tabular-nums">
                     <Link2 className="h-3 w-3" />#{pairedNum}
                   </span>
                 ) : canTapTarget ? (
-                  <span className="shrink-0 text-xs font-semibold text-indigo-700">
+                  <span className="shrink-0 text-xs font-semibold text-[#6b1426]">
                     Pair here
                   </span>
                 ) : null}
@@ -251,21 +251,21 @@ export function DragMatchQuestionView({
       </div>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
           <span>{localError}</span>
         </div>
       ) : null}
 
       {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900 tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
+          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
           <span>Cooldown active: try again in {cooldownSec}s</span>
         </div>
       ) : null}
 
       {isSolved ? (
-        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
           <CheckCircle2 className="h-5 w-5" />
           <span>All Pairs Matched!</span>
         </div>
@@ -273,7 +273,7 @@ export function DragMatchQuestionView({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="h-5 w-5" />
           <span>{submitting ? "Checking..." : "Submit Matches"}</span>

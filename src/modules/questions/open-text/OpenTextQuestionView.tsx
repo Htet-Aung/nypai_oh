@@ -95,8 +95,8 @@ export function OpenTextQuestionView({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {publicConfig.guidanceTip ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-3 text-sm text-indigo-950">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#d4a843]/70 bg-[#fdf5e6] px-3.5 py-3 text-sm text-[#4a0c1b]">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#8c6b32]" />
           <p className="leading-snug">{publicConfig.guidanceTip}</p>
         </div>
       ) : null}
@@ -105,17 +105,17 @@ export function OpenTextQuestionView({
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <label
             htmlFor={`open-text-${assignmentId}`}
-            className="text-sm font-semibold text-slate-900"
+            className="text-sm font-bold text-[#1c1514]"
           >
             Your Response
           </label>
           <span
-            className={`text-xs font-medium tabular-nums ${
+            className={`font-passport-mono text-xs font-medium tabular-nums ${
               isTooLong
-                ? "text-rose-600"
+                ? "text-[#b02a37]"
                 : isTooShort
-                  ? "text-slate-500"
-                  : "text-emerald-700"
+                  ? "text-[#6f615b]"
+                  : "text-[#166534]"
             }`}
           >
             {trimmedLen} / {maxChars} chars
@@ -134,24 +134,24 @@ export function OpenTextQuestionView({
             publicConfig.promptPlaceholder ||
             "Share what you discovered at this booth..."
           }
-          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-950 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+          className="w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-3 text-base text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none disabled:bg-[#f3ece0] disabled:text-[#6f615b]"
         />
 
-        <p className="mt-1.5 text-xs text-slate-500">
+        <p className="mt-1.5 text-xs text-[#6f615b]">
           Drafts autosave on your phone. You can revise and resubmit (up to 5 attempts) to improve your score.
         </p>
       </div>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
           <span>{localError}</span>
         </div>
       ) : null}
 
       {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900 tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
+          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
           <span>Please wait {cooldownSec}s before resubmitting.</span>
         </div>
       ) : null}
@@ -159,7 +159,7 @@ export function OpenTextQuestionView({
       <button
         type="submit"
         disabled={!canSubmit}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
         {submitting ? (
           <span>Grading your response...</span>

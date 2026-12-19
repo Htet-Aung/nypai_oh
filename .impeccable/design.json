@@ -1,0 +1,39 @@
+{
+  "world": "vernacular-ephemera-well-traveled-passport",
+  "approvedComp": ".impeccable/mocks/decision/r2-passport.png",
+  "fonts": {
+    "display": "Cinzel",
+    "sans": "Manrope",
+    "mono": "JetBrains Mono"
+  },
+  "tokens": {
+    "burgundy": "#6b1426",
+    "burgundyDark": "#4a0c1b",
+    "burgundyStage": "#24060f",
+    "gold": "#d4a843",
+    "goldBright": "#f2cf78",
+    "paper": "#faf6f0",
+    "card": "#fdfbf7",
+    "strip": "#f3ece0",
+    "border": "#e5dac7",
+    "ink": "#1c1514",
+    "inkMuted": "#6f615b"
+  },
+  "surfacesInScope": [
+    "/",
+    "/play",
+    "/play/questions/[assignmentId]",
+    "/play/summary",
+    "/play/party",
+    "/admin/projector"
+  ],
+  "surfacesOutOfScope": [
+    "/admin",
+    "/admin/config",
+    "/admin/grading",
+    "/admin/logs",
+    "/admin/party",
+    "/admin/verify",
+    "/admin/cards"
+  ]
+}

@@ -2,6 +2,18 @@
 
 :root {
   color-scheme: light;
+  --passport-burgundy: #6b1426;
+  --passport-burgundy-deep: #4d0d1b;
+  --passport-stage: #24060f;
+  --passport-gold: #d4a843;
+  --passport-gold-bright: #f2cf78;
+  --passport-gold-ink: #8a6414;
+  --passport-paper: #faf6f0;
+  --passport-card: #fdfbf7;
+  --passport-strip: #f3ece0;
+  --passport-rule: #d4c8b4;
+  --passport-ink: #1c1514;
+  --passport-ink-muted: #564843;
 }
 
 body {
@@ -9,6 +21,97 @@ body {
   background-color: #f8fafc;
   color: #0f172a;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.font-passport-display {
+  font-family: var(--font-passport-display), Georgia, "Times New Roman", serif;
+}
+
+.font-passport-sans {
+  font-family: var(--font-passport-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-passport-mono {
+  font-family: var(--font-passport-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.passport-scope {
+  color: var(--passport-ink);
+  accent-color: var(--passport-burgundy);
+  scrollbar-color: #9e8c7a #f3ece0;
+}
+
+.passport-scope ::selection {
+  background-color: #6b1426;
+  color: #f2cf78;
+}
+
+.passport-scope :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid #d4a843;
+  outline-offset: 2px;
+}
+
+.passport-scope h1,
+.passport-scope h2,
+.passport-scope h3 {
+  text-wrap: balance;
+}
+
+.passport-scope p {
+  text-wrap: pretty;
+}
+
+.passport-paper-bg {
+  background-color: var(--passport-paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60' viewBox='0 0 120 60'%3E%3Cpath d='M0 15 Q30 0 60 15 T120 15' fill='none' stroke='%236e9886' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Cpath d='M0 30 Q30 15 60 30 T120 30' fill='none' stroke='%23b07a80' stroke-opacity='0.13' stroke-width='0.9'/%3E%3Cpath d='M0 45 Q30 30 60 45 T120 45' fill='none' stroke='%236e9886' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Cpath d='M0 60 Q30 45 60 60 T120 60' fill='none' stroke='%23b07a80' stroke-opacity='0.12' stroke-width='0.8'/%3E%3C/svg%3E");
+  background-size: 120px 60px;
+}
+
+.passport-stage-bg {
+  background-color: var(--passport-stage);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(107, 20, 38, 0.55) 0%, rgba(36, 6, 15, 0.96) 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='70' viewBox='0 0 140 70'%3E%3Cpath d='M0 17.5 Q35 0 70 17.5 T140 17.5' fill='none' stroke='%23d4a843' stroke-opacity='0.08' stroke-width='1'/%3E%3Cpath d='M0 52.5 Q35 35 70 52.5 T140 52.5' fill='none' stroke='%23d4a843' stroke-opacity='0.06' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+.passport-btn-primary {
+  background-color: var(--passport-burgundy);
+  color: var(--passport-gold-bright);
+  border: 1.5px solid var(--passport-gold);
+  box-shadow: 0 2px 6px rgba(77, 13, 27, 0.24);
+  transition: background-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.passport-btn-primary:hover:not(:disabled) {
+  background-color: var(--passport-burgundy-deep);
+  box-shadow: 0 4px 10px rgba(77, 13, 27, 0.3);
+}
+
+.passport-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  background-color: #3a0914;
+}
+
+@keyframes passport-stamp-land {
+  0% {
+    opacity: 0;
+    transform: scale(1.22) rotate(var(--stamp-rot, -5deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--stamp-rot, -5deg));
+  }
+}
+
+.passport-stamp-animated {
+  transform: rotate(var(--stamp-rot, -5deg));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .passport-stamp-animated {
+    animation: passport-stamp-land 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
 }
 
 @page {
