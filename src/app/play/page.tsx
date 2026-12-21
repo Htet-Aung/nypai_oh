@@ -1,27 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Flag, Gamepad2, RefreshCw, Trophy } from "lucide-react";
 import {
-  AlertTriangle,
-  Award,
-  CheckCircle2,
-  Gamepad2,
-  MapPin,
-  RefreshCw,
-  Sparkles,
-} from "lucide-react";
-import { BoothCard } from "@/components/player/BoothCard";
-import { PassportPageDivider } from "@/components/player/PassportChrome";
+  MAP_ROW_HEIGHT,
+  NextStopCard,
+  QuestMapNode,
+  questMapPoints,
+} from "@/components/player/BoothCard";
 import { PreStartScreen } from "@/components/player/PreStartScreen";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
+import { ClayIcon } from "@/components/quest/ClayIcons";
+import { QuestLink, useQuestNav } from "@/components/quest/QuestNav";
+import { CenterState, SectionTitle, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { formatClockTime, getTierBadgeClasses } from "@/components/ui/format";
 import { useQuestState } from "@/hooks/use-quest-state";
+
+function MapPath({
+  points,
+  doneUpTo,
+  height,
+}: {
+  points: Array<{ x: number; y: number }>;
+  doneUpTo: boolean[];
+  height: number;
+}) {
+  if (points.length < 2) return null;
+  const segs = points.slice(1).map((p, i) => {
+    const a = points[i];
+    const midY = (a.y + p.y) / 2;
+    return { d: `M ${a.x} ${a.y} C ${a.x} ${midY}, ${p.x} ${midY}, ${p.x} ${p.y}`, done: doneUpTo[i] && doneUpTo[i + 1] };
+  });
+  return (
+    <svg
+      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+      viewBox={`0 0 100 ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {segs.map((s, i) => (
+        <path
+          key={i}
+          d={s.d}
+          fill="none"
+          stroke={s.done ? "#3ee0a1" : "rgba(160,185,255,0.35)"}
+          strokeWidth={s.done ? 5 : 4}
+          strokeLinecap="round"
+          strokeDasharray={s.done ? undefined : "0.1 12"}
+          vectorEffect="non-scaling-stroke"
+          style={s.done ? { filter: "drop-shadow(0 0 6px rgba(62,224,161,0.7))" } : undefined}
+        />
+      ))}
+    </svg>
+  );
+}
 
 export default function PlayHubPage() {
   const router = useRouter();
+  const nav = useQuestNav();
   const {
     state,
     loading,
@@ -48,73 +86,49 @@ export default function PlayHubPage() {
   useEffect(() => {
     if (!state) return;
     if (state.player.runStatus === "ended" || state.session.status === "ended") {
-      router.replace("/play/summary");
+      nav("/play/summary", "drop", { replace: true });
     }
-  }, [state, router]);
+  }, [state, nav]);
 
   if (loading && !state) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-        <RefreshCw className="h-6 w-6 animate-spin text-[#6b1426]" />
-        <p className="text-sm font-medium text-[#6f615b]">
-          Opening your quest passport...
-        </p>
-      </main>
-    );
+    return <CenterState icon="compass" title="Opening your quest…" loading />;
   }
 
-  if (
-    errorCode === "PLAYER_SUPERSEDED" ||
-    state?.player.runStatus === "superseded"
-  ) {
+  if (errorCode === "PLAYER_SUPERSEDED" || state?.player.runStatus === "superseded") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
-        <div className="rounded-2xl border-2 border-[#d4a843] bg-[#fdfbf7] p-6 text-center shadow-xs">
-          <AlertTriangle className="mx-auto h-10 w-10 text-[#b45309]" />
-          <h1 className="font-passport-display mt-3 text-xl font-bold text-[#1c1514]">
-            Passport Replaced by Admin Rescue
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#4a3e3a]">
-            A facilitator provisioned a fresh rescue run for you. Please scan the new QR code or return to the join page to continue on your rescued run.
-          </p>
-          <Link
-            href="/"
-            className="passport-btn-primary mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold"
-          >
-            Go to Join / Reconnect Page
+      <CenterState
+        icon="lock"
+        title="You've got a new run"
+        actions={
+          <Link href="/" className="btn3d btn3d-gold w-full">
+            Go to the join page
           </Link>
-        </div>
-      </main>
+        }
+      >
+        A staff member set up a fresh run for you. Scan the new QR code or go back to the join page to carry on.
+      </CenterState>
     );
   }
 
   if (!state) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
-        <div className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-6 text-center shadow-xs">
-          <p className="font-passport-display text-base font-bold text-[#1c1514]">
-            Could not load quest passport
-          </p>
-          <p className="mt-1 text-sm text-[#6f615b]">
-            {errorMessage ?? "Please check your connection and try again."}
-          </p>
-          <div className="mt-4 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              className="passport-btn-primary min-h-11 w-full rounded-xl px-4 py-2.5 text-sm font-semibold"
-            >
-              Retry
+      <CenterState
+        icon="cloud"
+        title="Couldn't load your quest"
+        actions={
+          <>
+            <button type="button" onClick={() => void refresh()} className="btn3d btn3d-gold w-full">
+              <RefreshCw className="h-5 w-5" aria-hidden="true" />
+              Try again
             </button>
-            <Link
-              href="/"
-              className="flex min-h-11 w-full items-center justify-center rounded-xl border border-[#d8cbb8] bg-white px-4 py-2.5 text-sm font-semibold text-[#1c1514] hover:bg-[#f3ece0]"
-            >
-              Back to Join Page
+            <Link href="/" className="btn3d btn3d-ghost w-full">
+              Back to the join page
             </Link>
-          </div>
-        </div>
-      </main>
+          </>
+        }
+      >
+        {errorMessage ?? "Check your connection and try again."}
+      </CenterState>
     );
   }
 
@@ -132,9 +146,17 @@ export default function PlayHubPage() {
 
   const { player, session, progress, assignments, activePartyGameSummary } = state;
   const { tierEvaluation, scoreBreakdown } = progress;
-  const firstUnsolvedIdx = assignments.findIndex(
-    (a) => !a.isSolved && !a.isExcludedByRescue
-  );
+  const firstUnsolvedIdx = assignments.findIndex((a) => !a.isSolved && !a.isExcludedByRescue);
+  const nextStop = firstUnsolvedIdx >= 0 ? assignments[firstUnsolvedIdx] : null;
+  const points = questMapPoints(assignments.length);
+  const doneFlags = assignments.map((a) => a.isSolved || a.isExcludedByRescue);
+  const allDone = assignments.length > 0 && firstUnsolvedIdx === -1;
+  const mapHeight = Math.max(1, assignments.length) * MAP_ROW_HEIGHT + 40;
+
+  const nextTier = tierEvaluation.nextTier;
+  const tierPct = nextTier && nextTier.minPoints > 0
+    ? Math.min(100, Math.round((scoreBreakdown.totalPoints / nextTier.minPoints) * 100))
+    : 100;
 
   const handleConfirmFinish = async () => {
     setFinishError(null);
@@ -145,153 +167,104 @@ export default function PlayHubPage() {
       return;
     }
     setFinishConfirmOpen(false);
-    router.push("/play/summary");
+    nav("/play/summary", "drop");
   };
 
   return (
-    <div className="pb-10">
+    <div className="pb-[max(env(safe-area-inset-bottom),28px)]">
       <StickyTimerBar
         runStatus={player.runStatus}
         remainingMs={liveRemainingMs}
+        allocatedMs={scoreBreakdown.allocatedMs}
         playerCode={player.playerCode}
         totalPoints={scoreBreakdown.totalPoints}
+        solvedCount={progress.solvedTotalCount}
+        totalBooths={progress.totalActiveBooths}
+        returnRoomLocation={session.returnRoomLocation}
+        returnByAt={session.returnByAt}
       />
 
-      <div className="border-b border-[#d4a843]/40 bg-[#2a0912] text-[#faf6f0]">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-4 py-2 text-xs">
-          <span className="flex min-w-0 items-center gap-1.5 font-medium">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#f2cf78]" />
-            <span className="truncate">{session.returnRoomLocation}</span>
-          </span>
-          <span className="font-passport-mono shrink-0 font-bold text-[#f2cf78] tabular-nums">
-            RETURN BY {formatClockTime(session.returnByAt)}
-          </span>
-        </div>
-      </div>
-
-      <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
+      <main className="mx-auto max-w-md space-y-5 px-4 pt-3">
         {activePartyGameSummary ? (
-          <Link
-            href="/play/party"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#d4a843] bg-[#fdf5e6] px-4 py-3 text-[#4a0c1b] shadow-xs hover:bg-[#f9ebd1]"
-          >
-            <div className="flex items-center gap-2.5">
-              <Gamepad2 className="h-5 w-5 shrink-0 text-[#6b1426]" />
-              <div>
-                <p className="text-sm font-bold">
-                  Departure Lounge Live: {activePartyGameSummary.title}
-                </p>
-                <p className="text-xs text-[#6f615b]">
-                  Round {activePartyGameSummary.currentRoundNumber} &bull; Join after finishing your quest
+          <div className="dq-rise" style={rise(0)}>
+            <QuestLink href="/play/party" kind="flip" className="clay flex items-center gap-3 p-3 pr-4">
+              <ClayIcon name="flame" size={46} />
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-base font-semibold text-ink">Party game is live!</p>
+                <p className="truncate text-xs font-bold text-ink-muted">
+                  {activePartyGameSummary.title} · Round {activePartyGameSummary.currentRoundNumber}
                 </p>
               </div>
-            </div>
-          </Link>
+              <Gamepad2 className="h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+            </QuestLink>
+          </div>
         ) : null}
 
-        <section className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c6b32]">
-                VISA STAMPS COLLECTED
+        <section className="clay dq-rise p-4" style={rise(1)}>
+          <div className="flex items-center gap-3">
+            <ClayIcon name="trophy" size={54} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">
+                {tierEvaluation.currentTier ? "Prize level" : "No prize level yet"}
               </p>
-              <p className="font-passport-display mt-0.5 text-lg font-extrabold text-[#1c1514] tabular-nums">
-                {progress.solvedTotalCount} / {progress.totalActiveBooths} Stamped
+              <p className="truncate font-display text-lg font-semibold text-ink">
+                {tierEvaluation.currentTier?.tierName ?? "Keep exploring!"}
               </p>
             </div>
-
-            {tierEvaluation.currentTier ? (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold ${getTierBadgeClasses(tierEvaluation.currentTier.badgeColor)}`}
-              >
-                <Award className="h-3.5 w-3.5" />
-                {tierEvaluation.currentTier.tierName}
-              </span>
-            ) : (
-              <span className="rounded-full border border-[#e5dac7] bg-[#f3ece0] px-3 py-1 text-xs font-semibold text-[#6f615b]">
-                No Tier Yet
-              </span>
-            )}
           </div>
-
-          {assignments.length > 0 ? (
-            <div
-              className="mt-3 flex flex-wrap items-center gap-1.5"
-              aria-label="Booth stamp progress"
-            >
-              {assignments.map((a) => {
-                const dotClass = a.isSolved
-                  ? "border-[#166534] bg-[#166534]"
-                  : a.isExcludedByRescue
-                    ? "border-[#d8cbb8] bg-[#e5dac7]"
-                    : a.gradingStatus === "pending_review" ||
-                        a.flagStatus === "player_flagged" ||
-                        a.flagStatus === "ai_low_confidence"
-                      ? "border-[#b45309] bg-[#f59e0b]"
-                      : "border-[#c4b49a] bg-transparent";
-                return (
-                  <span
-                    key={a.assignmentId}
-                    title={a.courseCode}
-                    className={`h-2.5 w-2.5 rounded-full border ${dotClass}`}
-                  />
-                );
-              })}
-            </div>
-          ) : null}
-
-          {tierEvaluation.nextTier ? (
-            <p className="mt-2.5 text-xs text-[#6f615b]">
-              Next tier{" "}
-              <span className="font-bold text-[#1c1514]">
-                {tierEvaluation.nextTier.tierName}
-              </span>
-              :{" "}
-              {tierEvaluation.pointsNeededForNextTier &&
-              tierEvaluation.pointsNeededForNextTier > 0 ? (
-                <span className="font-semibold text-[#6b1426] tabular-nums">
-                  {tierEvaluation.pointsNeededForNextTier} more pts
-                </span>
-              ) : null}
-              {tierEvaluation.pointsNeededForNextTier &&
-              tierEvaluation.pointsNeededForNextTier > 0 &&
-              tierEvaluation.cluesNeededForNextTier &&
-              tierEvaluation.cluesNeededForNextTier > 0
-                ? " and "
-                : null}
-              {tierEvaluation.cluesNeededForNextTier &&
-              tierEvaluation.cluesNeededForNextTier > 0 ? (
-                <span className="font-semibold text-[#6b1426] tabular-nums">
-                  {tierEvaluation.cluesNeededForNextTier} more booth
-                  {tierEvaluation.cluesNeededForNextTier > 1 ? "s" : ""}
-                </span>
-              ) : null}
-              .
-            </p>
+          {nextTier ? (
+            <>
+              <div className="track track-gold mt-3">
+                <i style={{ width: `calc(${Math.max(tierPct, 5)}% - 4px)` }} />
+              </div>
+              <p className="mt-2 text-xs font-bold text-ink-soft">
+                Next: <span className="text-ink">{nextTier.tierName}</span>
+                {tierEvaluation.pointsNeededForNextTier ? (
+                  <>
+                    {" "}· <span className="dq-num text-gold">{tierEvaluation.pointsNeededForNextTier} pts</span> to go
+                  </>
+                ) : null}
+                {tierEvaluation.cluesNeededForNextTier ? (
+                  <>
+                    {" "}· <span className="dq-num text-gold">{tierEvaluation.cluesNeededForNextTier}</span> more booth
+                    {tierEvaluation.cluesNeededForNextTier > 1 ? "s" : ""}
+                  </>
+                ) : null}
+              </p>
+            </>
           ) : tierEvaluation.currentTier ? (
-            <p className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-[#166534]">
-              <Sparkles className="h-3.5 w-3.5" />
-              Top reward tier unlocked!
-            </p>
+            <p className="mt-2 text-xs font-extrabold text-mint">Top prize level reached!</p>
           ) : null}
         </section>
 
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h1 className="font-passport-mono text-xs font-bold uppercase tracking-[0.14em] text-[#6b1426]">
-              YOUR SIT VISA PAGES
-            </h1>
-            <span className="text-xs text-[#6f615b]">Visit in any order</span>
+        {nextStop ? (
+          <div className="dq-rise" style={rise(2)}>
+            <NextStopCard assignment={nextStop} index={firstUnsolvedIdx} />
           </div>
+        ) : allDone ? (
+          <section className="clay glow-mint dq-rise flex items-center gap-4 p-5" style={rise(2)}>
+            <div className="dq-float"><ClayIcon name="crown" size={72} /></div>
+            <div>
+              <h2 className="text-xl font-semibold text-ink">Every booth cleared!</h2>
+              <p className="mt-1 text-sm font-semibold text-ink-soft">Finish now to lock in your time bonus.</p>
+            </div>
+          </section>
+        ) : null}
 
-          <div className="space-y-3">
+        <section className="space-y-2">
+          <SectionTitle aside="Visit in any order">Quest map</SectionTitle>
+          <div
+            className="clay-inset relative overflow-hidden px-2"
+            style={{ height: mapHeight }}
+          >
+            <MapPath points={points} doneUpTo={doneFlags} height={mapHeight} />
             {assignments.map((assignment, idx) => (
-              <div key={assignment.assignmentId} className="space-y-3">
-                {idx > 0 ? <PassportPageDivider pageNumber={idx + 1} /> : null}
-                <BoothCard
+              <div key={assignment.assignmentId} className="dq-drop" style={rise(idx + 3)}>
+                <QuestMapNode
                   assignment={assignment}
-                  pageNumber={idx + 1}
-                  highlightPrimary={idx === firstUnsolvedIdx}
+                  index={idx}
+                  isNext={idx === firstUnsolvedIdx}
+                  style={{ left: `${points[idx].x}%`, top: points[idx].y - 43 } as CSSProperties}
                 />
               </div>
             ))}
@@ -299,31 +272,29 @@ export default function PlayHubPage() {
         </section>
 
         {finishError ? (
-          <div className="rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-4 py-3 text-sm font-medium text-[#8a1c30]">
+          <p role="alert" className="rounded-2xl bg-coral/20 px-4 py-3 text-sm font-bold text-[#ffd6df]">
             {finishError}
-          </div>
+          </p>
         ) : null}
 
-        <div className="pt-2">
-          <button
-            type="button"
-            disabled={actionLoading}
-            onClick={() => setFinishConfirmOpen(true)}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#6b1426] bg-[#fdfbf7] px-4 py-3 text-sm font-bold text-[#6b1426] shadow-xs transition-colors hover:bg-[#6b1426] hover:text-[#faf6f0] active:bg-[#4a0c1b] disabled:opacity-50"
-          >
-            <CheckCircle2 className="h-5 w-5 shrink-0" />
-            <span>I&apos;m Done — Return Pass &amp; Waiting-Room Games</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={actionLoading}
+          onClick={() => setFinishConfirmOpen(true)}
+          className={`btn3d ${allDone ? "btn3d-gold btn-shine" : "btn3d-ghost"} w-full text-lg`}
+        >
+          {allDone ? <Trophy className="h-5 w-5" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
+          {allDone ? "Finish & see my score" : "I'm done — finish early"}
+        </button>
       </main>
 
       <ConfirmDialog
         open={finishConfirmOpen}
-        title="Finish your quest early?"
-        description="This will stop your personal timer and open your Return Pass and Waiting-Room Party Games. You won't be able to submit more booth answers after finishing."
-        confirmLabel="Yes, Finish Quest"
-        cancelLabel="Keep Playing"
-        tone="primary"
+        icon="trophy"
+        title="Finish your quest?"
+        description="Your timer stops and you get your results pass. You can't answer more booths after this."
+        confirmLabel="Yes, finish!"
+        cancelLabel="Keep playing"
         loading={actionLoading}
         onConfirm={() => void handleConfirmFinish()}
         onCancel={() => setFinishConfirmOpen(false)}

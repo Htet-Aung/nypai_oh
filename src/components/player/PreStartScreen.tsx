@@ -1,20 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import {
-  AlertTriangle,
-  Clock,
-  Lock,
-  MapPin,
-  Play,
-  ShieldAlert,
-} from "lucide-react";
-import { PassportCoverBanner } from "@/components/player/PassportChrome";
+import { useState, type CSSProperties } from "react";
+import { Lock, MapPin, Play } from "lucide-react";
+import { ClayIcon } from "@/components/quest/ClayIcons";
+import { Notice, RingProgress, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import {
-  formatClockTime,
-  formatDurationMinutesLabel,
-} from "@/components/ui/format";
+import { formatClockTime, formatDurationMinutesLabel } from "@/components/ui/format";
 import type { QuestStateDTO, StartWarningLevel } from "@/types/api";
 
 export interface PreStartScreenProps {
@@ -37,9 +28,12 @@ export function PreStartScreen({
 
   const { player, session, timerMeta } = state;
   const isBlocked =
-    liveStartWarningLevel === "blocked" ||
-    liveProjectedDurationMs <= 0 ||
-    session.status !== "active";
+    liveStartWarningLevel === "blocked" || liveProjectedDurationMs <= 0 || session.status !== "active";
+
+  const fullMs = session.playerDurationMinutes * 60_000;
+  const minutesNow = isBlocked ? 0 : Math.floor(liveProjectedDurationMs / 60_000);
+  const dialValue = fullMs > 0 ? (isBlocked ? 0 : liveProjectedDurationMs / fullMs) : 0;
+  const dialColor = isBlocked ? "#9aaad6" : liveStartWarningLevel === "capped" ? "#ffb02e" : "#3ee0a1";
 
   const handleConfirmStart = async () => {
     setStartError(null);
@@ -51,167 +45,135 @@ export function PreStartScreen({
   };
 
   return (
-    <div className="pb-10">
-      <PassportCoverBanner
-        mrzLine={`PASSPORT #${player.playerCode} · READY FOR DEPARTURE`}
-      />
+    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[max(env(safe-area-inset-top),16px)]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="pill dq-rise max-w-[65%] truncate" style={rise(0)}>
+          {session.name}
+        </span>
+        <span className="pill dq-rise" style={rise(0)}>
+          <span className="h-2 w-2 rounded-full bg-mint shadow-[0_0_8px_#3ee0a1]" />
+          Joined
+        </span>
+      </div>
 
-      <div className="mx-auto max-w-md space-y-4 px-4 pt-5">
-        <section className="rounded-xl border border-[#c8bdaa] bg-[#fdfbf7]/95 p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-passport-mono text-[11px] font-bold tracking-wider text-[#7a6a63] uppercase">
-                {session.name}
-              </p>
-              <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#1c1514]">
-                Ready, {player.nickname}?
-              </h2>
-            </div>
-            <div className="shrink-0 rounded-lg border-2 border-[#d4a843] bg-[#6b1426] px-3.5 py-2 text-right">
-              <span className="font-passport-mono block text-[10px] font-bold tracking-widest text-[#f5e3b3] uppercase">
-                Passport No.
-              </span>
-              <span className="font-passport-mono text-2xl font-extrabold tracking-tight text-[#f2cf78]">
-                #{player.playerCode}
-              </span>
-            </div>
+      <section className="mt-6 flex flex-col items-center text-center">
+        <div className="dq-drop" style={rise(1)}>
+          <div className="dq-float" style={{ "--fd": "4.4s", "--r": "-3deg" } as CSSProperties}>
+            <ClayIcon name="owl" size={118} />
           </div>
+        </div>
+        <h1 className="dq-rise mt-2 text-[34px] font-bold leading-tight text-ink" style={rise(2)}>
+          Ready, {player.nickname}?
+        </h1>
+        <p className="dq-rise mt-1 max-w-[19rem] text-[15px] font-semibold text-ink-soft" style={rise(3)}>
+          Grab a snack first. Your timer only starts when you tap Start.
+        </p>
+      </section>
 
-          <p className="mt-3 text-sm leading-relaxed text-[#564843]">
-            Keep your 4-digit Passport No. handy for prize collection and recovery. Your booth visa clues stay sealed until you stamp in below.
+      <div className="mt-6 grid grid-cols-[1fr_auto] gap-3">
+        <section className="clay glow-gold dq-rise flex flex-col justify-center p-4" style={rise(4)}>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-gold-soft">Your player ID</p>
+          <p className="dq-num mt-0.5 text-5xl font-bold leading-none text-gold drop-shadow-[0_3px_0_rgba(120,60,0,0.6)]">
+            #{player.playerCode}
+          </p>
+          <p className="mt-2 text-xs font-bold leading-snug text-ink-soft">
+            Remember it. You need it for prizes and to get back in.
           </p>
         </section>
 
-        <section className="rounded-xl border-2 border-[#d4a843] bg-[#4d0d1b] p-4 text-[#fdfbf7] shadow-xs">
-          <div className="flex items-start gap-3">
-            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#f2cf78]" />
-            <div className="min-w-0 flex-1">
-              <p className="font-passport-mono text-[11px] font-bold tracking-widest text-[#f2cf78] uppercase">
-                Return Terminal
-              </p>
-              <p className="mt-0.5 text-base font-extrabold text-white">
-                {session.returnRoomLocation}
-              </p>
-              <p className="mt-1 text-sm text-[#f5e3b3]">
-                Return by{" "}
-                <span className="font-passport-mono font-bold text-white">
-                  {formatClockTime(session.returnByAt)}
-                </span>
-                {session.hardPlayCutoffAt ? (
-                  <>
-                    {" "}
-                    (quest cutoff{" "}
-                    <span className="font-passport-mono font-bold text-[#f2cf78]">
-                      {formatClockTime(session.hardPlayCutoffAt)}
-                    </span>
-                    )
-                  </>
-                ) : null}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-[#c8bdaa] bg-[#fdfbf7]/95 p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Clock className="h-5 w-5 text-[#6b1426]" />
-              <div>
-                <p className="text-sm font-bold text-[#1c1514]">
-                  Your Quest Visa Window
-                </p>
-                <p className="text-xs text-[#564843]">
-                  Starts counting the moment you stamp in
-                </p>
-              </div>
-            </div>
-            <span className="font-passport-mono text-xl font-extrabold text-[#6b1426]">
-              {isBlocked
-                ? "0 min"
-                : formatDurationMinutesLabel(liveProjectedDurationMs)}
+        <section className="clay dq-rise flex w-[132px] flex-col items-center justify-center p-3" style={rise(5)}>
+          <RingProgress value={dialValue} size={96} stroke={9} color={dialColor}>
+            <span className="flex flex-col items-center leading-none">
+              <span className="dq-num text-3xl font-bold text-ink">{minutesNow}</span>
+              <span className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">min</span>
             </span>
-          </div>
+          </RingProgress>
+          <p className="mt-2 text-center text-[11px] font-extrabold uppercase tracking-wide text-ink-muted">Quest time</p>
         </section>
+      </div>
 
+      <section className="clay dq-rise mt-3 flex items-center gap-3 p-4" style={rise(6)}>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-coral/20 shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)]">
+          <MapPin className="h-6 w-6 text-coral" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">Come back to</p>
+          <p className="font-display text-lg font-semibold leading-tight text-ink">{session.returnRoomLocation}</p>
+          <p className="mt-0.5 text-sm font-bold text-ink-soft">
+            by <span className="dq-num text-gold">{formatClockTime(session.returnByAt)}</span>
+            {session.hardPlayCutoffAt ? (
+              <>
+                {" "}
+                · play ends <span className="dq-num text-ink">{formatClockTime(session.hardPlayCutoffAt)}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+      </section>
+
+      <section className="clay-inset dq-rise mt-3 flex items-center gap-3 px-4 py-3" style={rise(7)}>
+        <Lock className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+        <p className="text-sm font-bold text-ink-soft">Booth clues stay locked until you start.</p>
+      </section>
+
+      <div className="mt-3 space-y-3">
         {liveStartWarningLevel === "soon" ? (
-          <div className="flex items-start gap-3 rounded-xl border border-[#d97706] bg-[#fef3c7] p-4 text-sm text-[#78350f]">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]" />
-            <div>
-              <p className="font-extrabold">
-                Start soon for your full {session.playerDurationMinutes} minutes
-              </p>
-              <p className="mt-0.5">
-                Start before{" "}
-                <span className="font-passport-mono font-bold">
-                  {formatClockTime(timerMeta.latestFullRunStartAt)}
-                </span>{" "}
-                so the room return cutoff does not shorten your run.
-              </p>
-            </div>
-          </div>
+          <Notice tone="warn" title={`Start soon to get the full ${session.playerDurationMinutes} minutes`}>
+            Start before <span className="dq-num font-bold">{formatClockTime(timerMeta.latestFullRunStartAt)}</span> so
+            the room deadline doesn&apos;t cut your time.
+          </Notice>
         ) : null}
 
         {liveStartWarningLevel === "capped" ? (
-          <div className="flex items-start gap-3 rounded-xl border border-[#be123c] bg-[#ffe4e6] p-4 text-sm text-[#881337]">
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#be123c]" />
-            <div>
-              <p className="font-extrabold">Shortened run due to room cutoff</p>
-              <p className="mt-0.5">
-                If you start now, you will have{" "}
-                <span className="font-passport-mono font-bold">
-                  {formatDurationMinutesLabel(liveProjectedDurationMs)}
-                </span>{" "}
-                before the{" "}
-                <span className="font-passport-mono font-bold">
-                  {formatClockTime(session.hardPlayCutoffAt)}
-                </span>{" "}
-                cutoff.
-              </p>
-            </div>
-          </div>
+          <Notice tone="danger" title="Your time will be shorter">
+            If you start now you get{" "}
+            <span className="dq-num font-bold">{formatDurationMinutesLabel(liveProjectedDurationMs)}</span> before play ends
+            at <span className="dq-num font-bold">{formatClockTime(session.hardPlayCutoffAt)}</span>.
+          </Notice>
         ) : null}
 
         {isBlocked ? (
-          <div className="flex items-start gap-3 rounded-xl border border-[#c8bdaa] bg-[#f3ece0] p-4 text-sm text-[#564843]">
-            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#6b1426]" />
-            <div>
-              <p className="font-extrabold text-[#1c1514]">
-                Quest play cutoff has passed
-              </p>
-              <p className="mt-0.5">
-                Please head back to {session.returnRoomLocation} and speak with a facilitator if you need help.
-              </p>
-            </div>
-          </div>
+          <Notice tone="info" icon={Lock} title="Play time is over">
+            Please head back to {session.returnRoomLocation} and ask a facilitator if you need help.
+          </Notice>
         ) : null}
 
         {startError ? (
-          <div className="rounded-xl border border-[#be123c] bg-[#ffe4e6] px-4 py-3 text-sm font-semibold text-[#881337]">
+          <Notice tone="danger" role="alert" className="dq-shake">
             {startError}
-          </div>
+          </Notice>
         ) : null}
-
-        <button
-          type="button"
-          disabled={isBlocked || actionLoading}
-          onClick={() => setConfirmOpen(true)}
-          className="passport-btn-primary flex min-h-14 w-full items-center justify-center gap-2.5 rounded-xl px-5 py-3.5 text-base font-extrabold tracking-wider uppercase disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Play className="h-5 w-5 fill-current" />
-          <span>{actionLoading ? "Stamping In..." : "Stamp In · Start My Quest"}</span>
-        </button>
-
-        <ConfirmDialog
-          open={confirmOpen}
-          title="Stamp in and start your quest timer?"
-          description={`Your personal countdown (${formatDurationMinutesLabel(liveProjectedDurationMs)}) will begin immediately and cannot be paused by you. Ready to explore SIT booths?`}
-          confirmLabel="Yes, Stamp In Now"
-          cancelLabel="Not Yet"
-          loading={actionLoading}
-          onConfirm={() => void handleConfirmStart()}
-          onCancel={() => setConfirmOpen(false)}
-        />
       </div>
+
+      <div className="sticky bottom-0 z-20 mt-auto bg-[linear-gradient(180deg,rgba(7,13,34,0)_0%,rgba(7,13,34,0.92)_40%)] pb-[max(env(safe-area-inset-bottom),18px)] pt-8">
+        <div className="dq-rise relative" style={rise(8)}>
+          {isBlocked ? null : (
+            <span aria-hidden="true" className="dq-pulse pointer-events-none absolute inset-0 rounded-[26px]" />
+          )}
+          <button
+            type="button"
+            disabled={isBlocked || actionLoading}
+            onClick={() => setConfirmOpen(true)}
+            className="btn3d btn3d-gold btn-shine w-full rounded-[26px] py-5 text-2xl"
+            style={{ "--lift": "8px" } as CSSProperties}
+          >
+            <Play className="h-7 w-7 fill-current" aria-hidden="true" />
+            {actionLoading ? "Starting…" : "Start my quest"}
+          </button>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        icon="rocket"
+        title="Start the clock?"
+        description={`You get ${formatDurationMinutesLabel(liveProjectedDurationMs)}. Only staff can pause it, so be ready to explore!`}
+        confirmLabel="Yes, start now!"
+        cancelLabel="Not yet"
+        loading={actionLoading}
+        onConfirm={() => void handleConfirmStart()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

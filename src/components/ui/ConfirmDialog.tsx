@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { ClayIcon, type ClayIconName } from "@/components/quest/ClayIcons";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -10,11 +11,13 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   tone?: "primary" | "danger" | "amber";
+  icon?: ClayIconName;
   loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
+/** Bottom-sheet style clay dialog that springs up from the bottom of the phone. */
 export function ConfirmDialog({
   open,
   title,
@@ -22,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   tone = "primary",
+  icon,
   loading = false,
   onConfirm,
   onCancel,
@@ -43,12 +47,9 @@ export function ConfirmDialog({
 
   if (!open) return null;
 
-  const confirmClasses =
-    tone === "danger"
-      ? "bg-[#b02a37] text-white hover:bg-[#8a1c30] active:bg-[#6e1525]"
-      : tone === "amber"
-        ? "bg-[#b45309] text-white hover:bg-[#92400e] active:bg-[#78350f]"
-        : "passport-btn-primary";
+  const confirmClass =
+    tone === "danger" ? "btn3d-coral" : tone === "amber" ? "btn3d-gold" : "btn3d-gold btn-shine";
+  const art: ClayIconName = icon ?? (tone === "danger" ? "skull" : tone === "amber" ? "flame" : "rocket");
 
   return (
     <dialog
@@ -62,45 +63,39 @@ export function ConfirmDialog({
           onCancel();
         }
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-0 text-[#1c1514] shadow-2xl backdrop:bg-[#1c1514]/60"
+      className="dq-sheet m-0 mt-auto max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-night-950/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-sm"
     >
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="font-passport-display text-lg font-bold tracking-tight text-[#1c1514]">
-            {title}
-          </h2>
+      <div className="mx-auto w-full max-w-md px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-12">
+        <div className="clay relative px-5 pb-5 pt-12">
+          <div className="dq-float absolute -top-11 left-1/2 -translate-x-1/2">
+            <ClayIcon name={art} size={84} />
+          </div>
           <button
             type="button"
             onClick={onCancel}
             disabled={loading}
             aria-label="Close dialog"
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-[#6f615b] hover:bg-[#f3ece0] hover:text-[#1c1514] disabled:opacity-50"
+            className="btn3d btn3d-ghost btn-round absolute right-3 top-3"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
-        </div>
 
-        <p className="mt-2 text-sm leading-relaxed text-[#4a3e3a]">
-          {description}
-        </p>
+          <h2 className="text-center text-2xl font-semibold text-ink">{title}</h2>
+          <p className="mt-2 text-center text-sm leading-relaxed text-ink-soft">{description}</p>
 
-        <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={loading}
-            className="min-h-11 rounded-xl border border-[#d8cbb8] bg-white px-4 py-2.5 text-sm font-semibold text-[#4a3e3a] hover:bg-[#f3ece0] disabled:opacity-50"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={loading}
-            className={`min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${confirmClasses}`}
-          >
-            {loading ? "Working..." : confirmLabel}
-          </button>
+          <div className="mt-6 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={loading}
+              className={`btn3d ${confirmClass} w-full text-lg`}
+            >
+              {loading ? "Working…" : confirmLabel}
+            </button>
+            <button type="button" onClick={onCancel} disabled={loading} className="btn3d btn3d-ghost w-full">
+              {cancelLabel}
+            </button>
+          </div>
         </div>
       </div>
     </dialog>

@@ -1,18 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowLeft,
-  MapPin,
-  PauseCircle,
-  RefreshCw,
-} from "lucide-react";
+import { MapPin, PauseCircle, TimerOff } from "lucide-react";
 import { AiHintDrawer } from "@/components/player/AiHintDrawer";
+import { getQuestionTypeLabel } from "@/components/player/BoothCard";
 import { ExplainableScoreCard } from "@/components/player/ExplainableScoreCard";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
+import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
+import { QuestLink } from "@/components/quest/QuestNav";
+import { CenterState, Confetti, Notice, rise } from "@/components/quest/QuestUi";
 import { useQuestState } from "@/hooks/use-quest-state";
 import { playerFetch } from "@/lib/auth/player-client";
 import { getQuestionViewComponent } from "@/modules/questions/registry";
@@ -37,6 +34,8 @@ export default function QuestionDetailPage() {
   const [detail, setDetail] = useState<PublicAssignmentDetailDTO | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const wasSolvedRef = useRef<boolean | null>(null);
 
   const fetchDetail = useCallback(async () => {
     if (!assignmentId) return;
@@ -64,6 +63,18 @@ export default function QuestionDetailPage() {
   useEffect(() => {
     void fetchDetail();
   }, [fetchDetail]);
+
+  // Burst of confetti the moment this booth flips to solved.
+  useEffect(() => {
+    if (!detail) return;
+    if (wasSolvedRef.current === false && detail.isSolved) {
+      setCelebrate(true);
+      const id = window.setTimeout(() => setCelebrate(false), 2600);
+      wasSolvedRef.current = true;
+      return () => window.clearTimeout(id);
+    }
+    wasSolvedRef.current = detail.isSolved;
+  }, [detail]);
 
   useEffect(() => {
     if (!questLoading && questErrorCode === "UNAUTHORIZED") {
@@ -108,35 +119,22 @@ export default function QuestionDetailPage() {
   );
 
   if (loadingDetail && !detail) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-4 py-12">
-        <RefreshCw className="h-6 w-6 animate-spin text-[#6b1426]" />
-        <p className="text-sm font-medium text-[#6f615b]">
-          Opening booth visa dossier...
-        </p>
-      </main>
-    );
+    return <CenterState icon="compass" title="Opening the booth…" loading />;
   }
 
   if (detailError || !detail) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
-        <div className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-6 text-center shadow-xs">
-          <AlertCircle className="mx-auto h-8 w-8 text-[#b02a37]" />
-          <p className="font-passport-display mt-2 text-base font-bold text-[#1c1514]">
-            Challenge Unavailable
-          </p>
-          <p className="mt-1 text-sm text-[#6f615b]">
-            {detailError ?? "Could not load this booth challenge."}
-          </p>
-          <Link
-            href="/play"
-            className="passport-btn-primary mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold"
-          >
-            Back to Quest Passport
-          </Link>
-        </div>
-      </main>
+      <CenterState
+        icon="lock"
+        title="Can't open this booth"
+        actions={
+          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold w-full">
+            Back to the quest map
+          </QuestLink>
+        }
+      >
+        {detailError ?? "We couldn't load this challenge."}
+      </CenterState>
     );
   }
 
@@ -149,88 +147,88 @@ export default function QuestionDetailPage() {
   const isRedeemed = player?.redeemedAt !== null && player?.redeemedAt !== undefined;
 
   const QuestionView = getQuestionViewComponent(detail.questionType);
+  const theme = getBoothTheme(detail.courseCode);
 
   return (
-    <div className="pb-12">
+    <div className="relative pb-[max(env(safe-area-inset-bottom),28px)]">
       {questState ? (
         <StickyTimerBar
           runStatus={questState.player.runStatus}
           remainingMs={liveRemainingMs}
+          allocatedMs={questState.progress.scoreBreakdown.allocatedMs}
           playerCode={questState.player.playerCode}
           totalPoints={questState.progress.scoreBreakdown.totalPoints}
+          solvedCount={questState.progress.solvedTotalCount}
+          totalBooths={questState.progress.totalActiveBooths}
+          returnRoomLocation={questState.session.returnRoomLocation}
+          returnByAt={questState.session.returnByAt}
+          backHref="/play"
         />
       ) : null}
 
-      <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
-        <Link
-          href="/play"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 py-1 text-sm font-semibold text-[#6b1426] hover:bg-[#f3ece0]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Passport Pages</span>
-        </Link>
+      {celebrate ? <Confetti /> : null}
+
+      <main className="mx-auto max-w-md space-y-4 px-4 pt-2">
+        <section className="relative flex flex-col items-center pt-2 text-center">
+          <div
+            aria-hidden="true"
+            className="absolute top-2 h-36 w-36 rounded-full blur-3xl"
+            style={{ background: theme.glow }}
+          />
+          <div className="dq-drop relative" style={rise(0)}>
+            <div className="dq-float" style={{ "--fd": "4.2s", "--r": "-4deg" } as CSSProperties}>
+              <ClayIcon name={theme.icon} size={124} />
+            </div>
+          </div>
+          <div className="dq-rise mt-1 flex flex-wrap items-center justify-center gap-1.5" style={rise(1)}>
+            <span className="pill" style={{ color: theme.accent }}>
+              {detail.courseCode} · {theme.tagline}
+            </span>
+            <span className="pill">{getQuestionTypeLabel(detail.questionType)}</span>
+            <span className="pill">
+              <ClayIcon name="star" size={16} />
+              <span className="text-gold">up to {detail.maxPoints}</span>
+            </span>
+          </div>
+          <h1 className="dq-rise mt-3 text-[28px] font-bold leading-tight text-ink" style={rise(2)}>
+            {detail.promptTitle}
+          </h1>
+          <p className="dq-rise mt-1.5 flex items-start justify-center gap-1.5 text-xs font-bold text-ink-soft" style={rise(3)}>
+            <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-coral" aria-hidden="true" />
+            <span>{detail.locationHint}</span>
+          </p>
+        </section>
 
         {isPaused ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-4 py-3 text-sm font-semibold text-[#6b4407]">
-            <PauseCircle className="h-5 w-5 shrink-0 text-[#b45309]" />
-            <span>Your timer is paused by an admin. Submissions are temporarily locked.</span>
-          </div>
+          <Notice tone="warn" icon={PauseCircle} title="Staff paused your timer">
+            Answers are locked until it starts again.
+          </Notice>
         ) : isExpired ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-4 py-3 text-sm font-semibold text-[#8a1c30]">
-            <span>Time is up!</span>
-            <Link
-              href="/play/summary"
-              className="underline decoration-[#b02a37] underline-offset-2"
-            >
-              View Return Pass
-            </Link>
+          <Notice tone="danger" icon={TimerOff} title="Time's up!">
+            <QuestLink href="/play/summary" kind="drop" className="font-extrabold text-gold underline underline-offset-4">
+              See your results
+            </QuestLink>
+          </Notice>
+        ) : null}
+
+        <section className="dq-rise flex items-end gap-2" style={rise(4)} aria-label="Clue">
+          <div className="shrink-0">
+            <ClayIcon name="owl" size={48} />
+          </div>
+          <div className="bubble-guide px-4 py-3.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal-deep">Your clue</p>
+            <p className="mt-1 whitespace-pre-line text-[15px] font-semibold leading-relaxed">{detail.narrativeText}</p>
+          </div>
+        </section>
+
+        {detail.imageUrl ? (
+          <div className="clay dq-rise overflow-hidden p-2" style={rise(5)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={detail.imageUrl} alt={detail.promptTitle} className="h-auto w-full rounded-[20px] object-cover" />
           </div>
         ) : null}
 
-        <section className="space-y-3 rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-passport-mono rounded-md bg-[#6b1426]/10 px-2.5 py-0.5 text-xs font-bold text-[#6b1426]">
-                {detail.courseCode}
-              </span>
-              <span className="text-xs font-medium text-[#6f615b]">
-                {detail.courseName}
-              </span>
-            </div>
-            <span className="font-passport-mono text-xs font-extrabold text-[#6b1426] tabular-nums">
-              UP TO {detail.maxPoints} PTS
-            </span>
-          </div>
-
-          <div>
-            <h1 className="font-passport-display text-xl font-extrabold tracking-tight text-[#1c1514]">
-              {detail.promptTitle}
-            </h1>
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#6f615b]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8c6b32]" />
-              <span>
-                {detail.boothTitle} &bull; {detail.locationHint}
-              </span>
-            </p>
-          </div>
-
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#3a2f2b]">
-            {detail.narrativeText}
-          </p>
-
-          {detail.imageUrl ? (
-            <div className="overflow-hidden rounded-xl border border-[#e5dac7] bg-[#f3ece0]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={detail.imageUrl}
-                alt={detail.promptTitle}
-                className="h-auto w-full object-cover"
-              />
-            </div>
-          ) : null}
-        </section>
-
-        <section className="rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-xs">
+        <section className={`clay dq-rise p-5 ${detail.isSolved ? "glow-mint" : ""}`} style={rise(5)}>
           {QuestionView ? (
             <QuestionView
               assignmentId={detail.assignmentId}
@@ -248,14 +246,13 @@ export default function QuestionDetailPage() {
               onSubmit={handleSubmit}
             />
           ) : (
-            <div className="rounded-xl border border-[#e3b5bc] bg-[#fff5f6] p-4 text-sm text-[#8a1c30]">
-              Unsupported question type: {detail.questionType}
-            </div>
+            <Notice tone="danger">This question type isn&apos;t supported yet: {detail.questionType}</Notice>
           )}
         </section>
 
         {detail.explainableFeedback ? (
           <ExplainableScoreCard
+            key={detail.latestSubmissionId ?? "none"}
             assignmentId={detail.assignmentId}
             submissionId={detail.latestSubmissionId}
             feedback={detail.explainableFeedback}
@@ -267,17 +264,25 @@ export default function QuestionDetailPage() {
           />
         ) : null}
 
-        <AiHintDrawer
-          assignmentId={detail.assignmentId}
-          courseCode={detail.courseCode}
-          boothTitle={detail.boothTitle}
-          usedAiHintInitial={detail.usedAiHint}
-          disabled={Boolean(isExpired || isPaused || isRedeemed)}
-          onHintUnlocked={() => {
-            void refreshQuest();
-            void fetchDetail();
-          }}
-        />
+        <div className="dq-rise" style={rise(6)}>
+          <AiHintDrawer
+            assignmentId={detail.assignmentId}
+            courseCode={detail.courseCode}
+            boothTitle={detail.boothTitle}
+            usedAiHintInitial={detail.usedAiHint}
+            disabled={Boolean(isExpired || isPaused || isRedeemed)}
+            onHintUnlocked={() => {
+              void refreshQuest();
+              void fetchDetail();
+            }}
+          />
+        </div>
+
+        {detail.isSolved ? (
+          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold btn-shine w-full text-lg">
+            Back to the map
+          </QuestLink>
+        ) : null}
       </main>
     </div>
   );

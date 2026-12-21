@@ -1,18 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  CheckCircle2,
-  Clock,
-  GripVertical,
-  Send,
-} from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, GripVertical, Loader2, Send } from "lucide-react";
+import { CooldownBar, SolvedBanner } from "@/components/quest/QuestionChrome";
+import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
 import type { DragOrderPublicConfig } from "./schema";
 import type { QuestionClientModuleProps } from "@/types/question";
+
+const RUNG_COLORS = ["#ffcf3f", "#ffb02e", "#ff9f43", "#ff7d6b", "#ff5d7d", "#d86bff", "#a493ff", "#5673ff"];
 
 export function DragOrderQuestionView({
   publicConfig,
@@ -44,14 +40,36 @@ export function DragOrderQuestionView({
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [wrongPulse, setWrongPulse] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [localCooldownUntil, setLocalCooldownUntil] = useState<number | null>(
-    cooldownUntilMs
-  );
+  const [localCooldownUntil, setLocalCooldownUntil] = useState<number | null>(cooldownUntilMs);
 
   useEffect(() => {
     setLocalCooldownUntil(cooldownUntilMs);
   }, [cooldownUntilMs]);
+
+  // FLIP animation: rows glide to their new slot instead of jumping.
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const prevRects = useRef(new Map<string, DOMRect>());
+  useLayoutEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const nextRects = new Map<string, DOMRect>();
+    rowRefs.current.forEach((el, id) => {
+      const rect = el.getBoundingClientRect();
+      nextRects.set(id, rect);
+      const prev = prevRects.current.get(id);
+      if (!reduce && prev && Math.abs(prev.top - rect.top) > 1) {
+        el.animate(
+          [
+            { transform: `translateY(${prev.top - rect.top}px) scale(1.03)` },
+            { transform: "none" },
+          ],
+          { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" }
+        );
+      }
+    });
+    prevRects.current = nextRects;
+  }, [orderedIds]);
 
   const cooldownSec = useCooldownSeconds(localCooldownUntil);
   const isLocked = isSolved || isExpired || isPaused || isRedeemed;
@@ -88,6 +106,8 @@ export function DragOrderQuestionView({
       }
       if (!res.ok) {
         setLocalError(res.errorMessage ?? "Could not submit your sequence.");
+      } else if (!res.isCorrect) {
+        setWrongPulse((n) => n + 1);
       }
     } finally {
       setSubmitting(false);
@@ -96,23 +116,26 @@ export function DragOrderQuestionView({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-1">
-        <p className="text-base font-semibold leading-snug text-[#1c1514]">
-          {publicConfig.prompt}
-        </p>
-        <p className="text-xs text-[#6f615b]">
-          Use the Up/Down buttons or drag rows into the right order from first to last.
+      <div>
+        <p className="font-display text-xl font-semibold leading-snug text-ink">{publicConfig.prompt}</p>
+        <p className="mt-1 text-xs font-bold text-ink-muted">
+          First at the top, last at the bottom. Use the arrows, or drag a row.
         </p>
       </div>
 
-      <ol className="space-y-2.5">
+      <ol key={wrongPulse} className={`space-y-2.5 ${wrongPulse > 0 ? "dq-shake" : ""}`}>
         {orderedIds.map((id, index) => {
           const item = itemById.get(id);
           if (!item) return null;
+          const rung = isSolved ? "#3ee0a1" : RUNG_COLORS[Math.min(index, RUNG_COLORS.length - 1)];
 
           return (
             <li
               key={id}
+              ref={(el) => {
+                if (el) rowRefs.current.set(id, el);
+                else rowRefs.current.delete(id);
+              }}
               draggable={!isLocked}
               onDragStart={() => setDragIndex(index)}
               onDragOver={(e) => {
@@ -126,77 +149,63 @@ export function DragOrderQuestionView({
                 setDragIndex(null);
               }}
               onDragEnd={() => setDragIndex(null)}
-              className={`flex items-center gap-2 rounded-xl border-2 bg-white p-2.5 transition-colors ${
-                dragIndex === index
-                  ? "border-[#6b1426] bg-[#fdf2f4]"
-                  : isSolved
-                    ? "border-[#86c9a0] bg-[#f4fbf6]"
-                    : "border-[#e5dac7]"
-              }`}
+              className={`clay-tile relative flex items-center gap-2.5 py-2 pl-2 pr-1.5 ${
+                dragIndex === index ? "opacity-60" : ""
+              } ${isSolved ? "glow-mint" : ""}`}
             >
-              <div className="flex shrink-0 items-center gap-1.5 text-[#8c7b72]">
-                <GripVertical className="h-4 w-4" aria-hidden="true" />
-                <span className="font-passport-mono flex h-7 w-7 items-center justify-center rounded-lg bg-[#f3ece0] text-xs font-bold text-[#4a3e3a] tabular-nums">
+              <span className="flex shrink-0 items-center gap-0.5">
+                {!isLocked ? <GripVertical className="h-4 w-4 text-ink-muted" aria-hidden="true" /> : null}
+                <span
+                  className="grid h-10 w-10 place-items-center rounded-xl font-display text-lg font-bold text-night-950 shadow-[inset_0_-3px_0_rgba(0,0,0,0.25),inset_0_2px_0_rgba(255,255,255,0.55),0_4px_10px_-4px_rgba(0,0,0,0.6)]"
+                  style={{ background: rung }}
+                >
                   {index + 1}
                 </span>
-              </div>
-
-              <span className="min-w-0 flex-1 text-sm font-medium leading-snug text-[#1c1514]">
-                {item.text}
               </span>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <span className="min-w-0 flex-1 text-[15px] font-bold leading-snug text-ink">{item.text}</span>
+
+              <span className={`shrink-0 flex-col gap-1 ${isSolved ? "hidden" : "flex"}`}>
                 <button
                   type="button"
                   disabled={isLocked || index === 0}
                   onClick={() => moveItem(index, index - 1)}
                   aria-label={`Move "${item.text}" up`}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#d8cbb8] bg-[#faf6f0] text-[#4a3e3a] hover:bg-[#f3ece0] active:bg-[#eadcc8] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="btn3d btn3d-ghost btn-round !h-11 !w-11"
+                  style={{ "--lift": "3px" } as React.CSSProperties}
                 >
-                  <ArrowUp className="h-4 w-4" />
+                  <ChevronUp className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   disabled={isLocked || index === orderedIds.length - 1}
                   onClick={() => moveItem(index, index + 1)}
                   aria-label={`Move "${item.text}" down`}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#d8cbb8] bg-[#faf6f0] text-[#4a3e3a] hover:bg-[#f3ece0] active:bg-[#eadcc8] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="btn3d btn3d-ghost btn-round !h-11 !w-11"
+                  style={{ "--lift": "3px" } as React.CSSProperties}
                 >
-                  <ArrowDown className="h-4 w-4" />
+                  <ChevronDown className="h-5 w-5" aria-hidden="true" />
                 </button>
-              </div>
+              </span>
             </li>
           );
         })}
       </ol>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
-          <span>{localError}</span>
-        </div>
+        <Notice tone="danger" role="alert">
+          {localError}
+        </Notice>
       ) : null}
 
-      {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
-          <span>Cooldown active: try again in {cooldownSec}s</span>
-        </div>
-      ) : null}
+      {cooldownSec > 0 ? <CooldownBar seconds={cooldownSec} totalSeconds={5} label="Not quite! Try again in" /> : null}
 
       {isSolved ? (
-        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
-          <CheckCircle2 className="h-5 w-5" />
-          <span>Sequence Solved!</span>
-        </div>
+        <SolvedBanner text="Perfect order!" />
       ) : (
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Send className="h-5 w-5" />
-          <span>{submitting ? "Checking..." : "Submit Order"}</span>
+        <button type="submit" disabled={!canSubmit} className="btn3d btn3d-gold w-full text-lg">
+          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+          {submitting ? "Checking…" : "Lock in this order"}
         </button>
       )}
     </form>

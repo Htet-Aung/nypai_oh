@@ -1,14 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUp, ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { ClayIcon } from "@/components/quest/ClayIcons";
 import { playerFetch } from "@/lib/auth/player-client";
 import type {
   AiHintMessageDTO,
@@ -173,134 +167,124 @@ export function AiHintDrawer({
     draft.trim().length >= 2;
 
   return (
-    <section
-      aria-label="Travel Desk Hint Concierge"
-      className="overflow-hidden rounded-2xl border border-[#d4a843]/70 bg-[#fdfbf7] shadow-xs"
-    >
+    <section aria-label="AI hint helper" className="clay overflow-hidden">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#f3ece0]/70"
+        className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left"
         aria-expanded={isOpen}
       >
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#6b1426] text-[#f2cf78]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+        <div className="flex items-center gap-3">
+          <span className="relative shrink-0">
+            <ClayIcon name="owl" size={48} />
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-night-800 bg-royal">
+              <Sparkles className="h-2.5 w-2.5 text-white" aria-hidden="true" />
+            </span>
           </span>
           <div>
-            <p className="text-sm font-bold text-[#1c1514]">
-              Travel Desk Hint Concierge
-            </p>
-            <p className="text-xs text-[#6f615b]">
+            <p className="font-display text-base font-semibold text-ink">Stuck? Ask the AI guide</p>
+            <p className="text-xs font-bold text-ink-muted">
               {unlocked
-                ? `Unlocked on this page (${remainingOnQuestion} left here)`
-                : "Anti-spoiler booth nudge • 0.85× multiplier on this question"}
+                ? `Hints on · ${remainingOnQuestion} questions left here`
+                : "Gives nudges, never the answer · ×0.85 points here"}
             </p>
           </div>
         </div>
-        <span className="text-[#6f615b]">
-          {isOpen ? (
-            <ChevronUp className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-5 w-5" aria-hidden="true" />
-          )}
-        </span>
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-ink-muted transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
       </button>
 
       {isOpen && (
-        <div className="border-t border-[#e5dac7] px-4 py-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f615b]">
-            <span className="font-passport-mono font-bold text-[#6b1426]">
-              {courseCode} &bull; {boothTitle}
-            </span>
-            <span className="font-passport-mono tabular-nums">
-              {remainingOnQuestion}/5 left here &bull; {remainingForPlayer}/20 total
-            </span>
-          </div>
-
+        <div className="border-t border-white/10 px-4 pb-4 pt-3">
           {isLoadingThread ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-sm text-[#6f615b]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#6b1426]" aria-hidden="true" />
-              Loading hint history...
+            <div className="flex items-center justify-center gap-2 py-6 text-sm font-bold text-ink-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-gold" aria-hidden="true" />
+              Loading your chat…
             </div>
           ) : !confirmedUnlock ? (
-            <div className="rounded-xl border border-[#d4a843] bg-[#fdf5e6] p-4">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]"
-                  aria-hidden="true"
-                />
-                <div className="space-y-2 text-sm text-[#5c3d06]">
-                  <p className="font-bold">
-                    Unlock AI Hint Guide for this question?
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#6b4407]">
-                    Using AI hints on this question applies a{" "}
-                    <strong>0.85× score multiplier</strong> to this question only.
-                    Follow-up nudges on this same question incur{" "}
-                    <strong>no extra penalty</strong>, and the guide will never spoil
-                    the exact answer.
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setConfirmedUnlock(true)}
-                      className="min-h-11 rounded-xl bg-[#b45309] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#92400e] disabled:opacity-50"
-                    >
-                      Unlock Hints (0.85×)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsOpen(false)}
-                      className="min-h-11 rounded-xl border border-[#d4a843] bg-white px-4 py-2 text-sm font-medium text-[#5c3d06] transition hover:bg-[#f3ece0]"
-                    >
-                      Keep Trying Without Hint
-                    </button>
-                  </div>
-                </div>
+            <div className="dq-rise rounded-[22px] border border-amber/50 bg-[linear-gradient(180deg,rgba(255,176,46,0.2),rgba(255,176,46,0.06))] p-4">
+              <p className="font-display text-lg font-semibold text-ink">Turn on hints for this booth?</p>
+              <p className="mt-1 text-sm font-semibold leading-relaxed text-[#ffe6b8]">
+                This booth&apos;s points get multiplied by <strong className="text-gold">×0.85</strong>. Extra
+                questions here cost nothing more, and the guide never gives away the answer.
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setConfirmedUnlock(true)}
+                  className="btn3d btn3d-gold btn3d-sm"
+                >
+                  Turn on hints
+                </button>
+                <button type="button" onClick={() => setIsOpen(false)} className="btn3d btn3d-ghost btn3d-sm">
+                  I&apos;ll try alone
+                </button>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              {messages.length > 0 ? (
-                <div className="max-h-64 space-y-2.5 overflow-y-auto rounded-xl border border-[#e5dac7] bg-[#faf6f0] p-3">
-                  {messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex ${
-                        msg.role === "user" ? "justify-end" : "justify-start"
-                      }`}
-                    >
-                      <div
-                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                          msg.role === "user"
-                            ? "bg-[#6b1426] text-[#faf6f0]"
-                            : "border border-[#e5dac7] bg-white text-[#1c1514]"
-                        }`}
-                      >
-                        {msg.content}
+              <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wide text-ink-muted">
+                <span>
+                  {courseCode} · {boothTitle}
+                </span>
+                <span className="dq-num normal-case">
+                  {remainingOnQuestion}/5 here · {remainingForPlayer}/20 total
+                </span>
+              </div>
+
+              <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
+                {messages.length === 0 ? (
+                  <div className="flex items-end gap-2">
+                    <ClayIcon name="owl" size={32} />
+                    <p className="bubble-guide px-3.5 py-2.5 text-sm font-semibold">
+                      Hoot! Ask me what to look for, or what to ask the booth helpers.
+                    </p>
+                  </div>
+                ) : (
+                  messages.map((msg) =>
+                    msg.role === "user" ? (
+                      <div key={msg.id} className="flex justify-end">
+                        <p className="bubble-me dq-rise max-w-[85%] px-3.5 py-2.5 text-sm font-semibold leading-relaxed">
+                          {msg.content}
+                        </p>
                       </div>
-                    </div>
-                  ))}
-                  <div ref={threadEndRef} />
-                </div>
-              ) : (
-                <p className="rounded-xl bg-[#f3ece0] px-3 py-2.5 text-xs text-[#4a3e3a]">
-                  Ask what to look for or what to ask the student helpers at this
-                  booth.
-                </p>
-              )}
+                    ) : (
+                      <div key={msg.id} className="flex items-end gap-2">
+                        <span className="shrink-0">
+                          <ClayIcon name="owl" size={32} />
+                        </span>
+                        <p className="bubble-guide dq-rise max-w-[85%] px-3.5 py-2.5 text-sm font-semibold leading-relaxed">
+                          {msg.content}
+                        </p>
+                      </div>
+                    )
+                  )
+                )}
+                {isSending ? (
+                  <div className="flex items-end gap-2" aria-live="polite">
+                    <ClayIcon name="owl" size={32} />
+                    <span className="bubble-guide flex gap-1 px-4 py-3" aria-label="Guide is typing">
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-royal-deep [animation-delay:-0.3s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-royal-deep [animation-delay:-0.15s]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-royal-deep" />
+                    </span>
+                  </div>
+                ) : null}
+                <div ref={threadEndRef} />
+              </div>
 
               {remainingOnQuestion > 0 && remainingForPlayer > 0 && !disabled && (
-                <div className="flex flex-wrap gap-2">
+                <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {QUICK_PROMPTS.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
                       disabled={isSending || cooldownSecondsLeft > 0}
                       onClick={() => void sendHintMessage(prompt)}
-                      className="min-h-11 rounded-xl border border-[#d8cbb8] bg-[#f3ece0] px-3 py-2 text-left text-xs font-medium text-[#4a0c1b] transition hover:bg-[#eadcc8] disabled:opacity-50"
+                      className="pill min-h-11 shrink-0 whitespace-nowrap px-3.5 text-[13px] text-ink transition-transform active:scale-95 disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -309,10 +293,7 @@ export function AiHintDrawer({
               )}
 
               {errorMessage && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3 py-2 text-xs font-medium text-[#8a1c30]"
-                >
+                <p role="alert" className="rounded-2xl bg-coral/20 px-3 py-2 text-xs font-bold text-[#ffd6df]">
                   {errorMessage}
                 </p>
               )}
@@ -322,40 +303,33 @@ export function AiHintDrawer({
                   e.preventDefault();
                   void sendHintMessage(draft);
                 }}
-                className="flex items-stretch gap-2"
+                className="flex items-center gap-2 rounded-full bg-[#eef2ff] p-1.5 pl-4 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.8)]"
               >
+                <label htmlFor={`hint-input-${assignmentId}`} className="sr-only">
+                  Message the AI guide
+                </label>
                 <input
+                  id={`hint-input-${assignmentId}`}
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={240}
-                  disabled={
-                    disabled ||
-                    isSending ||
-                    remainingOnQuestion === 0 ||
-                    remainingForPlayer === 0
-                  }
-                  placeholder={
-                    remainingOnQuestion === 0
-                      ? "Question hint limit reached"
-                      : "Ask for a booth nudge..."
-                  }
-                  className="min-h-11 flex-1 rounded-xl border border-[#d8cbb8] bg-white px-3.5 text-sm text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:outline-none disabled:bg-[#f3ece0]"
+                  disabled={disabled || isSending || remainingOnQuestion === 0 || remainingForPlayer === 0}
+                  placeholder={remainingOnQuestion === 0 ? "No more hints for this booth" : "Message"}
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-[#101b3d] placeholder:text-[#7180a8] focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="submit"
                   disabled={!canSend}
-                  className="passport-btn-primary flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Send"
+                  className="btn3d btn-round shrink-0"
                 >
                   {isSending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : cooldownSecondsLeft > 0 ? (
-                    <span className="font-passport-mono tabular-nums">{cooldownSecondsLeft}s</span>
+                    <span className="dq-num text-sm">{cooldownSecondsLeft}s</span>
                   ) : (
-                    <>
-                      <Send className="h-4 w-4" aria-hidden="true" />
-                      <span className="sr-only sm:not-sr-only">Send</span>
-                    </>
+                    <ArrowUp className="h-5 w-5" aria-hidden="true" />
                   )}
                 </button>
               </form>

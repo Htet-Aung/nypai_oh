@@ -1,23 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Flag,
-  Lightbulb,
-  Quote,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Flag, Hourglass, Lightbulb, ShieldCheck, X } from "lucide-react";
+import { ClayIcon } from "@/components/quest/ClayIcons";
+import { CountUpFromZero, Notice, StarRating, starsForQuality } from "@/components/quest/QuestUi";
 import { playerFetch } from "@/lib/auth/player-client";
 import type { FlagSubmissionResponseDTO } from "@/types/api";
-import type {
-  DepthBand,
-  ExplainableFeedbackDTO,
-  FlagStatus,
-} from "@/types/question";
+import type { DepthBand, ExplainableFeedbackDTO, FlagStatus } from "@/types/question";
 
 export interface ExplainableScoreCardProps {
   assignmentId: string;
@@ -31,28 +20,31 @@ export interface ExplainableScoreCardProps {
 function getDepthBandBadge(band?: DepthBand): { label: string; className: string } | null {
   switch (band) {
     case "in_depth":
-      return {
-        label: "In-Depth",
-        className: "bg-emerald-100 text-emerald-900 border-emerald-300",
-      };
+      return { label: "In-depth", className: "bg-mint text-[#032a1b]" };
     case "specific":
-      return {
-        label: "Specific",
-        className: "bg-indigo-100 text-indigo-900 border-indigo-300",
-      };
+      return { label: "Specific", className: "bg-sky text-[#03263a]" };
     case "generic":
-      return {
-        label: "Generic",
-        className: "bg-amber-100 text-amber-900 border-amber-300",
-      };
+      return { label: "A bit general", className: "bg-amber text-[#3a2300]" };
     case "off_topic":
-      return {
-        label: "Off-Topic",
-        className: "bg-rose-100 text-rose-900 border-rose-300",
-      };
+      return { label: "Off-topic", className: "bg-coral text-white" };
     default:
       return null;
   }
+}
+
+function EqChip({ value, label, tone = "plain" }: { value: string; label: string; tone?: "plain" | "gold" }) {
+  return (
+    <span
+      className={`flex min-w-[64px] flex-col items-center rounded-2xl px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_6px_12px_-6px_rgba(0,0,0,0.7)] ${
+        tone === "gold" ? "bg-gold text-[#3a2300]" : "bg-night-700 text-ink"
+      }`}
+    >
+      <span className="dq-num text-lg font-bold leading-tight">{value}</span>
+      <span className={`text-[10px] font-extrabold uppercase tracking-wide ${tone === "gold" ? "text-[#5c3a00]" : "text-ink-muted"}`}>
+        {label}
+      </span>
+    </span>
+  );
 }
 
 export function ExplainableScoreCard({
@@ -67,13 +59,20 @@ export function ExplainableScoreCard({
   const [reason, setReason] = useState("");
   const [submittingFlag, setSubmittingFlag] = useState(false);
   const [flagError, setFlagError] = useState<string | null>(null);
-  const [localFlagged, setLocalFlagged] = useState(
-    flagStatus === "player_flagged"
-  );
+  const [localFlagged, setLocalFlagged] = useState(flagStatus === "player_flagged");
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (flagModalOpen && !dialog.open) dialog.showModal();
+    if (!flagModalOpen && dialog.open) dialog.close();
+  }, [flagModalOpen]);
 
   const depthBadge = getDepthBandBadge(feedback.depthBand);
   const qualityPct = Math.round(feedback.qualityScore * 100);
-  const hintFactorText = `${Math.round(feedback.hintMultiplier * 100)}%`;
+  const hintPct = Math.round(feedback.hintMultiplier * 100);
+  const stars = feedback.isPendingReview ? 0 : starsForQuality(feedback.qualityScore);
 
   const handleFlagSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,16 +80,10 @@ export function ExplainableScoreCard({
     setFlagError(null);
     setSubmittingFlag(true);
     try {
-      const res = await playerFetch<FlagSubmissionResponseDTO>(
-        `/api/questions/${assignmentId}/flag`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            submissionId,
-            reason: reason.trim(),
-          }),
-        }
-      );
+      const res = await playerFetch<FlagSubmissionResponseDTO>(`/api/questions/${assignmentId}/flag`, {
+        method: "POST",
+        body: JSON.stringify({ submissionId, reason: reason.trim() }),
+      });
       if (!res.ok) {
         setFlagError(res.error.message);
         return;
@@ -105,213 +98,188 @@ export function ExplainableScoreCard({
   };
 
   return (
-    <section className="space-y-4 rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c6b32]">
-            OFFICIAL ASSESSOR LEDGER
-          </p>
-          <h2 className="font-passport-display mt-0.5 text-sm font-bold text-[#1c1514]">
-            Why I got this score
-          </h2>
-          <p className="mt-0.5 text-sm text-[#4a3e3a]">{feedback.summary}</p>
+    <section className="clay dq-drop overflow-hidden p-5" aria-label="Why I got this score">
+      <div className="flex flex-col items-center text-center">
+        {feedback.isPendingReview ? (
+          <div className="dq-float">
+            <ClayIcon name="lock" size={72} />
+          </div>
+        ) : (
+          <StarRating stars={stars} size={46} />
+        )}
+
+        <p className="mt-3 font-display text-[44px] font-bold leading-none text-gold drop-shadow-[0_3px_0_rgba(120,60,0,0.6)]">
+          +<CountUpFromZero value={feedback.pointsAwarded} className="dq-num dq-count-glow" />
+          <span className="text-xl text-gold-soft"> / {feedback.maxPoints}</span>
+        </p>
+
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {feedback.isPendingReview ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-1 text-xs font-extrabold text-[#3a2300]">
+              <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />
+              Waiting for a staff check
+            </span>
+          ) : null}
+          {feedback.isOverridden ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-royal px-2.5 py-1 text-xs font-extrabold text-white">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Updated by staff
+            </span>
+          ) : null}
+          {depthBadge ? (
+            <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${depthBadge.className}`}>
+              {depthBadge.label}
+            </span>
+          ) : null}
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <span className="font-passport-mono text-xl font-extrabold text-[#6b1426] tabular-nums">
-            +{feedback.pointsAwarded} / {feedback.maxPoints} pts
-          </span>
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {feedback.isPendingReview ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                <Clock className="h-3 w-3" />
-                Pending Review
-              </span>
-            ) : null}
-            {feedback.isOverridden ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#d4a843] bg-[#fdf5e6] px-2.5 py-0.5 text-xs font-bold text-[#6b1426]">
-                <ShieldCheck className="h-3 w-3" />
-                Facilitator Overridden
-              </span>
-            ) : null}
-            {depthBadge ? (
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${depthBadge.className}`}
-              >
-                {depthBadge.label}
-              </span>
-            ) : null}
-          </div>
-        </div>
+        <p className="mt-3 text-sm font-semibold leading-relaxed text-ink-soft">{feedback.summary}</p>
       </div>
 
-      <div className="rounded-xl border border-[#e5dac7] bg-[#f3ece0] px-3.5 py-2.5">
-        <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8c6b32]">
-          SCORE FORMULA
-        </p>
-        <p className="font-passport-mono mt-1 text-sm font-bold text-[#1c1514] tabular-nums">
-          {feedback.maxPoints} base &times; {qualityPct}% quality &times;{" "}
-          {hintFactorText} hint factor ={" "}
-          <span className="text-[#6b1426]">{feedback.pointsAwarded} pts</span>
-        </p>
+      <div className="clay-inset mt-4 p-3">
+        <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">How we worked it out</p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+          <EqChip value={String(feedback.maxPoints)} label="Max" />
+          <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">×</span>
+          <EqChip value={`${qualityPct}%`} label="Quality" />
+          <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">×</span>
+          <EqChip value={`${hintPct}%`} label="Hint" />
+          <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">=</span>
+          <EqChip value={String(feedback.pointsAwarded)} label="Points" tone="gold" />
+        </div>
       </div>
 
       {feedback.criteriaScores && feedback.criteriaScores.length > 0 ? (
-        <div className="space-y-2.5">
-          <p className="font-passport-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8c6b32]">
-            RUBRIC BREAKDOWN
-          </p>
-          {feedback.criteriaScores.map((c) => {
+        <div className="mt-4 space-y-3">
+          <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">What the AI checked</p>
+          {feedback.criteriaScores.map((c, i) => {
             const pct = Math.round(c.scoreRatio * 100);
             const weightPct = Math.round(c.weight * 100);
+            const trackTone = pct >= 75 ? "track-mint" : pct >= 45 ? "track-gold" : "";
             return (
-              <div
-                key={c.criterionId}
-                className="space-y-1.5 rounded-xl border border-[#e5dac7] bg-white p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#1c1514]">
-                    {c.label}{" "}
-                    <span className="font-normal text-[#6f615b] tabular-nums">
-                      ({weightPct}% weight)
-                    </span>
+              <div key={c.criterionId} className="clay-inset dq-rise space-y-2 p-3.5" style={{ "--i": i } as React.CSSProperties}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-sm font-bold leading-snug text-ink">
+                    {c.label}
+                    <span className="ml-1 text-xs font-bold text-ink-muted">({weightPct}% of score)</span>
                   </span>
-                  <span className="font-passport-mono text-sm font-extrabold text-[#6b1426] tabular-nums">
-                    {pct}%
-                  </span>
+                  <span className="dq-num shrink-0 text-base font-bold text-gold">{pct}%</span>
                 </div>
-
+                <div className={`track ${trackTone}`}>
+                  <i style={{ width: `calc(${Math.max(pct, 4)}% - 4px)` }} />
+                </div>
                 {c.evidenceQuote ? (
-                  <div className="flex items-start gap-1.5 rounded-lg bg-[#faf6f0] px-2.5 py-1.5 text-xs italic text-[#4a3e3a]">
-                    <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8c6b32]" />
-                    <span>&ldquo;{c.evidenceQuote}&rdquo;</span>
-                  </div>
+                  <p className="bubble-me px-3 py-2 text-xs font-semibold italic">&ldquo;{c.evidenceQuote}&rdquo;</p>
                 ) : null}
-
-                <p className="text-xs leading-relaxed text-[#4a3e3a]">
-                  {c.reason}
-                </p>
+                <p className="text-xs font-semibold leading-relaxed text-ink-soft">{c.reason}</p>
               </div>
             );
           })}
         </div>
       ) : null}
 
-      {feedback.improvementTip ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-3 text-sm text-[#5c3d06]">
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
-          <div>
-            <span className="font-bold">How to level up: </span>
-            <span>{feedback.improvementTip}</span>
-          </div>
-        </div>
-      ) : null}
+      <div className="mt-4 space-y-3">
+        {feedback.improvementTip ? (
+          <Notice tone="warn" icon={Lightbulb} title="Level-up tip">
+            {feedback.improvementTip}
+          </Notice>
+        ) : null}
 
-      {feedback.explanationOnSolve ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-3.5 py-3 text-sm text-[#14532d]">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
-          <span>{feedback.explanationOnSolve}</span>
-        </div>
-      ) : null}
+        {feedback.explanationOnSolve ? (
+          <Notice tone="success" icon={CheckCircle2}>
+            {feedback.explanationOnSolve}
+          </Notice>
+        ) : null}
 
-      {feedback.adminOverrideNote ? (
-        <div className="rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-xs text-[#4a0c1b]">
-          <span className="font-bold">Facilitator note: </span>
-          {feedback.adminOverrideNote}
-        </div>
-      ) : null}
+        {feedback.adminOverrideNote ? (
+          <Notice tone="info" icon={ShieldCheck} title="Note from staff">
+            {feedback.adminOverrideNote}
+          </Notice>
+        ) : null}
+      </div>
 
       {submissionId ? (
-        <div className="pt-1">
+        <div className="mt-4">
           {localFlagged || flagStatus === "player_flagged" ? (
-            <div className="flex items-center gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-2.5 text-xs font-semibold text-[#8a1c30]">
-              <Flag className="h-4 w-4 shrink-0 text-[#b02a37]" />
-              <span>
-                Flagged for facilitator review
-                {playerFlagReason ? `: "${playerFlagReason}"` : "."}
-              </span>
-            </div>
+            <Notice tone="danger" icon={Flag} title="Sent to staff for a second look">
+              {playerFlagReason ? `"${playerFlagReason}"` : null}
+            </Notice>
           ) : (
             <button
               type="button"
               onClick={() => setFlagModalOpen(true)}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2 text-xs font-semibold text-[#4a3e3a] hover:bg-[#f3ece0]"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-ink-muted transition-colors hover:text-ink"
             >
-              <Flag className="h-4 w-4 text-[#8c6b32]" />
-              <span>Disagree with grade? Flag for Facilitator</span>
+              <Flag className="h-4 w-4" aria-hidden="true" />
+              Think this score is unfair? Ask staff to check
             </button>
           )}
         </div>
       ) : null}
 
       {flagModalOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1514]/60 p-4"
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={dialogRef}
           aria-labelledby="flag-modal-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!submittingFlag) setFlagModalOpen(false);
+          }}
+          onClick={(event) => {
+            if (event.target === dialogRef.current && !submittingFlag) setFlagModalOpen(false);
+          }}
+          className="dq-sheet m-0 mt-auto max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-night-950/70 backdrop:backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#e5dac7] bg-[#fdfbf7] p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-2">
-              <h3
-                id="flag-modal-title"
-                className="font-passport-display text-base font-bold text-[#1c1514]"
-              >
-                Flag for Facilitator Review
-              </h3>
+          <div className="mx-auto w-full max-w-md px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-12">
+            <div className="clay relative px-5 pb-5 pt-12">
+              <div className="dq-float absolute -top-11 left-1/2 -translate-x-1/2">
+                <ClayIcon name="shield" size={84} />
+              </div>
               <button
                 type="button"
                 onClick={() => setFlagModalOpen(false)}
                 aria-label="Close"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-[#6f615b] hover:bg-[#f3ece0]"
+                className="btn3d btn3d-ghost btn-round absolute right-3 top-3"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
-            </div>
 
-            <p className="mt-1 text-xs leading-relaxed text-[#6f615b]">
-              Tell our SIT facilitator why you think this grade should be reviewed. A human facilitator will inspect your answer.
-            </p>
+              <h3 id="flag-modal-title" className="text-center text-2xl font-semibold text-ink">
+                Ask staff to check
+              </h3>
+              <p className="mt-1 text-center text-sm text-ink-soft">
+                Tell us why. A real person will look at your answer.
+              </p>
 
-            <form onSubmit={handleFlagSubmit} className="mt-4 space-y-3">
-              <textarea
-                rows={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                required
-                minLength={3}
-                maxLength={300}
-                placeholder="e.g. I mentioned the exact demo name from the booth..."
-                className="w-full rounded-xl border border-[#d8cbb8] bg-white px-3 py-2.5 text-sm text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none"
-              />
+              <form onSubmit={handleFlagSubmit} className="mt-4 space-y-3">
+                <textarea
+                  rows={3}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={300}
+                  placeholder="e.g. I named the exact demo from the booth…"
+                  className="clay-field resize-none"
+                />
 
-              {flagError ? (
-                <div className="flex items-center gap-1.5 text-xs font-medium text-[#b02a37]">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{flagError}</span>
-                </div>
-              ) : null}
+                {flagError ? (
+                  <Notice tone="danger" role="alert">
+                    {flagError}
+                  </Notice>
+                ) : null}
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFlagModalOpen(false)}
-                  disabled={submittingFlag}
-                  className="min-h-11 flex-1 rounded-xl border border-[#d8cbb8] bg-white px-3 py-2 text-sm font-semibold text-[#4a3e3a] hover:bg-[#f3ece0]"
-                >
-                  Cancel
-                </button>
                 <button
                   type="submit"
                   disabled={submittingFlag || reason.trim().length < 3}
-                  className="min-h-11 flex-1 rounded-xl bg-[#b02a37] px-3 py-2 text-sm font-semibold text-white hover:bg-[#8a1c30] disabled:opacity-50"
+                  className="btn3d btn3d-coral w-full"
                 >
-                  {submittingFlag ? "Sending..." : "Submit Flag"}
+                  {submittingFlag ? "Sending…" : "Send to staff"}
                 </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </section>
   );

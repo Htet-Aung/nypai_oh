@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./quest-theme.css";
 
 :root {
   color-scheme: light;

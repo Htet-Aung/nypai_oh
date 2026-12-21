@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, Send } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
+import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
+import { CooldownBar, SolvedBanner } from "@/components/quest/QuestionChrome";
 import type { ShortTextPublicConfig } from "./schema";
 import type { QuestionClientModuleProps } from "@/types/question";
 
@@ -18,15 +20,12 @@ export function ShortTextQuestionView({
   onSubmit,
 }: QuestionClientModuleProps<ShortTextPublicConfig>) {
   const [answer, setAnswer] = useState<string>(() =>
-    lastSubmittedPayload && typeof lastSubmittedPayload.answer === "string"
-      ? lastSubmittedPayload.answer
-      : ""
+    lastSubmittedPayload && typeof lastSubmittedPayload.answer === "string" ? lastSubmittedPayload.answer : ""
   );
   const [submitting, setSubmitting] = useState(false);
+  const [wrongPulse, setWrongPulse] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [localCooldownUntil, setLocalCooldownUntil] = useState<number | null>(
-    cooldownUntilMs
-  );
+  const [localCooldownUntil, setLocalCooldownUntil] = useState<number | null>(cooldownUntilMs);
 
   useEffect(() => {
     setLocalCooldownUntil(cooldownUntilMs);
@@ -34,8 +33,7 @@ export function ShortTextQuestionView({
 
   const cooldownSec = useCooldownSeconds(localCooldownUntil);
   const isLocked = isSolved || isExpired || isPaused || isRedeemed;
-  const canSubmit =
-    !isLocked && !submitting && cooldownSec === 0 && answer.trim().length > 0;
+  const canSubmit = !isLocked && !submitting && cooldownSec === 0 && answer.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +47,8 @@ export function ShortTextQuestionView({
       }
       if (!res.ok) {
         setLocalError(res.errorMessage ?? "Could not submit your answer.");
+      } else if (!res.isCorrect) {
+        setWrongPulse((n) => n + 1);
       }
     } finally {
       setSubmitting(false);
@@ -58,60 +58,45 @@ export function ShortTextQuestionView({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label
-          htmlFor={`short-text-${assignmentId}`}
-          className="mb-1.5 block text-sm font-bold text-[#1c1514]"
-        >
-          Your Answer
+        <label htmlFor={`short-text-${assignmentId}`} className="mb-2 block px-1 font-display text-lg font-semibold text-ink">
+          Secret word
         </label>
-        <input
-          id={`short-text-${assignmentId}`}
-          type="text"
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          disabled={isLocked || submitting}
-          maxLength={120}
-          autoComplete="off"
-          placeholder={
-            publicConfig.inputPlaceholder ||
-            "Enter your answer or booth keyword..."
-          }
-          className="min-h-12 w-full rounded-xl border border-[#d8cbb8] bg-white px-3.5 py-2.5 text-base text-[#1c1514] placeholder:text-[#9c8e84] focus:border-[#6b1426] focus:ring-2 focus:ring-[#6b1426]/20 focus:outline-none disabled:bg-[#f3ece0] disabled:text-[#6f615b]"
-        />
+        <div key={wrongPulse} className={wrongPulse > 0 ? "dq-shake" : ""}>
+          <input
+            id={`short-text-${assignmentId}`}
+            type="text"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            disabled={isLocked || submitting}
+            maxLength={120}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder={publicConfig.inputPlaceholder || "Type the keyword…"}
+            className={`clay-field dq-num h-16 text-center text-2xl font-bold uppercase tracking-[0.18em] placeholder:text-base placeholder:normal-case placeholder:tracking-normal ${
+              isSolved ? "!border-mint text-mint" : ""
+            }`}
+          />
+        </div>
         {publicConfig.helperText ? (
-          <p className="mt-1.5 text-xs text-[#6f615b]">
-            {publicConfig.helperText}
-          </p>
+          <p className="mt-2 px-1 text-center text-xs font-bold text-ink-muted">{publicConfig.helperText}</p>
         ) : null}
       </div>
 
       {localError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-[#e3b5bc] bg-[#fff5f6] px-3.5 py-3 text-sm text-[#8a1c30]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b02a37]" />
-          <span>{localError}</span>
-        </div>
+        <Notice tone="danger" role="alert">
+          {localError}
+        </Notice>
       ) : null}
 
-      {cooldownSec > 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-[#d4a843] bg-[#fdf5e6] px-3.5 py-2.5 text-sm font-medium text-[#6b4407] tabular-nums">
-          <Clock className="h-4 w-4 shrink-0 text-[#b45309]" />
-          <span>Wrong answer cooldown: try again in {cooldownSec}s</span>
-        </div>
-      ) : null}
+      {cooldownSec > 0 ? <CooldownBar seconds={cooldownSec} totalSeconds={5} label="Not quite! Try again in" /> : null}
 
       {isSolved ? (
-        <div className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#b7dfc5] bg-[#f4fbf6] px-4 py-3 text-sm font-semibold text-[#166534]">
-          <CheckCircle2 className="h-5 w-5" />
-          <span>Stamped &amp; Verified!</span>
-        </div>
+        <SolvedBanner />
       ) : (
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="passport-btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Send className="h-5 w-5" />
-          <span>{submitting ? "Checking..." : "Submit Answer"}</span>
+        <button type="submit" disabled={!canSubmit} className="btn3d btn3d-gold w-full text-lg">
+          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+          {submitting ? "Checking…" : "Unlock"}
         </button>
       )}
     </form>

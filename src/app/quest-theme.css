@@ -1,0 +1,724 @@
+/*
+ * Discovery Quest — "Clay Night Arena" visitor theme.
+ * Dark-mode 3D claymorphism: puffy glossy clay slabs on a deep navy arena,
+ * gold glow for the active / completed thing, chunky 3D press buttons,
+ * and a spring-based motion system for extreme page transitions.
+ * Scope: visitor screens only (.dq). Staff /admin and the projector keep the passport theme.
+ */
+
+@theme {
+  --font-display: var(--font-dq-display), ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: var(--font-dq-body), ui-sans-serif, system-ui, sans-serif;
+
+  --color-night-950: #060b1a;
+  --color-night-900: #0b1430;
+  --color-night-850: #101b3d;
+  --color-night-800: #15224b;
+  --color-night-700: #1d2e5f;
+  --color-night-600: #2a3f7a;
+  --color-night-500: #3b5296;
+
+  --color-ink: #f1f5ff;
+  --color-ink-soft: #c3cff0;
+  --color-ink-muted: #9aaad6;
+
+  --color-gold: #ffcf3f;
+  --color-gold-soft: #ffe28a;
+  --color-gold-deep: #e8930c;
+  --color-royal: #5673ff;
+  --color-royal-deep: #2b3fbf;
+  --color-mint: #3ee0a1;
+  --color-mint-deep: #0f9e6a;
+  --color-coral: #ff5d7d;
+  --color-coral-deep: #c42350;
+  --color-amber: #ffb02e;
+  --color-sky: #4cc9ff;
+
+  --ease-spring: linear(0, 0.043, 0.153, 0.306, 0.478, 0.65, 0.808, 0.943, 1.049, 1.125, 1.172, 1.194, 1.194, 1.178, 1.152, 1.12, 1.085, 1.053, 1.024, 1, 0.982, 0.97, 0.963, 0.961, 0.963, 0.967, 0.973, 0.98, 0.987, 0.993, 0.998, 1.002, 1.005, 1.007, 1.007, 1.007, 1.007, 1.006, 1.005, 1.003, 1);
+  --ease-spring-soft: linear(0, 0.042, 0.15, 0.298, 0.464, 0.629, 0.781, 0.91, 1.013, 1.088, 1.136, 1.161, 1.166, 1.156, 1.137, 1.111, 1.084, 1.057, 1.032, 1.011, 0.995, 0.984, 0.976, 0.973, 0.973, 0.975, 0.978, 0.982, 0.987, 0.991, 0.995, 0.999, 1.001, 1.003, 1.004, 1.005, 1.005, 1.004, 1.004, 1.003, 1);
+  --ease-bounce: linear(0, 0.062, 0.218, 0.426, 0.646, 0.85, 1.018, 1.14, 1.213, 1.242, 1.234, 1.201, 1.153, 1.1, 1.048, 1.005, 0.973, 0.952, 0.942, 0.942, 0.949, 0.96, 0.972, 0.985, 0.996, 1.005, 1.011, 1.014, 1.014, 1.013, 1.011, 1.008, 1.004, 1.002, 0.999, 0.998, 0.997, 0.997, 0.997, 0.997, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-back: cubic-bezier(0.6, -0.28, 0.74, 0.05);
+}
+
+/* Dark root behind visitor pages so iOS overscroll bounce never flashes white. */
+html:has(.dq) {
+  background: #070d22;
+  color-scheme: dark;
+}
+
+/* Components live in a layer so Tailwind utilities (absolute, px-*, text-*) can override them. */
+@layer components {
+
+/* ---------- Arena (page background) ---------- */
+
+.dq {
+  --clay-top: rgba(255, 255, 255, 0.14);
+  --clay-bottom: rgba(2, 6, 20, 0.55);
+  min-height: 100dvh;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  background-color: var(--color-night-900);
+  background-image:
+    radial-gradient(120% 60% at 50% -10%, rgba(86, 115, 255, 0.45) 0%, rgba(86, 115, 255, 0) 60%),
+    radial-gradient(80% 50% at 100% 100%, rgba(255, 207, 63, 0.08) 0%, rgba(255, 207, 63, 0) 60%),
+    radial-gradient(70% 45% at 0% 70%, rgba(76, 201, 255, 0.1) 0%, rgba(76, 201, 255, 0) 60%),
+    linear-gradient(180deg, #13225a 0%, #0b1430 45%, #070d22 100%);
+  background-attachment: fixed;
+  accent-color: var(--color-gold);
+  scrollbar-color: var(--color-night-600) var(--color-night-900);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+
+.dq ::selection {
+  background-color: var(--color-gold);
+  color: #2a1a00;
+}
+
+.dq :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.dq :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+.dq p {
+  text-wrap: pretty;
+}
+
+.dq-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Drifting light particles behind everything */
+.dq-particles {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.dq-particles span {
+  position: absolute;
+  bottom: -20px;
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(160, 190, 255, 0.35) 45%, transparent 70%);
+  opacity: 0;
+}
+
+/* ---------- Clay surfaces ---------- */
+
+.clay {
+  position: relative;
+  border-radius: 28px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(165deg, #23376e 0%, #18275a 55%, #142150 100%);
+  border: 1px solid rgba(160, 185, 255, 0.14);
+  box-shadow:
+    0 22px 40px -18px rgba(0, 0, 0, 0.75),
+    0 6px 14px -6px rgba(0, 0, 0, 0.45),
+    inset 0 2px 1px var(--clay-top),
+    inset 0 -10px 18px var(--clay-bottom),
+    inset 8px 0 18px -10px rgba(120, 150, 255, 0.18);
+}
+
+/* Deeper, quieter clay for nested wells */
+.clay-inset {
+  border-radius: 20px;
+  background: linear-gradient(180deg, #0d1736 0%, #111d44 100%);
+  border: 1px solid rgba(160, 185, 255, 0.1);
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Raised clay tile (map nodes, chips) */
+.clay-tile {
+  position: relative;
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(160deg, #2b4386 0%, #1c2c62 60%, #172455 100%);
+  border: 1px solid rgba(170, 195, 255, 0.18);
+  box-shadow:
+    0 14px 24px -12px rgba(0, 0, 0, 0.8),
+    inset 0 2px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -8px 14px rgba(3, 8, 28, 0.55);
+}
+
+/* Glass HUD strip */
+.glass {
+  background: linear-gradient(180deg, rgba(25, 40, 88, 0.78) 0%, rgba(14, 24, 58, 0.78) 100%);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(170, 195, 255, 0.16);
+  box-shadow:
+    0 12px 30px -14px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Gold glowing ring for "current" or "done" items */
+.glow-gold {
+  border-color: rgba(255, 207, 63, 0.95) !important;
+  box-shadow:
+    0 0 0 2px rgba(255, 207, 63, 0.9),
+    0 0 22px 2px rgba(255, 207, 63, 0.45),
+    0 16px 28px -12px rgba(0, 0, 0, 0.8),
+    inset 0 2px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -8px 14px rgba(3, 8, 28, 0.5) !important;
+}
+
+.glow-mint {
+  border-color: rgba(62, 224, 161, 0.9) !important;
+  box-shadow:
+    0 0 0 2px rgba(62, 224, 161, 0.75),
+    0 0 20px 1px rgba(62, 224, 161, 0.3),
+    0 16px 28px -12px rgba(0, 0, 0, 0.8),
+    inset 0 2px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -8px 14px rgba(3, 8, 28, 0.5) !important;
+}
+
+/* Clay text field */
+.clay-field {
+  width: 100%;
+  min-height: 3.25rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #0a1331 0%, #0f1a40 100%);
+  border: 1.5px solid rgba(160, 185, 255, 0.16);
+  box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--color-ink);
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  transition: border-color 160ms ease, box-shadow 200ms ease;
+}
+
+.clay-field::placeholder {
+  color: #7d8db9;
+}
+
+.clay-field:focus {
+  outline: none;
+  border-color: var(--color-gold);
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.55),
+    0 0 0 4px rgba(255, 207, 63, 0.18),
+    0 0 24px rgba(255, 207, 63, 0.18);
+}
+
+.clay-field:disabled {
+  opacity: 0.6;
+}
+
+/* ---------- Chunky 3D press buttons ---------- */
+
+.btn3d {
+  --face-top: #6f88ff;
+  --face-bottom: #3f57e6;
+  --edge: #22319a;
+  --text: #ffffff;
+  --lift: 6px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 20px;
+  border: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, var(--face-top) 0%, var(--face-bottom) 100%);
+  box-shadow:
+    0 var(--lift) 0 0 var(--edge),
+    0 calc(var(--lift) + 10px) 22px -8px rgba(0, 0, 0, 0.7),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.18);
+  transform: translateY(0);
+  transition: transform 110ms var(--ease-out-expo), box-shadow 110ms var(--ease-out-expo), filter 160ms ease;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.btn3d:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn3d:active:not(:disabled) {
+  transform: translateY(calc(var(--lift) - 1px));
+  box-shadow:
+    0 1px 0 0 var(--edge),
+    0 4px 10px -4px rgba(0, 0, 0, 0.7),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.btn3d:disabled {
+  cursor: not-allowed;
+  /* Fully desaturated reads as "locked"; a half-grey gold looks muddy. */
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.7;
+}
+
+.btn3d-gold {
+  --face-top: #ffe16b;
+  --face-bottom: #ffb81f;
+  --edge: #b86a00;
+  --text: #3a2300;
+}
+
+.btn3d-mint {
+  --face-top: #6ff0bd;
+  --face-bottom: #22c98a;
+  --edge: #0b7a52;
+  --text: #032a1b;
+}
+
+.btn3d-coral {
+  --face-top: #ff8aa2;
+  --face-bottom: #f2406a;
+  --edge: #9c1640;
+  --text: #ffffff;
+}
+
+.btn3d-ghost {
+  --face-top: #2d4689;
+  --face-bottom: #1f3169;
+  --edge: #0d1840;
+  --text: var(--color-ink);
+  --lift: 4px;
+}
+
+.btn3d-sm {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 16px;
+  font-size: 0.875rem;
+  --lift: 4px;
+}
+
+/* Round clay icon button (back, refresh, send) */
+.btn-round {
+  --lift: 4px;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+}
+
+/* Gloss sweep across gold CTAs */
+.btn-shine {
+  overflow: hidden;
+}
+
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+/* ---------- Pills & chips ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  border: 1px solid rgba(170, 195, 255, 0.18);
+  background: linear-gradient(180deg, #22366f 0%, #192a5c 100%);
+  color: var(--color-ink-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 10px -4px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- Progress bar (star track like the reference) ---------- */
+
+.track {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #091231 0%, #0e1940 100%);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.track > i {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, #4a6cff 0%, #6fd0ff 100%);
+  box-shadow: 0 0 12px rgba(111, 208, 255, 0.55);
+  transition: width 900ms var(--ease-spring-soft);
+}
+
+.track-gold > i {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, #ffb81f 0%, #ffe16b 100%);
+  box-shadow: 0 0 12px rgba(255, 207, 63, 0.55);
+}
+
+.track-mint > i {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, #22c98a 0%, #6ff0bd 100%);
+  box-shadow: 0 0 12px rgba(62, 224, 161, 0.5);
+}
+
+/* ---------- Chat bubbles ---------- */
+
+.bubble-guide {
+  border-radius: 22px 22px 22px 8px;
+  background: linear-gradient(180deg, #f4f7ff 0%, #dfe7ff 100%);
+  color: #101b3d;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.8), inset 0 -3px 6px rgba(43, 63, 191, 0.12);
+}
+
+.bubble-me {
+  border-radius: 22px 22px 8px 22px;
+  background: linear-gradient(180deg, #3d5bf0 0%, #2b45c8 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* ---------- Holo ticket (return pass) ---------- */
+
+.holo {
+  position: relative;
+  overflow: hidden;
+}
+
+.holo::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, rgba(255, 99, 146, 0.18), rgba(255, 207, 63, 0.18), rgba(62, 224, 161, 0.18), rgba(76, 201, 255, 0.18), rgba(140, 120, 255, 0.18), rgba(255, 99, 146, 0.18));
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 48%, transparent 62%);
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+
+.ticket-notch {
+  position: relative;
+}
+
+.ticket-notch::before,
+.ticket-notch::after {
+  content: "";
+  position: absolute;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-night-900);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6);
+}
+
+.ticket-notch::before {
+  left: -14px;
+}
+
+.ticket-notch::after {
+  right: -14px;
+}
+
+} /* end @layer components */
+
+/* =========================================================
+ *  MOTION
+ * ========================================================= */
+
+/* Stage holds each page; exit animations play on it before navigation */
+.dq-stage {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  transform-origin: 50% 30%;
+}
+
+/* Page loading veil shown while the next route compiles / fetches */
+.dq-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@keyframes dq-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dq-spinner {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 5px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--color-gold);
+  animation: dq-spin 0.8s linear infinite;
+}
+
+/* Keyframes are always defined; they only run when motion is allowed. */
+
+@keyframes dq-float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(calc(var(--r, 0deg) * -1)); }
+}
+
+@keyframes dq-particle {
+  0% { transform: translate3d(0, 0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: var(--o, 0.7); }
+  100% { transform: translate3d(var(--dx, 20px), -110vh, 0) scale(1.1); opacity: 0; }
+}
+
+@keyframes dq-pop-in {
+  0% { opacity: 0; transform: translateY(26px) scale(0.86); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes dq-drop-in {
+  0% { opacity: 0; transform: translateY(-70px) scale(0.9) rotate(-2deg); }
+  40% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes dq-stamp {
+  0% { opacity: 0; transform: scale(2.4) rotate(-14deg); filter: blur(6px); }
+  55% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--rot, -6deg)); }
+}
+
+@keyframes dq-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(255, 207, 63, 0.55); }
+  100% { box-shadow: 0 0 0 18px rgba(255, 207, 63, 0); }
+}
+
+@keyframes dq-shine {
+  0%, 55% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+
+@keyframes dq-holo-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dq-urgent {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes dq-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px) rotate(-1deg); }
+  40% { transform: translateX(7px) rotate(1deg); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes dq-confetti {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--spin)); opacity: 0; }
+}
+
+@keyframes dq-count-glow {
+  0% { text-shadow: 0 0 0 rgba(255, 207, 63, 0); }
+  40% { text-shadow: 0 0 22px rgba(255, 207, 63, 0.85); }
+  100% { text-shadow: 0 0 0 rgba(255, 207, 63, 0); }
+}
+
+/* --- Page enter animations (one per navigation kind) --- */
+@keyframes enter-dive {
+  0% { opacity: 0; transform: perspective(900px) translateZ(-260px) rotateX(18deg) scale(0.7); filter: blur(10px); }
+  45% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes enter-back {
+  0% { opacity: 0; transform: perspective(1100px) translateX(-55%) rotateY(28deg) scale(0.92); }
+  50% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes enter-drop {
+  0% { opacity: 0; transform: translateY(-105vh) rotate(-3deg) scale(0.96); }
+  25% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes enter-warp {
+  0% { clip-path: circle(0% at var(--wx, 50%) var(--wy, 80%)); transform: scale(1.08); filter: brightness(1.8) saturate(1.4); }
+  99% { clip-path: circle(150% at var(--wx, 50%) var(--wy, 80%)); transform: scale(1); filter: none; }
+  100% { clip-path: none; transform: none; filter: none; }
+}
+
+@keyframes enter-flip {
+  0% { opacity: 0; transform: perspective(1000px) rotateY(-85deg) scale(0.9); transform-origin: 0% 50%; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes enter-fade {
+  0% { opacity: 0; transform: translateY(18px) scale(0.98); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* --- Page exit animations --- */
+@keyframes exit-dive {
+  to { opacity: 0; transform: scale(1.35); filter: blur(12px) brightness(1.4); }
+}
+
+@keyframes exit-back {
+  to { opacity: 0; transform: perspective(1100px) translateX(70%) rotateY(-30deg) scale(0.9); }
+}
+
+@keyframes exit-drop {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-14px) rotate(0.5deg); }
+  100% { opacity: 0; transform: translateY(70vh) rotate(6deg) scale(0.85); }
+}
+
+@keyframes exit-warp {
+  to { opacity: 0; transform: scale(0.86); filter: blur(6px) brightness(0.5); }
+}
+
+@keyframes exit-flip {
+  to { opacity: 0; transform: perspective(1000px) rotateY(85deg) scale(0.9); transform-origin: 100% 50%; }
+}
+
+@keyframes exit-fade {
+  to { opacity: 0; transform: translateY(-12px) scale(0.98); }
+}
+
+@keyframes sheet-up {
+  0% { transform: translateY(110%); }
+  100% { transform: none; }
+}
+
+@keyframes backdrop-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes veil-in {
+  0%, 60% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dq-particles span {
+    animation: dq-particle var(--d, 14s) linear var(--delay, 0s) infinite;
+  }
+
+  .dq-float {
+    animation: dq-float var(--fd, 4.5s) ease-in-out infinite;
+  }
+
+  /* Staggered children rise */
+  .dq-rise {
+    animation: dq-pop-in 820ms var(--ease-spring) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+  }
+
+  .dq-drop {
+    animation: dq-drop-in 900ms var(--ease-bounce) both;
+    animation-delay: calc(var(--i, 0) * 80ms + 100ms);
+  }
+
+  .dq-stamp {
+    animation: dq-stamp 620ms var(--ease-spring) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .dq-pulse {
+    animation: dq-pulse-ring 1.6s ease-out infinite;
+  }
+
+  .btn-shine::after {
+    animation: dq-shine 3.6s ease-in-out infinite;
+  }
+
+  .holo::before {
+    animation: dq-holo-turn 9s linear infinite;
+  }
+
+  .holo::after {
+    animation: dq-shine 4.2s ease-in-out 1s infinite;
+  }
+
+  .dq-urgent {
+    animation: dq-urgent 1s ease-in-out infinite;
+  }
+
+  .dq-shake {
+    animation: dq-shake 480ms ease-in-out both;
+  }
+
+  .dq-count-glow {
+    animation: dq-count-glow 1.2s ease-out both;
+  }
+
+  .dq-confetti i {
+    animation: dq-confetti var(--t, 1.4s) cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay, 0s) both;
+  }
+
+  /* Enter */
+  .dq-stage[data-enter="dive"] { animation: enter-dive 760ms var(--ease-spring-soft) both; }
+  .dq-stage[data-enter="back"] { animation: enter-back 720ms var(--ease-spring-soft) both; }
+  .dq-stage[data-enter="drop"] { animation: enter-drop 1000ms var(--ease-bounce) both; }
+  .dq-stage[data-enter="warp"] { animation: enter-warp 850ms var(--ease-out-expo) both; }
+  .dq-stage[data-enter="flip"] { animation: enter-flip 760ms var(--ease-spring-soft) both; }
+  .dq-stage[data-enter="fade"] { animation: enter-fade 420ms var(--ease-out-expo) both; }
+
+  /* Exit (set on <html> by the quest navigator) */
+  html[data-dq-exit="dive"] .dq-stage { animation: exit-dive 300ms cubic-bezier(0.55, 0, 1, 0.45) forwards; }
+  html[data-dq-exit="back"] .dq-stage { animation: exit-back 300ms cubic-bezier(0.55, 0, 1, 0.45) forwards; }
+  html[data-dq-exit="drop"] .dq-stage { animation: exit-drop 420ms var(--ease-in-back) forwards; }
+  html[data-dq-exit="warp"] .dq-stage { animation: exit-warp 320ms cubic-bezier(0.55, 0, 1, 0.45) forwards; }
+  html[data-dq-exit="flip"] .dq-stage { animation: exit-flip 320ms cubic-bezier(0.55, 0, 1, 0.45) forwards; }
+  html[data-dq-exit="fade"] .dq-stage { animation: exit-fade 220ms ease-in forwards; }
+  html[data-dq-exit] .dq-veil { animation: veil-in 900ms ease forwards; }
+
+  .dq-sheet[open] { animation: sheet-up 640ms var(--ease-spring-soft) both; }
+  .dq-sheet[open]::backdrop { animation: backdrop-in 260ms ease both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-dq-exit] .dq-veil {
+    opacity: 1;
+  }
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   clearStoredPlayerSession,
+  getStoredPlayerToken,
   playerFetch,
 } from "@/lib/auth/player-client";
 import {
@@ -41,15 +42,34 @@ function computeNextPollDelay(): number {
   return Math.round(POLL_BASE_MS + offset);
 }
 
+// Client-only snapshot of the last quest state, so the next page can paint
+// immediately during a page transition and then revalidate. Keyed by the
+// player token so a different player on the same phone never sees it.
+let lastSnapshot: { token: string | null; state: QuestStateDTO; clockOffsetMs: number } | null =
+  null;
+
+function readSnapshot(): typeof lastSnapshot {
+  if (typeof window === "undefined" || !lastSnapshot) return null;
+  return lastSnapshot.token === getStoredPlayerToken() ? lastSnapshot : null;
+}
+
+function writeSnapshot(state: QuestStateDTO | null, clockOffsetMs: number) {
+  if (typeof window === "undefined") return;
+  lastSnapshot = state ? { token: getStoredPlayerToken(), state, clockOffsetMs } : null;
+}
+
 export function useQuestState(): UseQuestStateResult {
-  const [state, setState] = useState<QuestStateDTO | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialSnapshot] = useState(readSnapshot);
+  const [state, setState] = useState<QuestStateDTO | null>(
+    initialSnapshot?.state ?? null
+  );
+  const [loading, setLoading] = useState(!initialSnapshot);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const clockOffsetRef = useRef(0);
-  const stateRef = useRef<QuestStateDTO | null>(null);
+  const clockOffsetRef = useRef(initialSnapshot?.clockOffsetMs ?? 0);
+  const stateRef = useRef<QuestStateDTO | null>(initialSnapshot?.state ?? null);
   const inFlightRef = useRef(false);
   const expiryRefreshTriggeredRef = useRef(false);
 
@@ -117,6 +137,7 @@ export function useQuestState(): UseQuestStateResult {
         const nextOffset = res.data.serverNow - Date.now();
         clockOffsetRef.current = nextOffset;
         stateRef.current = res.data;
+        writeSnapshot(res.data, nextOffset);
         if (res.data.player.runStatus !== "running") {
           expiryRefreshTriggeredRef.current = false;
         }
@@ -131,6 +152,7 @@ export function useQuestState(): UseQuestStateResult {
       setErrorMessage(res.error.message);
       if (res.error.code === "UNAUTHORIZED") {
         stateRef.current = null;
+        writeSnapshot(null, 0);
         setState(null);
       }
       return null;
@@ -184,6 +206,7 @@ export function useQuestState(): UseQuestStateResult {
 
   // 250ms local server-synced tick
   useEffect(() => {
+    syncDerivedClock(stateRef.current, Date.now() + clockOffsetRef.current);
     const intervalId = setInterval(() => {
       const current = stateRef.current;
       const nowMs = Date.now() + clockOffsetRef.current;
@@ -251,6 +274,7 @@ export function useQuestState(): UseQuestStateResult {
       await playerFetch("/api/sessions/logout", { method: "POST" });
     } finally {
       clearStoredPlayerSession();
+      writeSnapshot(null, 0);
       stateRef.current = null;
       setState(null);
       setActionLoading(false);

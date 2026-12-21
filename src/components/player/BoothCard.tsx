@@ -1,136 +1,192 @@
 "use client";
 
-import Link from "next/link";
-import { Compass, MapPin, Sparkles } from "lucide-react";
-import { PassportStamp } from "@/components/player/PassportChrome";
+import type { CSSProperties } from "react";
+import { Check, Flag, Hourglass, MapPin, Sparkles, Swords } from "lucide-react";
+import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
+import { QuestLink } from "@/components/quest/QuestNav";
 import type { PublicAssignmentSummaryDTO } from "@/types/api";
 
-export interface BoothCardProps {
-  assignment: PublicAssignmentSummaryDTO;
-  pageNumber?: number;
-  highlightPrimary?: boolean;
-}
-
-function getQuestionTypeLabel(type: string): string {
+export function getQuestionTypeLabel(type: string): string {
   switch (type) {
     case "open_text":
-      return "Open Response";
+      return "Write it";
     case "short_text":
-      return "Short Answer";
+      return "Secret word";
     case "mcq":
-      return "Multiple Choice";
+      return "Pick one";
     case "drag_match":
-      return "Match Pairs";
+      return "Match up";
     case "drag_order":
-      return "Order Steps";
+      return "Put in order";
     default:
       return "Challenge";
   }
 }
 
-export function BoothCard({
-  assignment,
-  pageNumber,
-  highlightPrimary = false,
-}: BoothCardProps) {
-  const isPending = assignment.gradingStatus === "pending_review";
-  const isFlagged =
-    assignment.flagStatus === "player_flagged" ||
-    assignment.flagStatus === "ai_low_confidence";
+export type BoothStatus = "solved" | "pending" | "flagged" | "excluded" | "open";
 
-  const pageLabel =
-    pageNumber !== undefined
-      ? `VISA PAGE ${String(pageNumber).padStart(2, "0")} / BOOTH ${assignment.courseCode}`
-      : `VISA BOOTH ${assignment.courseCode}`;
+export function getBoothStatus(a: PublicAssignmentSummaryDTO): BoothStatus {
+  if (a.isExcludedByRescue) return "excluded";
+  if (a.isSolved) return "solved";
+  if (a.gradingStatus === "pending_review") return "pending";
+  if (a.flagStatus === "player_flagged" || a.flagStatus === "ai_low_confidence") return "flagged";
+  return "open";
+}
 
-  if (assignment.isExcludedByRescue) {
-    return (
-      <div className="rounded-xl border border-[#cfc5b4] bg-[#f3ece0]/85 p-4 opacity-85">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <span className="font-passport-mono inline-block rounded border border-[#c8bdaa] bg-[#fdfbf7] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#564843]">
-              {pageLabel}
-            </span>
-            <h3 className="mt-2 text-base font-extrabold text-[#564843]">
-              {assignment.boothTitle}
-            </h3>
-            <p className="mt-0.5 text-xs font-medium text-[#7a6a63]">
-              Previously cleared and credited via Admin Rescue
-            </p>
-          </div>
-          <PassportStamp courseCode={assignment.courseCode} status="excluded" />
+/* ---------- Featured "Next stop" card ---------- */
+
+export function NextStopCard({ assignment, index }: { assignment: PublicAssignmentSummaryDTO; index: number }) {
+  const theme = getBoothTheme(assignment.courseCode);
+  return (
+    <QuestLink
+      href={`/play/questions/${assignment.assignmentId}`}
+      kind="dive"
+      className="clay glow-gold group block overflow-hidden p-5"
+      aria-label={`Next stop: ${assignment.courseCode} ${assignment.boothTitle}`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full blur-2xl"
+        style={{ background: theme.glow }}
+      />
+      <div className="relative flex items-start gap-4">
+        <div className="dq-float -ml-1 shrink-0" style={{ "--fd": "4s", "--r": "-4deg" } as CSSProperties}>
+          <ClayIcon name={theme.icon} size={88} />
         </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#3a2300]">
+              Next stop
+            </span>
+            <span className="pill">Stop {index + 1}</span>
+          </div>
+          <h3 className="mt-2 text-xl font-semibold leading-tight text-ink">
+            <span style={{ color: theme.accent }}>{assignment.courseCode}</span> {assignment.boothTitle}
+          </h3>
+          <p className="mt-1.5 flex items-start gap-1.5 text-xs font-bold text-ink-soft">
+            <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-coral" aria-hidden="true" />
+            <span>{assignment.locationHint}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="relative mt-4 flex items-center justify-between gap-3">
+        <span className="pill">
+          <Swords className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+          {getQuestionTypeLabel(assignment.questionType)} · {assignment.maxPoints} pts
+        </span>
+        <span className="btn3d btn3d-gold btn3d-sm btn-shine px-5 text-base">Go!</span>
+      </div>
+    </QuestLink>
+  );
+}
+
+/* ---------- Quest map node ---------- */
+
+function StatusBadge({ status, points }: { status: BoothStatus; points: number }) {
+  if (status === "solved") {
+    return (
+      <span className="dq-stamp absolute -right-2 -top-2 z-10 flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-full border-2 border-night-900 bg-mint px-1.5 text-[11px] font-extrabold text-[#032a1b] shadow-[0_4px_10px_-2px_rgba(0,0,0,0.6)]" style={{ "--rot": "8deg" } as CSSProperties}>
+        <Check className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden="true" />
+        {points}
+      </span>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <span className="absolute -right-2 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full border-2 border-night-900 bg-amber text-[#3a2300] shadow-[0_4px_10px_-2px_rgba(0,0,0,0.6)]">
+        <Hourglass className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (status === "flagged") {
+    return (
+      <span className="absolute -right-2 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full border-2 border-night-900 bg-coral text-white shadow-[0_4px_10px_-2px_rgba(0,0,0,0.6)]">
+        <Flag className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  return null;
+}
+
+export function QuestMapNode({
+  assignment,
+  index,
+  isNext,
+  style,
+}: {
+  assignment: PublicAssignmentSummaryDTO;
+  index: number;
+  isNext: boolean;
+  style?: CSSProperties;
+}) {
+  const theme = getBoothTheme(assignment.courseCode);
+  const status = getBoothStatus(assignment);
+  const statusText =
+    status === "solved"
+      ? `Cleared, ${assignment.bestPointsAwarded} points`
+      : status === "pending"
+        ? "Waiting for a staff check"
+        : status === "flagged"
+          ? "Flagged for review"
+          : status === "excluded"
+            ? "Already credited"
+            : "Not done yet";
+
+  const tile = (
+    <>
+      <span
+        className={`clay-tile relative grid h-[86px] w-[86px] place-items-center ${
+          status === "solved" ? "glow-mint" : isNext ? "glow-gold" : ""
+        } ${status === "excluded" ? "opacity-55 grayscale" : ""}`}
+      >
+        <StatusBadge status={status} points={assignment.bestPointsAwarded} />
+        {assignment.usedAiHint ? (
+          <span className="absolute -bottom-1.5 -left-1.5 z-10 grid h-6 w-6 place-items-center rounded-full border-2 border-night-900 bg-royal" title="AI hint used">
+            <Sparkles className="h-3 w-3 text-white" aria-hidden="true" />
+          </span>
+        ) : null}
+        <span className={isNext ? "dq-float" : ""} style={{ "--fd": "3.2s" } as CSSProperties}>
+          <ClayIcon name={theme.icon} size={60} />
+        </span>
+      </span>
+      <span className="mt-1.5 block text-center leading-tight">
+        <span className="dq-num block text-sm font-bold" style={{ color: theme.accent }}>
+          {assignment.courseCode}
+        </span>
+        <span className="block text-[11px] font-extrabold text-ink-soft">{theme.tagline}</span>
+      </span>
+    </>
+  );
+
+  if (status === "excluded") {
+    return (
+      <div className="absolute flex w-[110px] -translate-x-1/2 flex-col items-center" style={style} aria-label={`Stop ${index + 1}: ${assignment.courseCode}, ${statusText}`}>
+        {tile}
       </div>
     );
   }
 
-  const stampStatus = assignment.isSolved
-    ? "solved"
-    : isPending
-      ? "pending"
-      : isFlagged
-        ? "flagged"
-        : "unsolved";
-
   return (
-    <Link
+    <QuestLink
       href={`/play/questions/${assignment.assignmentId}`}
-      className={`block rounded-xl border bg-[#fdfbf7]/95 p-4 shadow-xs transition-colors active:bg-[#f6f0e5] ${
-        assignment.isSolved
-          ? "border-[#b8c9bf] hover:border-[#0f766e]"
-          : highlightPrimary
-            ? "border-[#d4a843] ring-1 ring-[#d4a843]/40 hover:border-[#6b1426]"
-            : "border-[#c8bdaa] hover:border-[#6b1426]"
-      }`}
+      kind="dive"
+      className="group absolute flex w-[110px] -translate-x-1/2 flex-col items-center rounded-3xl transition-transform active:scale-95"
+      style={style}
+      aria-label={`Stop ${index + 1}: ${assignment.courseCode} ${assignment.boothTitle}, ${statusText}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-passport-mono rounded border border-[#c8bdaa] bg-[#f3ece0] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#564843]">
-              {pageLabel}
-            </span>
-            <span className="rounded bg-[#efe7d8] px-2 py-0.5 text-[11px] font-semibold text-[#564843]">
-              {getQuestionTypeLabel(assignment.questionType)}
-            </span>
-            {assignment.usedAiHint ? (
-              <span className="inline-flex items-center gap-1 rounded bg-[#fef3c7] px-2 py-0.5 text-[11px] font-bold text-[#92400e]">
-                <Sparkles className="h-3 w-3" />
-                AI Hint
-              </span>
-            ) : null}
-          </div>
-
-          <h3 className="mt-2 text-lg font-extrabold leading-snug text-[#1c1514]">
-            {assignment.courseCode} {assignment.boothTitle}
-          </h3>
-
-          <p className="font-passport-mono mt-1 text-xs font-bold tracking-wide text-[#6b1426] uppercase">
-            {assignment.isSolved
-              ? `BOOTH STAMPED · +${assignment.bestPointsAwarded} PTS`
-              : isPending
-                ? "SUBMITTED · AWAITING FACILITATOR"
-                : "ACTIVE QUEST · TAP TO REVEAL CLUE"}
-          </p>
-
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#564843]">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8a6414]" />
-            <span className="truncate">{assignment.locationHint}</span>
-          </p>
-        </div>
-
-        <PassportStamp
-          courseCode={assignment.courseCode}
-          status={stampStatus}
-          points={assignment.bestPointsAwarded}
-        />
-      </div>
-
-      {!assignment.isSolved && highlightPrimary ? (
-        <div className="passport-btn-primary mt-3.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-extrabold tracking-wider uppercase">
-          <Compass className="h-4 w-4 shrink-0" />
-          <span>OPEN {assignment.courseCode} CLUE</span>
-        </div>
-      ) : null}
-    </Link>
+      {tile}
+    </QuestLink>
   );
+}
+
+/** Winding path layout: x positions (% of width) for each node, repeating. */
+const PATH_X = [26, 74, 50, 22, 72, 48];
+export const MAP_ROW_HEIGHT = 128;
+
+export function questMapPoints(count: number): Array<{ x: number; y: number }> {
+  return Array.from({ length: count }, (_, i) => ({
+    x: PATH_X[i % PATH_X.length],
+    y: i * MAP_ROW_HEIGHT + 50,
+  }));
 }

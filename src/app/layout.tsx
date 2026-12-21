@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, JetBrains_Mono, Manrope } from "next/font/google";
+import { Cinzel, Fredoka, JetBrains_Mono, Manrope, Nunito } from "next/font/google";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -23,6 +23,20 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const fredoka = Fredoka({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-dq-display",
+  display: "swap",
+});
+
+const nunito = Nunito({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-dq-body",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Discovery Quest — NYP SIT Open House 2027",
   description:
@@ -33,7 +47,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#6b1426",
+  themeColor: "#0b1430",
 };
 
 export default function RootLayout({
@@ -44,7 +58,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${cinzel.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
+      className={`${cinzel.variable} ${manrope.variable} ${jetbrainsMono.variable} ${fredoka.variable} ${nunito.variable}`}
     >
       <body className="antialiased">{children}</body>
     </html>
