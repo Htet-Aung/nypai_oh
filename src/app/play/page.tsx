@@ -3,8 +3,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Flag, Gamepad2, RefreshCw, Trophy } from "lucide-react";
+import { Flag, Gamepad2, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
 import {
+  BoothListItem,
   MAP_ROW_HEIGHT,
   NextStopCard,
   QuestMapNode,
@@ -14,7 +15,7 @@ import { PreStartScreen } from "@/components/player/PreStartScreen";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { QuestLink, useQuestNav } from "@/components/quest/QuestNav";
-import { CenterState, SectionTitle, rise } from "@/components/quest/QuestUi";
+import { CenterState, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useQuestState } from "@/hooks/use-quest-state";
 
@@ -76,6 +77,7 @@ export default function PlayHubPage() {
 
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
+  const [boothView, setBoothView] = useState<"map" | "list">("map");
 
   useEffect(() => {
     if (!loading && errorCode === "UNAUTHORIZED") {
@@ -251,24 +253,76 @@ export default function PlayHubPage() {
           </section>
         ) : null}
 
-        <section className="space-y-2">
-          <SectionTitle aside="Visit in any order">Quest map</SectionTitle>
-          <div
-            className="clay-inset relative overflow-hidden px-2"
-            style={{ height: mapHeight }}
-          >
-            <MapPath points={points} doneUpTo={doneFlags} height={mapHeight} />
-            {assignments.map((assignment, idx) => (
-              <div key={assignment.assignmentId} className="dq-drop" style={rise(idx + 3)}>
-                <QuestMapNode
-                  assignment={assignment}
-                  index={idx}
-                  isNext={idx === firstUnsolvedIdx}
-                  style={{ left: `${points[idx].x}%`, top: points[idx].y - 43 } as CSSProperties}
-                />
-              </div>
-            ))}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div>
+              <h2 className="text-lg font-semibold text-ink">Quest map</h2>
+              <p className="text-xs font-bold text-ink-muted">Visit in any order</p>
+            </div>
+            <div
+              role="group"
+              aria-label="Booth layout"
+              className="clay-inset inline-flex items-center gap-1 rounded-full p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={boothView === "map"}
+                onClick={() => setBoothView("map")}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition-colors ${
+                  boothView === "map"
+                    ? "bg-gold text-[#3a2300] shadow-[0_3px_10px_-3px_rgba(255,207,63,0.65)]"
+                    : "text-ink-soft hover:text-ink"
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Map
+              </button>
+              <button
+                type="button"
+                aria-pressed={boothView === "list"}
+                onClick={() => setBoothView("list")}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition-colors ${
+                  boothView === "list"
+                    ? "bg-gold text-[#3a2300] shadow-[0_3px_10px_-3px_rgba(255,207,63,0.65)]"
+                    : "text-ink-soft hover:text-ink"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                List
+              </button>
+            </div>
           </div>
+
+          {boothView === "map" ? (
+            <div
+              className="clay-inset relative overflow-hidden px-2"
+              style={{ height: mapHeight }}
+            >
+              <MapPath points={points} doneUpTo={doneFlags} height={mapHeight} />
+              {assignments.map((assignment, idx) => (
+                <div key={assignment.assignmentId} className="dq-drop" style={rise(idx + 3)}>
+                  <QuestMapNode
+                    assignment={assignment}
+                    index={idx}
+                    isNext={idx === firstUnsolvedIdx}
+                    style={{ left: `${points[idx].x}%`, top: points[idx].y - 43 } as CSSProperties}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {assignments.map((assignment, idx) => (
+                <div key={assignment.assignmentId} className="dq-rise" style={rise(idx + 1)}>
+                  <BoothListItem
+                    assignment={assignment}
+                    index={idx}
+                    isNext={idx === firstUnsolvedIdx}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {finishError ? (
@@ -292,7 +346,7 @@ export default function PlayHubPage() {
         open={finishConfirmOpen}
         icon="trophy"
         title="Finish your quest?"
-        description="Your timer stops and you get your results pass. You can't answer more booths after this."
+        description="Your timer stops and you get your Prize Pass. You can't answer more booths after this."
         confirmLabel="Yes, finish!"
         cancelLabel="Keep playing"
         loading={actionLoading}

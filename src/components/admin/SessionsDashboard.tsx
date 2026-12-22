@@ -1434,7 +1434,7 @@ export function SessionsDashboard() {
         open={confirmEndOpen}
         onClose={() => setConfirmEndOpen(false)}
         title="End Live Session Now?"
-        description="Players will no longer be able to submit new quest answers and can view their Summary & Return Pass."
+        description="Players will no longer be able to submit new quest answers and can view their Results & Prize Pass."
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-700">

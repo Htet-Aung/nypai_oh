@@ -62,7 +62,7 @@ export const evaluateShortText: ServerQuestionEvaluator<
     flagStatus: "none",
     triggerCooldown: true,
     explainableFeedback: {
-      summary: "Not quite right — check the booth display or ask an ambassador.",
+      summary: "Not quite right — check the booth display or ask a booth helper.",
       qualityScore: 0,
       maxPoints: ctx.maxPoints,
       improvementTip: "Double-check the exact term at the booth and try again.",

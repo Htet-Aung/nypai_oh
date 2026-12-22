@@ -51,12 +51,12 @@ export const evaluateOpenText: ServerQuestionEvaluator<
       triggerCooldown: true,
       explainableFeedback: {
         summary:
-          "Your answer is saved! AI grading is busy—a facilitator will review it shortly.",
+          "Your answer is saved! AI grading is busy — staff will review it shortly.",
         qualityScore: 0,
         maxPoints: ctx.maxPoints,
         isPendingReview: true,
         improvementTip:
-          "You can continue exploring other booths while a facilitator reviews this response.",
+          "You can keep exploring other booths while staff review this answer.",
       },
       gradingAudit: {
         model: "config_error",

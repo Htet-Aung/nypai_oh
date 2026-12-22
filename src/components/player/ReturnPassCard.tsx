@@ -56,13 +56,13 @@ export function ReturnPassCard({ player, currentTier, totalPoints, liveServerNow
       className="transition-transform duration-300 ease-out [transform-style:preserve-3d]"
     >
       <section
-        aria-label="Return pass"
+        aria-label="Prize Pass"
         className="holo clay glow-gold overflow-hidden !rounded-[30px] bg-[linear-gradient(160deg,#25366f_0%,#15224b_55%,#0e1838_100%)]"
       >
         <div className="relative px-5 pb-5 pt-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-gold-soft">
-              Discovery Quest · Return Pass
+              Discovery Quest · Prize Pass
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-night-950/70 px-2.5 py-1 text-xs font-bold text-mint shadow-[inset_0_1px_3px_rgba(0,0,0,0.6)]">
               <Radio className="h-3.5 w-3.5 motion-safe:animate-pulse" aria-hidden="true" />
@@ -89,7 +89,7 @@ export function ReturnPassCard({ player, currentTier, totalPoints, liveServerNow
         <div className="ticket-notch relative border-t-2 border-dashed border-white/15 px-5 pb-5 pt-4">
           <div className="flex flex-col items-start gap-2">
             <div className="w-full min-w-0">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink-muted">Explorer</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink-muted">Player</p>
               <p className="break-words font-display text-2xl font-semibold leading-tight text-ink">{player.nickname}</p>
             </div>
 
@@ -113,7 +113,7 @@ export function ReturnPassCard({ player, currentTier, totalPoints, liveServerNow
 
           {currentTier && !isRedeemed ? (
             <p className="mt-3 text-sm font-semibold leading-relaxed text-ink-soft">
-              Show this live pass at the prize booth to claim your{" "}
+              Show this live Prize Pass at the prize booth to claim your{" "}
               <span className="font-bold text-ink">{currentTier.tierName}</span> reward ({currentTier.description}).
             </p>
           ) : null}

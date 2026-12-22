@@ -46,7 +46,7 @@ export default function SummaryPage() {
   }, [loading, errorCode, router]);
 
   if (loading && !state) {
-    return <CenterState icon="trophy" title="Printing your Return Pass…" loading />;
+    return <CenterState icon="trophy" title="Loading your Prize Pass…" loading />;
   }
 
   if (!state) {
@@ -118,7 +118,7 @@ export default function SummaryPage() {
           <MapPin className="h-6 w-6 text-coral" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">Head back to</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">Return room</p>
           <p className="font-display text-lg font-semibold leading-tight text-ink">{session.returnRoomLocation}</p>
           <p className="mt-0.5 text-sm font-bold text-ink-soft">
             by <span className="dq-num text-gold">{formatClockTime(session.returnByAt)}</span> for prizes and games
@@ -135,7 +135,7 @@ export default function SummaryPage() {
         {canStillPlay ? (
           <QuestLink href="/play" kind="back" className="btn3d btn3d-ghost w-full">
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            Back to my quest
+            Back to quest map
           </QuestLink>
         ) : null}
       </div>

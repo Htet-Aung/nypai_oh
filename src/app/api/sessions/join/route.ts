@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return jsonError(
       "SESSION_NOT_FOUND",
-      "Session code not found. Please check the 6-character room code.",
+      "Room code not found. Please check the room code on the big screen or volunteer card.",
       404
     );
   }

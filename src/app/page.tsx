@@ -369,7 +369,7 @@ function JoinPageContent() {
               </span>
               <span>
                 <span className="block font-display text-base font-semibold text-ink">Lost your page?</span>
-                <span className="block text-xs font-bold text-ink-muted">Get back in with your 4-digit ID</span>
+                <span className="block text-xs font-bold text-ink-muted">Get back in with your 4-digit Player ID</span>
               </span>
             </span>
             <ChevronDown
@@ -402,7 +402,7 @@ function JoinPageContent() {
                   </div>
                   <div>
                     <label htmlFor="rec-player-code" className="mb-1 block px-1 text-xs font-extrabold text-ink-muted">
-                      4-digit ID
+                      4-digit Player ID
                     </label>
                     <input
                       id="rec-player-code"

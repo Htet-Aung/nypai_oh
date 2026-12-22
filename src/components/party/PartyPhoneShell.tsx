@@ -43,7 +43,7 @@ export function PartyPhoneShell() {
           href="/play/summary"
           kind="flip"
           className="btn3d btn3d-ghost btn3d-sm shrink-0 px-3"
-          aria-label={`Back to return pass ${player.playerCode}`}
+          aria-label={`Back to Prize Pass ${player.playerCode}`}
         >
           <Ticket className="h-4 w-4" aria-hidden="true" />
           <span className="dq-num">#{player.playerCode}</span>
@@ -114,7 +114,7 @@ export function PartyPhoneShell() {
 
             <QuestLink href="/play/summary" kind="flip" className="btn3d btn3d-ghost dq-rise mt-6 w-full" style={rise(6)}>
               <Ticket className="h-5 w-5" aria-hidden="true" />
-              View my Return Pass
+              View my Prize Pass
             </QuestLink>
           </section>
         )}

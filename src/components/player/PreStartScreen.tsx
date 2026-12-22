@@ -97,7 +97,7 @@ export function PreStartScreen({
           <MapPin className="h-6 w-6 text-coral" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">Come back to</p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">Return room</p>
           <p className="font-display text-lg font-semibold leading-tight text-ink">{session.returnRoomLocation}</p>
           <p className="mt-0.5 text-sm font-bold text-ink-soft">
             by <span className="dq-num text-gold">{formatClockTime(session.returnByAt)}</span>
@@ -134,7 +134,7 @@ export function PreStartScreen({
 
         {isBlocked ? (
           <Notice tone="info" icon={Lock} title="Play time is over">
-            Please head back to {session.returnRoomLocation} and ask a facilitator if you need help.
+            Please head back to {session.returnRoomLocation} and ask staff if you need help.
           </Notice>
         ) : null}
 

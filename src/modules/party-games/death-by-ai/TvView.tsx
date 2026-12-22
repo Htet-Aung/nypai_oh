@@ -1,18 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  CheckCircle2,
-  Clock,
-  Crown,
-  Flame,
-  Loader2,
-  ShieldCheck,
-  Skull,
-  Sparkles,
-  Users,
-  Vote,
-} from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { CheckCircle2, Clock, Sparkles, Users, Vote } from "lucide-react";
+import { ClayIcon } from "@/components/quest/ClayIcons";
+import { Confetti } from "@/components/quest/QuestUi";
 import {
   parseDeathByAiPayload,
   parseDeathByAiPrompt,
@@ -79,12 +70,14 @@ export function DeathByAiTvView({
 
   if (!round) {
     return (
-      <div className="flex min-h-[28rem] flex-col items-center justify-center rounded-3xl border border-[#d4a843]/40 bg-[#2e0814]/90 p-10 text-center">
-        <Flame className="h-14 w-14 text-[#f2cf78]" aria-hidden="true" />
-        <h2 className="font-passport-display mt-4 text-4xl font-black tracking-tight text-[#faf6f0]">
+      <div className="clay flex min-h-[28rem] flex-col items-center justify-center p-10 text-center">
+        <div className="dq-float">
+          <ClayIcon name="flame" size={96} />
+        </div>
+        <h2 className="font-display mt-4 text-4xl font-bold tracking-tight text-ink">
           {game.title}
         </h2>
-        <p className="mt-3 text-xl text-[#e6d7c3]">
+        <p className="mt-3 text-xl font-semibold text-ink-soft">
           Waiting for the host to launch Round 1.
         </p>
       </div>
@@ -93,46 +86,45 @@ export function DeathByAiTvView({
 
   const phase = round.phase;
   const maxVotes = Math.max(1, ...entries.map((e) => e.voteCount));
+  const urgent = remainingMs !== null && remainingMs <= 10_000;
 
   return (
     <div className="flex flex-col gap-6">
       {/* Stage Top Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#d4a843]/40 bg-[#2e0814]/95 px-6 py-4 shadow-xl">
+      <div className="clay flex flex-wrap items-center justify-between gap-4 px-6 py-4">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#d4a843] text-[#2a0912] shadow-lg">
-            <Flame className="h-8 w-8" aria-hidden="true" />
-          </div>
+          <ClayIcon name="flame" size={56} className="shrink-0" />
           <div>
-            <h2 className="font-passport-display text-2xl font-black tracking-tight text-[#faf6f0] sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
               {game.title}
             </h2>
-            <p className="font-passport-mono text-sm font-semibold text-[#f2cf78]">
+            <p className="text-sm font-extrabold text-gold">
               Round {round.roundNumber} · {prompt.category}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 rounded-2xl border border-[#d4a843]/35 bg-[#1e050d] px-4 py-2.5">
-            <Users className="h-5 w-5 text-[#f2cf78]" aria-hidden="true" />
-            <span className="font-passport-mono text-2xl font-black tabular-nums text-[#faf6f0]">
+          <div className="clay-inset flex items-center gap-2 px-4 py-2.5">
+            <Users className="h-5 w-5 text-mint" aria-hidden="true" />
+            <span className="dq-num text-2xl font-bold text-ink">
               {round.submissionCount}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#e6d7c3]">
+            <span className="text-xs font-extrabold uppercase tracking-wide text-ink-muted">
               / {waitingCount} in room
             </span>
           </div>
 
           {remainingMs !== null ? (
             <div
-              className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 ${
-                remainingMs <= 10_000
-                  ? "border-rose-400 bg-rose-950/70 text-rose-200"
-                  : "border-[#d4a843]/60 bg-[#4a0c1b] text-[#f2cf78]"
+              className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 ${
+                urgent
+                  ? "dq-urgent bg-coral text-white shadow-[0_0_24px_rgba(255,93,125,0.55)]"
+                  : "clay-inset text-gold"
               }`}
             >
               <Clock className="h-5 w-5" aria-hidden="true" />
-              <span className="font-passport-mono text-3xl font-black tabular-nums">
+              <span className="dq-num text-3xl font-bold">
                 {formatStageTimer(remainingMs)}
               </span>
             </div>
@@ -141,27 +133,34 @@ export function DeathByAiTvView({
       </div>
 
       {/* Main Stage Card */}
-      <div className="rounded-3xl border border-[#d4a843]/40 bg-[#2e0814]/95 p-7 shadow-2xl sm:p-9">
+      <div className="clay relative overflow-hidden p-7 sm:p-9">
         {/* PROMPTING / SUBMITTING */}
         {phase === "prompting" || phase === "submitting" ? (
           <div className="space-y-6">
-            <h3 className="font-passport-display text-4xl font-black tracking-tight text-[#faf6f0] sm:text-5xl">
-              {prompt.title}
-            </h3>
-            <p className="max-w-4xl text-2xl leading-relaxed font-medium text-[#f3e6cf] sm:text-3xl">
-              {prompt.scenario}
-            </p>
+            <div className="flex items-start gap-4">
+              <div className="dq-float hidden shrink-0 sm:block" style={{ "--fd": "3.8s", "--r": "4deg" } as CSSProperties}>
+                <ClayIcon name="skull" size={84} />
+              </div>
+              <div className="space-y-3">
+                <h3 className="font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+                  {prompt.title}
+                </h3>
+                <p className="max-w-4xl text-2xl font-semibold leading-relaxed text-ink-soft sm:text-3xl">
+                  {prompt.scenario}
+                </p>
+              </div>
+            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#d4a843]/50 bg-[#4a0c1b]/80 px-6 py-5">
+            <div className="clay-inset glow-gold flex flex-wrap items-center justify-between gap-4 px-6 py-5">
               <div className="flex items-center gap-3">
-                <Sparkles className="h-7 w-7 text-[#f2cf78]" aria-hidden="true" />
-                <p className="text-xl font-bold text-[#faf6f0]">
+                <Sparkles className="h-7 w-7 text-gold" aria-hidden="true" />
+                <p className="font-display text-xl font-bold text-ink">
                   {phase === "prompting"
                     ? "Get ready! Open /play/party on your phone."
                     : "Type your survival plan on /play/party now!"}
                 </p>
               </div>
-              <span className="font-passport-mono rounded-xl bg-[#d4a843] px-4 py-2 text-lg font-black text-[#2a0912] tabular-nums">
+              <span className="dq-num rounded-full bg-gold px-4 py-2 text-lg font-bold text-[#3a2300]">
                 {entries.length} LOCKED IN
               </span>
             </div>
@@ -171,9 +170,9 @@ export function DeathByAiTvView({
                 {entries.map((entry) => (
                   <span
                     key={entry.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-950/60 px-4 py-1.5 text-base font-bold text-emerald-200"
+                    className="inline-flex items-center gap-2 rounded-full border border-mint/60 bg-mint/15 px-4 py-1.5 text-base font-bold text-mint"
                   >
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4 text-mint" aria-hidden="true" />
                     #{entry.playerCode} {entry.nickname}
                   </span>
                 ))}
@@ -184,28 +183,32 @@ export function DeathByAiTvView({
 
         {/* JUDGING */}
         {phase === "judging" ? (
-          <div className="flex min-h-[20rem] flex-col items-center justify-center gap-5 text-center">
-            <Loader2
-              className="h-16 w-16 animate-spin text-[#f2cf78]"
-              aria-hidden="true"
-            />
-            <h3 className="font-passport-display text-4xl font-black text-[#faf6f0]">
-              Gemini AI Is Judging {entries.length} Survival Plans
+          <div className="flex min-h-[20rem] flex-col items-center justify-center gap-4 text-center">
+            <div className="dq-float" style={{ "--fd": "1.6s", "--r": "8deg" } as CSSProperties}>
+              <ClayIcon name="robot" size={112} />
+            </div>
+            <h3 className="font-display text-4xl font-bold text-ink">
+              The AI Is Judging {entries.length} Survival Plans
             </h3>
-            <p className="max-w-2xl text-xl text-[#e6d7c3]">
+            <p className="max-w-2xl text-xl font-semibold text-ink-soft">
               Calculating campus survival odds for &ldquo;{prompt.title}&rdquo;...
             </p>
+            <span className="mt-2 flex gap-2" aria-hidden="true">
+              <span className="h-3.5 w-3.5 animate-bounce rounded-full bg-coral [animation-delay:-0.3s]" />
+              <span className="h-3.5 w-3.5 animate-bounce rounded-full bg-gold [animation-delay:-0.15s]" />
+              <span className="h-3.5 w-3.5 animate-bounce rounded-full bg-mint" />
+            </span>
           </div>
         ) : null}
 
         {/* REVEAL */}
         {phase === "reveal" ? (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d4a843]/25 pb-4">
-              <h3 className="font-passport-display text-3xl font-black text-[#faf6f0]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <h3 className="font-display text-3xl font-bold text-ink">
                 {prompt.title}
               </h3>
-              <span className="font-passport-mono rounded-full border border-[#d4a843]/50 bg-[#4a0c1b] px-4 py-1.5 text-sm font-black uppercase tracking-wider text-[#f2cf78]">
+              <span className="pill px-4 py-1.5 text-sm uppercase tracking-wider text-gold">
                 AI Verdict Reveal
               </span>
             </div>
@@ -217,44 +220,46 @@ export function DeathByAiTvView({
                 const survived = verdict?.survived ?? false;
                 return (
                   <div
-                    className={`rounded-3xl border-2 p-7 shadow-xl ${
-                      survived
-                        ? "border-emerald-400 bg-emerald-950/50"
-                        : "border-rose-400 bg-rose-950/50"
+                    className={`clay-tile relative p-7 ${
+                      survived ? "glow-mint" : ""
                     }`}
+                    style={
+                      survived
+                        ? undefined
+                        : { boxShadow: "0 0 0 2px #ff5d7d, 0 0 36px rgba(255,93,125,0.4)" }
+                    }
                   >
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                      <p className="text-2xl font-black text-white sm:text-3xl">
-                        #{spotlightEntry.playerCode} {spotlightEntry.nickname}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        <ClayIcon name={survived ? "heart" : "skull"} size={64} className="shrink-0" />
+                        <p className="font-display text-2xl font-bold text-ink sm:text-3xl">
+                          #{spotlightEntry.playerCode} {spotlightEntry.nickname}
+                        </p>
+                      </div>
                       <span
-                        className={`font-passport-mono inline-flex -rotate-2 items-center gap-2 rounded-lg border-2 px-5 py-2 text-lg font-black uppercase tracking-wider ${
+                        className={`dq-stamp inline-flex items-center gap-2 rounded-2xl border-4 px-5 py-2 font-display text-xl font-bold uppercase tracking-wider ${
                           survived
-                            ? "border-emerald-300 bg-emerald-400 text-[#0c2918]"
-                            : "border-rose-300 bg-rose-500 text-white"
+                            ? "border-mint bg-mint/15 text-mint"
+                            : "border-coral bg-coral/15 text-coral"
                         }`}
+                        style={{ "--rot": survived ? "-4deg" : "4deg" } as CSSProperties}
                       >
-                        {survived ? (
-                          <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-                        ) : (
-                          <Skull className="h-6 w-6" aria-hidden="true" />
-                        )}
                         {survived ? "SURVIVED" : "ELIMINATED"}
                       </span>
                     </div>
 
                     {plan ? (
-                      <p className="mt-4 rounded-2xl bg-[#1e050d]/80 px-5 py-3.5 text-xl italic text-[#f3e6cf]">
+                      <p className="clay-inset mt-4 px-5 py-3.5 text-xl font-semibold italic text-ink-soft">
                         &ldquo;{plan.survivalPlan}&rdquo;
                       </p>
                     ) : null}
 
                     {verdict ? (
                       <div className="mt-5 space-y-2">
-                        <p className="font-passport-display text-3xl font-black text-[#f2cf78]">
+                        <p className="font-display text-3xl font-bold text-gold">
                           {verdict.headline}
                         </p>
-                        <p className="text-2xl leading-relaxed text-[#faf6f0]">
+                        <p className="text-2xl font-semibold leading-relaxed text-ink">
                           {verdict.story}
                         </p>
                       </div>
@@ -263,7 +268,7 @@ export function DeathByAiTvView({
                 );
               })()
             ) : (
-              <p className="text-xl text-[#e6d7c3]">
+              <p className="text-xl font-semibold text-ink-soft">
                 No survival plans were submitted this round.
               </p>
             )}
@@ -276,20 +281,18 @@ export function DeathByAiTvView({
                   return (
                     <div
                       key={entry.id}
-                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${
-                        isSpotlit
-                          ? "border-[#d4a843] bg-[#4a0c1b]"
-                          : "border-[#d4a843]/25 bg-[#1e050d]/70"
+                      className={`clay-inset flex items-center justify-between px-4 py-3 ${
+                        isSpotlit ? "glow-gold" : ""
                       }`}
                     >
-                      <span className="truncate font-bold text-[#faf6f0]">
+                      <span className="truncate font-bold text-ink">
                         #{entry.playerCode} {entry.nickname}
                       </span>
                       <span
-                        className={`font-passport-mono ml-2 shrink-0 rounded-full px-3 py-1 text-xs font-black uppercase ${
+                        className={`ml-2 shrink-0 rounded-full px-3 py-1 text-xs font-extrabold uppercase ${
                           verdict?.survived
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-rose-500/20 text-rose-300"
+                            ? "bg-mint/20 text-mint"
+                            : "bg-coral/20 text-coral"
                         }`}
                       >
                         {verdict?.survived ? "SURVIVED" : "OUT"}
@@ -307,12 +310,12 @@ export function DeathByAiTvView({
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Vote className="h-8 w-8 text-[#f2cf78]" aria-hidden="true" />
-                <h3 className="font-passport-display text-3xl font-black text-[#faf6f0]">
+                <Vote className="h-8 w-8 text-gold" aria-hidden="true" />
+                <h3 className="font-display text-3xl font-bold text-ink">
                   Vote on Your Phone: Funniest Survival!
                 </h3>
               </div>
-              <span className="font-passport-mono rounded-xl border border-[#d4a843]/50 bg-[#4a0c1b] px-4 py-2 text-lg font-black text-[#f2cf78] tabular-nums">
+              <span className="dq-num pill px-4 py-2 text-lg font-bold text-gold">
                 {round.totalVoteCount} VOTES CAST
               </span>
             </div>
@@ -324,26 +327,23 @@ export function DeathByAiTvView({
                 return (
                   <div
                     key={entry.id}
-                    className="rounded-2xl border border-[#d4a843]/35 bg-[#1e050d]/85 p-4"
+                    className="clay-tile p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-black text-[#faf6f0]">
+                      <span className="font-display text-lg font-bold text-ink">
                         #{entry.playerCode} {entry.nickname}
                       </span>
-                      <span className="font-passport-mono text-xl font-black tabular-nums text-[#f2cf78]">
+                      <span className="dq-num text-xl font-bold text-gold">
                         {entry.voteCount}
                       </span>
                     </div>
                     {verdict ? (
-                      <p className="mt-1 truncate text-sm font-semibold text-[#e6d7c3]">
+                      <p className="mt-1 truncate text-sm font-semibold text-ink-soft">
                         {verdict.headline}
                       </p>
                     ) : null}
-                    <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#3a0b19]">
-                      <div
-                        className="h-full rounded-full bg-[#d4a843] transition-all duration-300"
-                        style={{ width: `${entry.voteCount > 0 ? Math.max(12, widthPct) : 0}%` }}
-                      />
+                    <div className="track track-gold mt-3 h-3">
+                      <i style={{ width: entry.voteCount > 0 ? `calc(${Math.max(12, widthPct)}% - 4px)` : "0%" }} />
                     </div>
                   </div>
                 );
@@ -360,27 +360,27 @@ export function DeathByAiTvView({
                 const verdict = parseDeathByAiVerdict(winnerEntry.verdict);
                 const plan = parseDeathByAiPayload(winnerEntry.payload);
                 return (
-                  <div className="rounded-3xl border-2 border-[#d4a843] bg-[#4a0c1b]/80 p-8 text-center shadow-2xl">
-                    <Crown
-                      className="mx-auto h-16 w-16 text-[#f2cf78]"
-                      aria-hidden="true"
-                    />
-                    <h3 className="font-passport-display mt-3 text-4xl font-black tracking-tight text-[#faf6f0] sm:text-5xl">
+                  <div className="clay-tile glow-gold relative overflow-hidden p-8 text-center">
+                    <Confetti count={44} />
+                    <div className="dq-drop mx-auto w-fit">
+                      <ClayIcon name="crown" size={108} />
+                    </div>
+                    <h3 className="font-display mt-3 text-4xl font-bold tracking-tight text-ink sm:text-5xl">
                       #{winnerEntry.playerCode} {winnerEntry.nickname}
                     </h3>
-                    <p className="font-passport-mono mt-2 text-xl font-black text-[#f2cf78] tabular-nums">
+                    <p className="dq-num mt-2 text-xl font-bold text-gold">
                       ROUND {round.roundNumber} CHAMPION · {winnerEntry.voteCount} VOTES
                       {game.config.bonusPointsEnabled
                         ? ` · +${game.config.bonusPointsPerWin} BONUS PTS`
                         : ""}
                     </p>
                     {plan ? (
-                      <p className="mx-auto mt-4 max-w-3xl rounded-2xl bg-[#1e050d]/80 px-5 py-3 text-xl italic text-[#f3e6cf]">
+                      <p className="clay-inset mx-auto mt-4 max-w-3xl px-5 py-3 text-xl font-semibold italic text-ink-soft">
                         &ldquo;{plan.survivalPlan}&rdquo;
                       </p>
                     ) : null}
                     {verdict ? (
-                      <p className="mx-auto mt-4 max-w-3xl text-xl font-medium text-[#faf6f0]">
+                      <p className="mx-auto mt-4 max-w-3xl text-xl font-semibold text-ink">
                         {verdict.story}
                       </p>
                     ) : null}
@@ -388,11 +388,11 @@ export function DeathByAiTvView({
                 );
               })()
             ) : (
-              <div className="rounded-3xl border border-[#d4a843]/35 bg-[#1e050d]/80 p-8 text-center">
-                <h3 className="font-passport-display text-3xl font-black text-[#faf6f0]">
+              <div className="clay-inset p-8 text-center">
+                <h3 className="font-display text-3xl font-bold text-ink">
                   Round Complete
                 </h3>
-                <p className="mt-2 text-lg text-[#e6d7c3]">
+                <p className="mt-2 text-lg font-semibold text-ink-soft">
                   Ready for the next round!
                 </p>
               </div>

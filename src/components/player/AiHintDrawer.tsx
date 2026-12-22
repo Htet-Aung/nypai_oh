@@ -185,7 +185,7 @@ export function AiHintDrawer({
             <p className="font-display text-base font-semibold text-ink">Stuck? Ask the AI guide</p>
             <p className="text-xs font-bold text-ink-muted">
               {unlocked
-                ? `Hints on · ${remainingOnQuestion} questions left here`
+                ? `Hints on · ${remainingOnQuestion} hints left here`
                 : "Gives nudges, never the answer · ×0.85 points here"}
             </p>
           </div>
@@ -207,8 +207,7 @@ export function AiHintDrawer({
             <div className="dq-rise rounded-[22px] border border-amber/50 bg-[linear-gradient(180deg,rgba(255,176,46,0.2),rgba(255,176,46,0.06))] p-4">
               <p className="font-display text-lg font-semibold text-ink">Turn on hints for this booth?</p>
               <p className="mt-1 text-sm font-semibold leading-relaxed text-[#ffe6b8]">
-                This booth&apos;s points get multiplied by <strong className="text-gold">×0.85</strong>. Extra
-                questions here cost nothing more, and the guide never gives away the answer.
+                This booth&apos;s points get multiplied by <strong className="text-gold">×0.85</strong>. Extra hints here cost nothing more, and the guide never gives away the answer.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button

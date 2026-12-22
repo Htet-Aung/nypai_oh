@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
     if (!session) {
       return jsonError(
         "SESSION_NOT_FOUND",
-        "Session code not found. Please check the 6-character room code.",
+        "Room code not found. Please check the room code on the big screen or volunteer card.",
         404
       );
     }
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
     if (!player || player.nickname.trim().toLowerCase() !== normalizedNickname) {
       return jsonError(
         "PLAYER_NOT_FOUND",
-        "No matching participant found for that Join Code, 4-digit ID, and Nickname.",
+        "No matching player found for that Room Code, 4-digit Player ID, and Nickname.",
         404
       );
     }
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
     if (player.runStatus === "superseded") {
       return jsonError(
         "PLAYER_SUPERSEDED",
-        "This run has been superseded by a replacement rescue run. Please use your new 4-digit ID or ask an admin for your rescue QR.",
+        "This run was replaced with a new rescue run. Please use your new 4-digit Player ID or ask staff for your new QR code.",
         403
       );
     }

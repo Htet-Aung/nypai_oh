@@ -129,7 +129,7 @@ export default function QuestionDetailPage() {
         title="Can't open this booth"
         actions={
           <QuestLink href="/play" kind="back" className="btn3d btn3d-gold w-full">
-            Back to the quest map
+            Back to quest map
           </QuestLink>
         }
       >
@@ -206,7 +206,7 @@ export default function QuestionDetailPage() {
         ) : isExpired ? (
           <Notice tone="danger" icon={TimerOff} title="Time's up!">
             <QuestLink href="/play/summary" kind="drop" className="font-extrabold text-gold underline underline-offset-4">
-              See your results
+              View my Prize Pass
             </QuestLink>
           </Notice>
         ) : null}
@@ -280,7 +280,7 @@ export default function QuestionDetailPage() {
 
         {detail.isSolved ? (
           <QuestLink href="/play" kind="back" className="btn3d btn3d-gold btn-shine w-full text-lg">
-            Back to the map
+            Back to quest map
           </QuestLink>
         ) : null}
       </main>

@@ -160,7 +160,7 @@ export function PartyControlPanel() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900">
-            Waiting-Room Party Arena
+            Party Arena
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Run interactive TV + phone games for returning visitors without penalizing quest scores.

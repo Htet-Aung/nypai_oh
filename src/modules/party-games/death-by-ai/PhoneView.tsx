@@ -97,7 +97,7 @@ export function DeathByAiPhoneView({
       setErrorMsg(res.errorMessage ?? "Could not save your plan. Try again.");
       return;
     }
-    setFeedbackMsg("Survival plan locked in! Watch the room TV.");
+    setFeedbackMsg("Plan locked in! Watch the big screen.");
   }
 
   async function handleVoteClick(entryId: string) {
@@ -326,7 +326,7 @@ export function DeathByAiPhoneView({
             </p>
           ) : null}
           <p className="mt-3 text-xs font-semibold text-ink-muted">
-            Wait for the host to start round {round.roundNumber + 1}, or check your Return Pass any time.
+            Wait for the host to start round {round.roundNumber + 1}, or check your Prize Pass anytime.
           </p>
         </section>
       ) : null}

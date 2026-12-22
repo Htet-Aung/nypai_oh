@@ -107,7 +107,7 @@ export function pickNextDeathByAiPrompt(
   if (trimmedCustom && trimmedCustom.length >= 6) {
     return {
       id: `custom_${Date.now()}`,
-      category: "Facilitator Special",
+      category: "Host Special",
       title: "Live Room Crisis",
       scenario: trimmedCustom.slice(0, 280),
       maxChars: 160,

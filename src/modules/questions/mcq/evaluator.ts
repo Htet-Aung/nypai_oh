@@ -71,7 +71,7 @@ export const evaluateMcq: ServerQuestionEvaluator<
       summary: "That option isn't right yet. Check the booth showcase and try again.",
       qualityScore: 0,
       maxPoints: ctx.maxPoints,
-      improvementTip: "Look closely at the booth poster or ask a volunteer before retrying.",
+      improvementTip: "Look closely at the booth poster or ask a booth helper before retrying.",
     },
     gradingAudit: {
       model: "deterministic",

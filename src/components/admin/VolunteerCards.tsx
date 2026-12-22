@@ -231,7 +231,7 @@ export function VolunteerCards({ defaultPublicUrl }: VolunteerCardsProps) {
                       />
                     </div>
                     <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                      Session Join Code
+                      Room Code
                     </p>
                     <p className="font-mono text-4xl font-black tracking-[0.2em] text-slate-950">
                       {selectedSession.joinCode}
@@ -261,8 +261,8 @@ export function VolunteerCards({ defaultPublicUrl }: VolunteerCardsProps) {
                   </div>
 
                   <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs font-medium text-slate-900">
-                    <li>Scan the QR code or enter the join code on your phone.</li>
-                    <li>Enter a nickname and tap Start when ready to explore.</li>
+                    <li>Scan the QR code or enter the room code on your phone.</li>
+                    <li>Enter a nickname, note your 4-digit Player ID, and tap Start when ready.</li>
                     <li>
                       Return to {selectedSession.returnRoomLocation || "the starting room"} by{" "}
                       {returnTimeLabel} to claim prizes.

@@ -150,18 +150,25 @@ export function QuestMapNode({
           <ClayIcon name={theme.icon} size={60} />
         </span>
       </span>
-      <span className="mt-1.5 block text-center leading-tight">
+      <span className="mt-1.5 block w-full text-center leading-tight">
         <span className="dq-num block text-sm font-bold" style={{ color: theme.accent }}>
           {assignment.courseCode}
         </span>
         <span className="block text-[11px] font-extrabold text-ink-soft">{theme.tagline}</span>
+        <span
+          title={assignment.locationHint}
+          className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-ink-muted"
+        >
+          <MapPin className="h-2.5 w-2.5 shrink-0 text-coral" aria-hidden="true" />
+          <span className="truncate">{assignment.locationHint}</span>
+        </span>
       </span>
     </>
   );
 
   if (status === "excluded") {
     return (
-      <div className="absolute flex w-[110px] -translate-x-1/2 flex-col items-center" style={style} aria-label={`Stop ${index + 1}: ${assignment.courseCode}, ${statusText}`}>
+      <div className="absolute flex w-[136px] -translate-x-1/2 flex-col items-center" style={style} aria-label={`Stop ${index + 1}: ${assignment.courseCode}, ${statusText}`}>
         {tile}
       </div>
     );
@@ -171,7 +178,7 @@ export function QuestMapNode({
     <QuestLink
       href={`/play/questions/${assignment.assignmentId}`}
       kind="dive"
-      className="group absolute flex w-[110px] -translate-x-1/2 flex-col items-center rounded-3xl transition-transform active:scale-95"
+      className="group absolute flex w-[136px] -translate-x-1/2 flex-col items-center rounded-3xl transition-transform active:scale-95"
       style={style}
       aria-label={`Stop ${index + 1}: ${assignment.courseCode} ${assignment.boothTitle}, ${statusText}`}
     >
@@ -180,9 +187,114 @@ export function QuestMapNode({
   );
 }
 
+/* ---------- List view card ---------- */
+
+export function BoothListItem({
+  assignment,
+  index,
+  isNext,
+}: {
+  assignment: PublicAssignmentSummaryDTO;
+  index: number;
+  isNext: boolean;
+}) {
+  const theme = getBoothTheme(assignment.courseCode);
+  const status = getBoothStatus(assignment);
+
+  const badge = (() => {
+    switch (status) {
+      case "solved":
+        return (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-mint px-2.5 py-1 text-xs font-extrabold text-[#032a1b]">
+            <Check className="h-3.5 w-3.5" strokeWidth={3.5} aria-hidden="true" />+{assignment.bestPointsAwarded}
+          </span>
+        );
+      case "pending":
+        return (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber px-2.5 py-1 text-xs font-extrabold text-[#3a2300]">
+            <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />
+            Pending
+          </span>
+        );
+      case "flagged":
+        return (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-coral px-2.5 py-1 text-xs font-extrabold text-white">
+            <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+            Flagged
+          </span>
+        );
+      case "excluded":
+        return (
+          <span className="pill shrink-0 text-ink-muted">Credited</span>
+        );
+      default:
+        return isNext ? (
+          <span className="btn3d btn3d-gold btn3d-sm shrink-0 px-3.5 text-sm">Go</span>
+        ) : (
+          <span className="pill shrink-0 text-ink-soft">Open</span>
+        );
+    }
+  })();
+
+  const body = (
+    <>
+      <span className={`shrink-0 ${status === "excluded" ? "opacity-55 grayscale" : ""}`}>
+        <ClayIcon name={theme.icon} size={52} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="dq-num text-xs font-bold" style={{ color: theme.accent }}>
+            #{index + 1} · {assignment.courseCode}
+          </span>
+          {assignment.usedAiHint ? (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-royal/90 px-2 py-0.5 text-[10px] font-extrabold text-white">
+              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+              Hint
+            </span>
+          ) : null}
+        </div>
+        <h3 className="mt-0.5 text-base font-semibold leading-snug text-ink">
+          {assignment.boothTitle}
+        </h3>
+        <p className="mt-1 flex items-start gap-1 text-xs font-bold text-ink-soft">
+          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-coral" aria-hidden="true" />
+          <span>{assignment.locationHint}</span>
+        </p>
+        <p className="mt-1 text-[11px] font-bold text-ink-muted">
+          {getQuestionTypeLabel(assignment.questionType)} · {assignment.maxPoints} pts
+        </p>
+      </div>
+      <div className="self-center">{badge}</div>
+    </>
+  );
+
+  const cardClass = `clay-tile flex min-h-20 w-full items-start gap-3.5 p-3.5 text-left ${
+    status === "solved" ? "glow-mint" : isNext ? "glow-gold" : ""
+  } ${status === "excluded" ? "opacity-65" : "transition-transform active:scale-[0.98]"}`;
+
+  if (status === "excluded") {
+    return (
+      <div className={cardClass} aria-label={`Stop ${index + 1}: ${assignment.courseCode}, Already credited`}>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <QuestLink
+      href={`/play/questions/${assignment.assignmentId}`}
+      kind="dive"
+      className={cardClass}
+      aria-label={`Stop ${index + 1}: ${assignment.courseCode} ${assignment.boothTitle}, ${assignment.locationHint}`}
+    >
+      {body}
+    </QuestLink>
+  );
+}
+
 /** Winding path layout: x positions (% of width) for each node, repeating. */
 const PATH_X = [26, 74, 50, 22, 72, 48];
-export const MAP_ROW_HEIGHT = 128;
+export const MAP_ROW_HEIGHT = 148;
 
 export function questMapPoints(count: number): Array<{ x: number; y: number }> {
   return Array.from({ length: count }, (_, i) => ({

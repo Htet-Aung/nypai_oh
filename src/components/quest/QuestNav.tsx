@@ -32,12 +32,12 @@ const ENTER_KEY = "dq_enter";
 const WARP_KEY = "dq_warp_origin";
 
 const EXIT_MS: Record<NavKind, number> = {
-  dive: 280,
-  back: 280,
-  drop: 400,
-  warp: 300,
-  flip: 300,
-  fade: 200,
+  dive: 140,
+  back: 130,
+  drop: 180,
+  warp: 160,
+  flip: 160,
+  fade: 110,
 };
 
 function prefersReducedMotion(): boolean {
@@ -84,7 +84,7 @@ export function useQuestNav() {
       busyRef.current = true;
       window.setTimeout(() => {
         busyRef.current = false;
-      }, 1200);
+      }, 450);
 
       rememberEnter(kind, options.origin);
       const go = () => (options.replace ? router.replace(href) : router.push(href));

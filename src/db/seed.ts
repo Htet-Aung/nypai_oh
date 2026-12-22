@@ -1560,7 +1560,7 @@ async function runSeed() {
       hintMultiplierApplied: 0.85,
       feedback: {
         summary:
-          "Your answer is saved! AI grading timed out — a facilitator will review it shortly.",
+          "Your answer is saved! AI grading timed out — staff will review it shortly.",
         qualityScore: 0,
         maxPoints: 100,
         hintMultiplier: 0.85,

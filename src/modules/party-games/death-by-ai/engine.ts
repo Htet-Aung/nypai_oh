@@ -190,7 +190,7 @@ export const deathByAiEngine: PartyGameServerEngine = {
         return {
           entryId: entry.id,
           playerCode: p?.playerCode ?? "????",
-          nickname: p?.nickname ?? "Explorer",
+          nickname: p?.nickname ?? "Player",
           survivalPlan: payload?.survivalPlan ?? "Freeze and hope the AI forgets about me.",
         };
       });

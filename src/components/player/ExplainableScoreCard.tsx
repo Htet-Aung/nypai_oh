@@ -276,6 +276,14 @@ export function ExplainableScoreCard({
                 >
                   {submittingFlag ? "Sending…" : "Send to staff"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setFlagModalOpen(false)}
+                  disabled={submittingFlag}
+                  className="btn3d btn3d-ghost w-full"
+                >
+                  Cancel
+                </button>
               </form>
             </div>
           </div>

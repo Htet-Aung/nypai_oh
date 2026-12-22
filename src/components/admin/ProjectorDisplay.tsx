@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import type { AdminSessionSummaryDTO, ProjectorStateDTO } from "@/types/api";
 import { PartyTvShell } from "@/components/party/PartyTvShell";
-import { PassportCrest } from "@/components/player/PassportChrome";
+import { ClayIcon } from "@/components/quest/ClayIcons";
+import { Particles } from "@/components/quest/QuestUi";
 import {
   adminFetch,
   formatCountdown,
@@ -144,21 +145,20 @@ export function ProjectorDisplay() {
 
   const cutoffColorClass =
     cutoffRemainingMs !== null && cutoffRemainingMs <= 3 * 60_000
-      ? "text-rose-400 animate-pulse"
+      ? "text-coral animate-pulse"
       : cutoffRemainingMs !== null && cutoffRemainingMs <= 10 * 60_000
-        ? "text-amber-300"
-        : "text-white";
+        ? "text-amber"
+        : "text-ink";
 
   return (
-    <main className="passport-stage-bg font-passport-sans relative flex min-h-dvh flex-col justify-between overflow-hidden px-6 py-6 text-[#faf6f0] sm:px-10 sm:py-8">
+    <main className="dq relative flex min-h-dvh flex-col justify-between overflow-hidden px-6 py-6 sm:px-10 sm:py-8">
+      <Particles />
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <PassportCrest className="h-11 w-11 shrink-0" />
+          <ClayIcon name="chest" size={52} className="shrink-0" />
           <div>
-            <span className="font-passport-mono inline-block rounded-lg border border-[#d4a843]/50 bg-[#4a0c1b]/80 px-3 py-0.5 text-xs font-bold uppercase tracking-[0.16em] text-[#f2cf78]">
-              NYP SIT Open House 2027
-            </span>
-            <h1 className="font-passport-display mt-1 text-xl font-bold tracking-wide text-[#faf6f0] sm:text-2xl">
+            <span className="pill text-gold">NYP SIT Open House 2027</span>
+            <h1 className="font-display mt-1 text-xl font-bold tracking-wide text-ink sm:text-2xl">
               {session ? session.name : "Discovery Quest"}
             </h1>
           </div>
@@ -171,16 +171,16 @@ export function ProjectorDisplay() {
               void fetchSessionsList();
               setControlsOpen((v) => !v);
             }}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d4a843]/40 bg-[#3a0b19]/85 px-3.5 text-sm font-semibold text-[#faf6f0] hover:bg-[#4a0c1b]"
+            className="btn3d btn3d-ghost btn3d-sm gap-2 px-3.5 text-sm"
           >
-            <SlidersHorizontal className="h-4 w-4 text-[#f2cf78]" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 text-gold" aria-hidden="true" />
             Controls
           </button>
           <button
             type="button"
             onClick={toggleFullscreen}
             aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-[#d4a843]/40 bg-[#3a0b19]/85 px-3 text-[#faf6f0] hover:bg-[#4a0c1b]"
+            className="btn3d btn3d-ghost btn-round"
           >
             {isFullscreen ? (
               <Minimize2 className="h-4 w-4" aria-hidden="true" />
@@ -192,12 +192,12 @@ export function ProjectorDisplay() {
       </header>
 
       {controlsOpen ? (
-        <aside className="relative z-20 mt-4 rounded-2xl border border-[#d4a843]/40 bg-[#2e0814]/95 p-4 shadow-2xl">
+        <aside className="clay relative z-20 mt-4 p-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-56 flex-1">
               <label
                 htmlFor="projector-session-select"
-                className="font-passport-mono mb-1 block text-xs font-semibold uppercase tracking-wide text-[#f2cf78]"
+                className="mb-1 block text-xs font-extrabold uppercase tracking-[0.12em] text-gold"
               >
                 Displayed Session
               </label>
@@ -205,7 +205,7 @@ export function ProjectorDisplay() {
                 id="projector-session-select"
                 value={selectedSessionId}
                 onChange={(e) => setSelectedSessionId(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[#d4a843]/40 bg-[#1e050d] px-3 text-sm text-[#faf6f0]"
+                className="clay-field min-h-11 py-2 text-sm font-bold"
               >
                 <option value="latest">Auto-Pick Latest Active Session</option>
                 {sessionsList.map((s) => (
@@ -219,7 +219,7 @@ export function ProjectorDisplay() {
             <div className="min-w-64 flex-1">
               <label
                 htmlFor="projector-public-url"
-                className="font-passport-mono mb-1 block text-xs font-semibold uppercase tracking-wide text-[#f2cf78]"
+                className="mb-1 block text-xs font-extrabold uppercase tracking-[0.12em] text-gold"
               >
                 Public QR Base URL (auto-detected if blank)
               </label>
@@ -235,14 +235,14 @@ export function ProjectorDisplay() {
                   }
                 }}
                 placeholder={state?.defaultPublicUrl || originFallback}
-                className="min-h-11 w-full rounded-xl border border-[#d4a843]/40 bg-[#1e050d] px-3 text-sm text-[#faf6f0] placeholder:text-[#9c8e84]"
+                className="clay-field min-h-11 py-2 text-sm font-bold"
               />
             </div>
 
             <div className="flex items-center gap-2">
               <Link
                 href="/admin"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#d4a843]/40 bg-[#4a0c1b] px-3.5 text-sm font-semibold text-[#faf6f0] hover:bg-[#6b1426]"
+                className="btn3d btn3d-ghost btn3d-sm gap-1.5 px-3.5 text-sm"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Admin
@@ -251,7 +251,7 @@ export function ProjectorDisplay() {
                 type="button"
                 onClick={() => setControlsOpen(false)}
                 aria-label="Close controls"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d4a843]/40 bg-[#4a0c1b] text-[#faf6f0] hover:bg-[#6b1426]"
+                className="btn3d btn3d-ghost btn-round"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -262,16 +262,19 @@ export function ProjectorDisplay() {
 
       <section className="relative z-10 my-auto py-6">
         {errorMsg ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-rose-500/40 bg-rose-950/60 p-6 text-center text-rose-200">
-            <p className="text-lg font-bold">Projector Sync Issue</p>
-            <p className="mt-1 text-sm">{errorMsg}</p>
+          <div className="clay mx-auto max-w-xl border border-coral/60 p-6 text-center text-[#ffd6df]">
+            <p className="font-display text-lg font-bold text-coral">Projector Sync Issue</p>
+            <p className="mt-1 text-sm font-semibold">{errorMsg}</p>
           </div>
         ) : !session ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-[#d4a843]/30 bg-[#2e0814]/80 p-10 text-center">
-            <p className="font-passport-display text-2xl font-bold text-[#faf6f0]">
+          <div className="clay mx-auto max-w-xl p-10 text-center">
+            <div className="mx-auto mb-3 w-fit">
+              <ClayIcon name="compass" size={76} />
+            </div>
+            <p className="font-display text-2xl font-bold text-ink">
               No Session Found
             </p>
-            <p className="mt-2 text-[#e6d7c3]">
+            <p className="mt-2 font-semibold text-ink-soft">
               Create and activate a session in the Admin Dashboard to display the join QR code.
             </p>
           </div>
@@ -286,39 +289,39 @@ export function ProjectorDisplay() {
           />
         ) : session.status === "draft" ? (
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[auto_1fr]">
-            <div className="mx-auto rounded-3xl border-2 border-[#d4a843] bg-[#fdfbf7] p-6 shadow-2xl">
+            <div className="glow-gold mx-auto rounded-3xl bg-white p-6 shadow-2xl">
               <QRCodeSVG
                 value={joinUrl}
                 size={310}
                 level="M"
-                bgColor="#fdfbf7"
-                fgColor="#2a0912"
+                bgColor="#ffffff"
+                fgColor="#0b1430"
               />
             </div>
 
             <div className="space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#d4a843]/60 bg-[#4a0c1b]/80 px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-[#f2cf78]">
+              <div className="pill gap-2 px-4 py-1.5 text-sm uppercase tracking-wider text-gold">
                 <Clock className="h-4 w-4" aria-hidden="true" />
                 Draft Preview — Activate Session Before Visitors Scan
               </div>
 
               <div>
-                <p className="font-passport-mono text-sm font-semibold uppercase tracking-[0.16em] text-[#e6d7c3]">
-                  Session Join Code
+                <p className="text-sm font-extrabold uppercase tracking-[0.16em] text-ink-soft">
+                  Room Code
                 </p>
-                <p className="font-passport-mono mt-1 text-6xl font-black tracking-[0.22em] text-[#faf6f0] sm:text-8xl">
+                <p className="dq-num mt-1 text-6xl font-bold tracking-[0.22em] text-gold drop-shadow-[0_4px_0_rgba(120,60,0,0.6)] sm:text-8xl">
                   {session.joinCode}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#d4a843]/35 bg-[#2e0814]/85 px-5 py-4">
-                <p className="font-passport-mono text-xs font-semibold uppercase tracking-wider text-[#f2cf78]">
-                  Return Terminal Briefing
+              <div className="clay-inset px-5 py-4">
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-gold">
+                  Return Room
                 </p>
-                <p className="mt-1 text-lg font-bold text-[#faf6f0]">
+                <p className="font-display mt-1 text-lg font-bold text-ink">
                   {session.returnRoomLocation}
                 </p>
-                <p className="font-passport-mono mt-1 break-all text-sm text-[#f2cf78]/90">
+                <p className="dq-num mt-1 break-all text-sm font-semibold text-ink-muted">
                   {effectiveBaseUrl}
                 </p>
               </div>
@@ -327,19 +330,19 @@ export function ProjectorDisplay() {
         ) : session.status === "active" ? (
           <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1fr_auto]">
             <div className="space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#d4a843]/50 bg-[#4a0c1b]/80 px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-[#f2cf78]">
+              <div className="pill gap-2 px-4 py-1.5 text-sm uppercase tracking-wider text-gold">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Scan QR Anytime • Start Your {session.playerDurationMinutes}-Min Quest When Ready
               </div>
 
               <div>
-                <p className="font-passport-mono text-sm font-semibold uppercase tracking-[0.18em] text-[#e6d7c3]">
+                <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-ink-soft">
                   {cutoffRemainingMs !== null
-                    ? "Time Until Hard Play Cutoff"
-                    : "Staggered Personal Run Duration"}
+                    ? "Time Until Play Cutoff"
+                    : "Personal Quest Time"}
                 </p>
                 <p
-                  className={`font-passport-mono mt-2 text-[5.5rem] font-black leading-none tracking-tight sm:text-[8rem] ${cutoffColorClass}`}
+                  className={`dq-num mt-2 text-[5.5rem] font-bold leading-none tracking-tight sm:text-[8rem] ${cutoffColorClass}`}
                 >
                   {cutoffRemainingMs !== null
                     ? formatCountdown(cutoffRemainingMs)
@@ -347,25 +350,27 @@ export function ProjectorDisplay() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#d4a843]/40 bg-[#3a0b19]/85 px-5 py-4">
+              <div className="clay px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 text-left">
-                    <MapPin className="h-5 w-5 shrink-0 text-[#f2cf78]" aria-hidden="true" />
+                  <div className="flex items-center gap-3 text-left">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-coral/20 shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)]">
+                      <MapPin className="h-5 w-5 text-coral" aria-hidden="true" />
+                    </span>
                     <div>
-                      <p className="font-passport-mono text-xs font-bold uppercase tracking-wider text-[#f2cf78]">
-                        Return To Starting Terminal
+                      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-ink-muted">
+                        Return Room
                       </p>
-                      <p className="text-lg font-bold text-[#faf6f0]">
+                      <p className="font-display text-lg font-bold text-ink">
                         {session.returnRoomLocation}
                       </p>
                     </div>
                   </div>
                   {session.returnByAt ? (
                     <div className="text-right">
-                      <p className="font-passport-mono text-xs font-bold uppercase tracking-wider text-[#f2cf78]">
-                        Return Deadline
+                      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-ink-muted">
+                        Return By
                       </p>
-                      <p className="font-passport-mono text-2xl font-black text-[#f2cf78]">
+                      <p className="dq-num text-2xl font-bold text-gold">
                         {formatTimeOnly(session.returnByAt)}
                       </p>
                     </div>
@@ -374,105 +379,108 @@ export function ProjectorDisplay() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-[#d4a843]/30 bg-[#2e0814]/85 p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7c3]">
-                    <Users className="h-4 w-4 text-[#f2cf78]" aria-hidden="true" />
+                <div className="clay-tile p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink-soft">
+                    <Users className="h-4 w-4 text-sky" aria-hidden="true" />
                     Joined
                   </div>
-                  <p className="font-passport-mono mt-1.5 text-3xl font-black text-[#faf6f0]">
+                  <p className="dq-num mt-1.5 text-3xl font-bold text-ink">
                     {telemetry?.totalPlayers ?? 0}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-[#d4a843]/30 bg-[#2e0814]/85 p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7c3]">
-                    <Clock className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                    Pre-Start
+                <div className="clay-tile p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink-soft">
+                    <Clock className="h-4 w-4 text-amber" aria-hidden="true" />
+                    Ready
                   </div>
-                  <p className="font-passport-mono mt-1.5 text-3xl font-black text-amber-300">
+                  <p className="dq-num mt-1.5 text-3xl font-bold text-amber">
                     {telemetry?.notStartedCount ?? 0}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-[#d4a843]/30 bg-[#2e0814]/85 p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7c3]">
-                    <Play className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                <div className="clay-tile p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink-soft">
+                    <Play className="h-4 w-4 text-mint" aria-hidden="true" />
                     Exploring
                   </div>
-                  <p className="font-passport-mono mt-1.5 text-3xl font-black text-emerald-300">
+                  <p className="dq-num mt-1.5 text-3xl font-bold text-mint">
                     {telemetry?.runningCount ?? 0}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-[#d4a843]/30 bg-[#2e0814]/85 p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#e6d7c3]">
-                    <Gamepad2 className="h-4 w-4 text-[#f2cf78]" aria-hidden="true" />
-                    Lounge
+                <div className="clay-tile p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-ink-soft">
+                    <Gamepad2 className="h-4 w-4 text-gold" aria-hidden="true" />
+                    Party Arena
                   </div>
-                  <p className="font-passport-mono mt-1.5 text-3xl font-black text-[#f2cf78]">
+                  <p className="dq-num mt-1.5 text-3xl font-bold text-gold">
                     {telemetry?.inWaitingRoomCount ?? 0}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mx-auto flex flex-col items-center rounded-3xl border-2 border-[#d4a843] bg-[#fdfbf7] p-6 text-center text-[#1c1514] shadow-2xl">
-              <div className="rounded-2xl border border-[#e5dac7] bg-white p-3">
+            <div className="clay glow-gold mx-auto flex flex-col items-center p-6 text-center">
+              <div className="rounded-2xl bg-white p-3.5 shadow-lg">
                 <QRCodeSVG
                   value={joinUrl}
                   size={250}
                   level="M"
                   bgColor="#ffffff"
-                  fgColor="#2a0912"
+                  fgColor="#0b1430"
                 />
               </div>
-              <p className="font-passport-mono mt-4 text-xs font-bold uppercase tracking-[0.16em] text-[#8c6b32]">
-                Session Join Code
+              <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.16em] text-ink-muted">
+                Room Code
               </p>
-              <p className="font-passport-mono mt-0.5 text-5xl font-black tracking-widest text-[#6b1426]">
+              <p className="dq-num mt-0.5 text-5xl font-bold tracking-widest text-gold drop-shadow-[0_3px_0_rgba(120,60,0,0.6)]">
                 {session.joinCode}
               </p>
-              <p className="font-passport-mono mt-2 max-w-[240px] break-all text-xs text-[#6f615b]">
+              <p className="dq-num mt-2 max-w-[240px] break-all text-xs font-semibold text-ink-muted">
                 {effectiveBaseUrl}
               </p>
             </div>
           </div>
         ) : (
           <div className="mx-auto max-w-4xl space-y-6 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#d4a843]/50 bg-[#4a0c1b]/80 px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-[#f2cf78]">
+            <div className="pill gap-2 px-4 py-1.5 text-sm uppercase tracking-wider text-gold">
               Session Ended
             </div>
-            <h2 className="font-passport-display text-6xl font-black tracking-tight text-[#faf6f0] sm:text-8xl">
+            <div className="mx-auto w-fit">
+              <ClayIcon name="trophy" size={108} />
+            </div>
+            <h2 className="font-display text-6xl font-bold tracking-tight text-ink sm:text-8xl">
               WELCOME BACK!
             </h2>
-            <p className="mx-auto max-w-2xl text-xl text-[#e6d7c3] sm:text-2xl">
+            <p className="mx-auto max-w-2xl text-xl font-semibold text-ink-soft sm:text-2xl">
               Please gather at{" "}
-              <strong className="text-[#f2cf78]">{session.returnRoomLocation}</strong> and
-              have your <strong className="text-white">4-Digit Passport ID</strong> ready on your
-              phone&apos;s Return Pass screen for prize awarding!
+              <strong className="text-gold">{session.returnRoomLocation}</strong> and
+              have your <strong className="text-ink">4-Digit Player ID</strong> ready on your
+              phone&apos;s Prize Pass screen for prize awarding!
             </p>
-            <div className="mx-auto inline-grid grid-cols-3 gap-6 rounded-2xl border border-[#d4a843]/35 bg-[#2e0814]/85 px-8 py-5">
+            <div className="clay mx-auto inline-grid grid-cols-3 gap-6 px-8 py-5">
               <div>
-                <p className="font-passport-mono text-xs font-semibold uppercase tracking-wider text-[#e6d7c3]">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">
                   Total Joined
                 </p>
-                <p className="font-passport-mono mt-1 text-3xl font-black text-[#faf6f0]">
+                <p className="dq-num mt-1 text-3xl font-bold text-ink">
                   {telemetry?.totalPlayers ?? 0}
                 </p>
               </div>
               <div>
-                <p className="font-passport-mono text-xs font-semibold uppercase tracking-wider text-[#e6d7c3]">
-                  Lounge
+                <p className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+                  Party Arena
                 </p>
-                <p className="font-passport-mono mt-1 text-3xl font-black text-[#f2cf78]">
+                <p className="dq-num mt-1 text-3xl font-bold text-gold">
                   {telemetry?.inWaitingRoomCount ?? 0}
                 </p>
               </div>
               <div>
-                <p className="font-passport-mono text-xs font-semibold uppercase tracking-wider text-[#e6d7c3]">
-                  Redeemed
+                <p className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+                  Claimed
                 </p>
-                <p className="font-passport-mono mt-1 text-3xl font-black text-emerald-300">
+                <p className="dq-num mt-1 text-3xl font-bold text-mint">
                   {telemetry?.redeemedCount ?? 0}
                 </p>
               </div>
@@ -481,9 +489,9 @@ export function ProjectorDisplay() {
         )}
       </section>
 
-      <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#d4a843]/25 pt-4 text-xs text-[#e6d7c3]">
+      <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs font-semibold text-ink-muted">
         <span>Discovery Quest • School of Information Technology, Nanyang Polytechnic</span>
-        <span className="font-passport-mono">
+        <span className="dq-num">
           {session
             ? `Code: ${session.joinCode} • Run: ${session.playerDurationMinutes}m • Return: ${session.returnRoomLocation}`
             : ""}
