@@ -25,6 +25,7 @@ export interface PartyGameServerEngine {
     sessionId: string;
     config?: Partial<PartyGameConfig>;
     customPrompt?: string | null;
+    promptId?: string | null;
   }): Promise<{ gameId: string; roundId: string }>;
   advanceRound(params: {
     partyGameId: string;
@@ -42,6 +43,7 @@ export interface PartyGameServerEngine {
   nextRound(params: {
     partyGameId: string;
     customPrompt?: string | null;
+    promptId?: string | null;
   }): Promise<{ roundId: string; roundNumber: number }>;
   endGame(params: { partyGameId: string }): Promise<void>;
 }
@@ -87,10 +89,10 @@ async function getActiveGameAndRound(partyGameId: string): Promise<{
 export const deathByAiEngine: PartyGameServerEngine = {
   slug: "death_by_ai",
 
-  async startGame({ sessionId, config, customPrompt }) {
+  async startGame({ sessionId, config, customPrompt, promptId }) {
     const now = Date.now();
     const validatedConfig = partyGameConfigSchema.parse(config ?? {});
-    const prompt = pickNextDeathByAiPrompt([], customPrompt);
+    const prompt = pickNextDeathByAiPrompt([], customPrompt, promptId);
     const gameId = `pg_${nanoid(10)}`;
     const roundId = `pr_${nanoid(10)}`;
 
@@ -340,7 +342,7 @@ export const deathByAiEngine: PartyGameServerEngine = {
     return { roundId: round.id, spotlightEntryId: entryId };
   },
 
-  async nextRound({ partyGameId, customPrompt }) {
+  async nextRound({ partyGameId, customPrompt, promptId }) {
     const { game } = await getActiveGameAndRound(partyGameId);
     const existingRounds = await db
       .select({ promptJson: partyRounds.promptJson })
@@ -355,7 +357,7 @@ export const deathByAiEngine: PartyGameServerEngine = {
       .filter(Boolean);
 
     const nextNumber = game.currentRoundNumber + 1;
-    const prompt = pickNextDeathByAiPrompt(usedPromptIds, customPrompt);
+    const prompt = pickNextDeathByAiPrompt(usedPromptIds, customPrompt, promptId);
     const roundId = `pr_${nanoid(10)}`;
     const now = Date.now();
 

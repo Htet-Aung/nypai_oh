@@ -1,5 +1,5 @@
-import { PartyControlPanel } from "@/components/party/PartyControlPanel";
+import { redirect } from "next/navigation";
 
 export default function AdminPartyPage() {
-  return <PartyControlPanel />;
+  redirect("/admin/playground");
 }

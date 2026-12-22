@@ -101,7 +101,8 @@ export const DEATH_BY_AI_PROMPTS: DeathByAiPrompt[] = [
 
 export function pickNextDeathByAiPrompt(
   usedPromptIds: string[],
-  customPromptText?: string | null
+  customPromptText?: string | null,
+  preferredPromptId?: string | null
 ): DeathByAiPrompt {
   const trimmedCustom = customPromptText?.trim();
   if (trimmedCustom && trimmedCustom.length >= 6) {
@@ -112,6 +113,13 @@ export function pickNextDeathByAiPrompt(
       scenario: trimmedCustom.slice(0, 280),
       maxChars: 160,
     };
+  }
+
+  if (preferredPromptId) {
+    const preferred = DEATH_BY_AI_PROMPTS.find((p) => p.id === preferredPromptId);
+    if (preferred) {
+      return preferred;
+    }
   }
 
   const usedSet = new Set(usedPromptIds);

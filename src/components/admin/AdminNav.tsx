@@ -21,7 +21,6 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Live Ops", icon: LayoutDashboard },
   { href: "/admin/config", label: "Booths & Questions", icon: Settings2 },
   { href: "/admin/grading", label: "Grading & Scoring", icon: ClipboardCheck },
-  { href: "/admin/party", label: "Party Games", icon: Gamepad2 },
   { href: "/admin/logs", label: "Logs & Export", icon: FileSpreadsheet },
   { href: "/admin/cards", label: "Join Cards", icon: QrCode },
 ];
@@ -83,6 +82,14 @@ export function AdminNav() {
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/playground"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#ffcf3f]/50 bg-[#15224b] px-3 text-sm font-semibold text-[#ffcf3f] transition hover:bg-[#1d2e5f]"
+          >
+            <Gamepad2 className="h-4 w-4 text-[#ffcf3f]" aria-hidden="true" />
+            Playground
+          </Link>
+
           <Link
             href="/admin/projector"
             target="_blank"

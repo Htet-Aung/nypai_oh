@@ -638,7 +638,7 @@ function parsePartyGameConfig(raw: string): PartyGameConfig {
 }
 
 const PARTY_GAME_TITLES: Record<string, string> = {
-  death_by_ai: "Death by AI: SIT Waiting Room Edition",
+  death_by_ai: "Death by AI: SIT Party Arena Edition",
 };
 
 export async function buildActivePartyGameForSession(
