@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client"],
+  // Dev only: keep pages and API routes ready. By default idle ones are dropped after a minute, and the
+  // next answer someone submits then waits seconds for a recompile.
+  onDemandEntries: { maxInactiveAge: 6 * 60 * 60 * 1000, pagesBufferLength: 100 },
   webpack: (config, { dev }) => {
     if (dev) {
       // The local SQLite file (data/quest.db) is written on every /api/state poll.

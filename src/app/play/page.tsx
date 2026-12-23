@@ -1,63 +1,33 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flag, Gamepad2, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
-import {
-  BoothListItem,
-  isBoothPlayable,
-  MAP_ROW_HEIGHT,
-  NextStopCard,
-  QuestMapNode,
-  questMapPoints,
-} from "@/components/player/BoothCard";
+import { getBoothView, rememberBoothView, type BoothView } from "@/components/player/booth-view";
+import { isBoothPlayable } from "@/components/player/BoothCard";
+import { QuestForestMap } from "@/components/player/QuestForestMap";
+import { QuestTrailList } from "@/components/player/QuestTrailList";
+import { PrizeProgress, RankTitle } from "@/components/player/PrizeProgress";
 import { PreStartScreen } from "@/components/player/PreStartScreen";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { QuestLink, useQuestNav } from "@/components/quest/QuestNav";
 import { CenterState, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SegmentedToggle, type SegmentOption } from "@/components/ui/SegmentedToggle";
 import { useQuestState } from "@/hooks/use-quest-state";
 
-function MapPath({
-  points,
-  doneUpTo,
-  height,
-}: {
-  points: Array<{ x: number; y: number }>;
-  doneUpTo: boolean[];
-  height: number;
-}) {
-  if (points.length < 2) return null;
-  const segs = points.slice(1).map((p, i) => {
-    const a = points[i];
-    const midY = (a.y + p.y) / 2;
-    return { d: `M ${a.x} ${a.y} C ${a.x} ${midY}, ${p.x} ${midY}, ${p.x} ${p.y}`, done: doneUpTo[i] && doneUpTo[i + 1] };
-  });
-  return (
-    <svg
-      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-      viewBox={`0 0 100 ${height}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      {segs.map((s, i) => (
-        <path
-          key={i}
-          d={s.d}
-          fill="none"
-          stroke={s.done ? "#3ee0a1" : "rgba(160,185,255,0.35)"}
-          strokeWidth={s.done ? 5 : 4}
-          strokeLinecap="round"
-          strokeDasharray={s.done ? undefined : "0.1 12"}
-          vectorEffect="non-scaling-stroke"
-          style={s.done ? { filter: "drop-shadow(0 0 6px rgba(62,224,161,0.7))" } : undefined}
-        />
-      ))}
-    </svg>
-  );
-}
+/** From here on the return room and time are always on screen, wherever the map is scrolled. */
+const RETURN_REMINDER_MS = 10 * 60_000;
+
+const VIEW_OPTIONS: [SegmentOption<BoothView>, SegmentOption<BoothView>] = [
+  { value: "map", label: "Map", icon: MapIcon },
+  { value: "list", label: "List", icon: List },
+];
+/** The view that isn't showing is prepared after the page has settled, so switching is instant. */
+const PREPARE_VIEW_MS = 2500;
+const VIEW_FADE_MS = 200;
 
 export default function PlayHubPage() {
   const router = useRouter();
@@ -78,7 +48,32 @@ export default function PlayHubPage() {
 
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
-  const [boothView, setBoothView] = useState<"map" | "list">("map");
+  const [boothView, setBoothView] = useState<BoothView>(getBoothView);
+  const chooseView = (view: BoothView) => {
+    rememberBoothView(view);
+    setBoothView(view);
+  };
+  // The switch reacts at once, even if the other view still has to be drawn for the first time.
+  const shownView = useDeferredValue(boothView);
+  const [hasBothViews, setHasBothViews] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHasBothViews(true), PREPARE_VIEW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const hasView = (view: BoothView) => hasBothViews || shownView === view;
+  // The hidden view goes to sleep once it has faded, so that work never delays the switch itself.
+  const [awakeView, setAwakeView] = useState(shownView);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAwakeView(shownView), VIEW_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [shownView]);
+  const viewProps = (view: BoothView) => ({
+    className: `dq-view ${shownView === view ? "" : "dq-view-off"}`,
+    inert: awakeView !== view && hasBothViews,
+  });
+  const [isFinishing, setIsFinishing] = useState(false);
+  const isFinishingRef = useRef(false);
+  const openSummary = useCallback(() => nav("/play/summary", "drop", { replace: true }), [nav]);
 
   useEffect(() => {
     if (!loading && errorCode === "UNAUTHORIZED") {
@@ -87,7 +82,8 @@ export default function PlayHubPage() {
   }, [loading, errorCode, router]);
 
   useEffect(() => {
-    if (!state) return;
+    // After "I'm done" the owl walks into the cabin first, and the map then opens the summary.
+    if (!state || isFinishingRef.current) return;
     if (state.player.runStatus === "ended" || state.session.status === "ended") {
       nav("/play/summary", "drop", { replace: true });
     }
@@ -148,35 +144,32 @@ export default function PlayHubPage() {
   }
 
   const { player, session, progress, assignments, activePartyGameSummary } = state;
-  const { tierEvaluation, scoreBreakdown } = progress;
+  const { scoreBreakdown } = progress;
   // Booths not tried yet come first, then ones worth another go.
   const untriedIdx = assignments.findIndex((a) => isBoothPlayable(a) && a.attemptCount === 0);
   const firstUnsolvedIdx = untriedIdx >= 0 ? untriedIdx : assignments.findIndex(isBoothPlayable);
-  const nextStop = firstUnsolvedIdx >= 0 ? assignments[firstUnsolvedIdx] : null;
-  const points = questMapPoints(assignments.length);
   const doneFlags = assignments.map((a) => a.isSolved || a.isExcludedByRescue);
   const allDone = assignments.length > 0 && doneFlags.every(Boolean);
-  const mapHeight = Math.max(1, assignments.length) * MAP_ROW_HEIGHT + 40;
-
-  const nextTier = tierEvaluation.nextTier;
-  const tierPct = nextTier && nextTier.minPoints > 0
-    ? Math.min(100, Math.round((scoreBreakdown.totalPoints / nextTier.minPoints) * 100))
-    : 100;
 
   const handleConfirmFinish = async () => {
     setFinishError(null);
+    isFinishingRef.current = true;
     const res = await finishRun();
     if (!res.ok) {
+      isFinishingRef.current = false;
       setFinishError(res.errorMessage ?? "Could not finish your run.");
       setFinishConfirmOpen(false);
       return;
     }
     setFinishConfirmOpen(false);
-    nav("/play/summary", "drop");
+    setBoothView("map");
+    setHasBothViews(true);
+    setIsFinishing(true);
   };
 
   return (
-    <div className="pb-[max(env(safe-area-inset-bottom),28px)]">
+    // The map takes up the space that is left, which puts the finish button at the very bottom.
+    <div className="flex min-h-dvh flex-col">
       <StickyTimerBar
         runStatus={player.runStatus}
         remainingMs={liveRemainingMs}
@@ -187,9 +180,13 @@ export default function PlayHubPage() {
         totalBooths={progress.totalActiveBooths}
         returnRoomLocation={session.returnRoomLocation}
         returnByAt={session.returnByAt}
+        title={<RankTitle tier={progress.tierEvaluation.currentTier} />}
+        showReturnInfo={liveRemainingMs < RETURN_REMINDER_MS}
       />
 
-      <main className="mx-auto max-w-md space-y-5 px-4 pt-3">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4">
+        {/* Lit band that fades into the dark header above and the dark panel below */}
+        <div className="-mx-4 flex flex-col gap-3 bg-[linear-gradient(180deg,#091028_0%,#1c3382_30%,#2442a0_50%,#1c3382_70%,#091028_100%)] px-4 py-2">
         {activePartyGameSummary ? (
           <div className="dq-rise" style={rise(0)}>
             <QuestLink href="/play/party" kind="flip" className="clay flex items-center gap-3 p-3 pr-4">
@@ -205,144 +202,72 @@ export default function PlayHubPage() {
           </div>
         ) : null}
 
-        <section className="clay dq-rise p-4" style={rise(1)}>
-          <div className="flex items-center gap-3">
-            <ClayIcon name="trophy" size={54} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">
-                {tierEvaluation.currentTier ? "Prize level" : "No prize level yet"}
-              </p>
-              <p className="truncate font-display text-lg font-semibold text-ink">
-                {tierEvaluation.currentTier?.tierName ?? "Keep exploring!"}
-              </p>
-            </div>
-          </div>
-          {nextTier ? (
-            <>
-              <div className="track track-gold mt-3">
-                <i style={{ width: `calc(${Math.max(tierPct, 5)}% - 4px)` }} />
-              </div>
-              <p className="mt-2 text-xs font-bold text-ink-soft">
-                Next: <span className="text-ink">{nextTier.tierName}</span>
-                {tierEvaluation.pointsNeededForNextTier ? (
-                  <>
-                    {" "}· <span className="dq-num text-gold">{tierEvaluation.pointsNeededForNextTier} pts</span> to go
-                  </>
-                ) : null}
-                {tierEvaluation.cluesNeededForNextTier ? (
-                  <>
-                    {" "}· <span className="dq-num text-gold">{tierEvaluation.cluesNeededForNextTier}</span> more booth
-                    {tierEvaluation.cluesNeededForNextTier > 1 ? "s" : ""}
-                  </>
-                ) : null}
-              </p>
-            </>
-          ) : tierEvaluation.currentTier ? (
-            <p className="mt-2 text-xs font-extrabold text-mint">Top prize level reached!</p>
-          ) : null}
-        </section>
+        <div className="dq-rise" style={rise(1)}>
+          <PrizeProgress progress={progress} tiers={state.tiers} />
+        </div>
 
-        {nextStop ? (
-          <div className="dq-rise" style={rise(2)}>
-            <NextStopCard assignment={nextStop} index={firstUnsolvedIdx} />
-          </div>
-        ) : allDone ? (
-          <section className="clay glow-mint dq-rise flex items-center gap-4 p-5" style={rise(2)}>
-            <div className="dq-float"><ClayIcon name="crown" size={72} /></div>
-            <div>
-              <h2 className="text-xl font-semibold text-ink">Every booth cleared!</h2>
-              <p className="mt-1 text-sm font-semibold text-ink-soft">Finish now to lock in your time bonus.</p>
+        </div>
+
+        {/* Same colour as the header, down to the bottom edge of the screen */}
+        <div className="-mx-4 flex flex-1 flex-col gap-4 bg-[#091028] px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-2">
+          <section className="flex flex-1 flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1 pl-1">
+                <h2 className="flex items-baseline gap-2 whitespace-nowrap text-[27px] font-bold leading-none text-ink">
+                  Quest map
+                  <span className="dq-num text-[23px] text-gold" aria-label={`${progress.solvedTotalCount} of ${progress.totalActiveBooths} booths cleared`}>
+                    {progress.solvedTotalCount}/{progress.totalActiveBooths}
+                  </span>
+                </h2>
+                <p className="mt-1.5 text-[13px] font-bold leading-none text-ink-soft">Visit in any order</p>
+              </div>
+              <SegmentedToggle label="Booth layout" options={VIEW_OPTIONS} value={boothView} onChange={chooseView} />
+            </div>
+
+            <div className="relative min-h-[340px] flex-1">
+              {hasView("map") ? (
+                <div {...viewProps("map")}>
+                  <QuestForestMap
+                    assignments={assignments}
+                    nextIdx={firstUnsolvedIdx}
+                    isAllDone={allDone}
+                    isFinishing={isFinishing}
+                    returnRoomLocation={session.returnRoomLocation}
+                    returnByAt={session.returnByAt}
+                    onArrive={openSummary}
+                  />
+                </div>
+              ) : null}
+              {hasView("list") ? (
+                <div {...viewProps("list")}>
+                  <QuestTrailList
+                    assignments={assignments}
+                    nextIdx={firstUnsolvedIdx}
+                    isAllDone={allDone}
+                    returnRoomLocation={session.returnRoomLocation}
+                    returnByAt={session.returnByAt}
+                  />
+                </div>
+              ) : null}
             </div>
           </section>
-        ) : null}
 
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div>
-              <h2 className="text-lg font-semibold text-ink">Quest map</h2>
-              <p className="text-xs font-bold text-ink-muted">Visit in any order</p>
-            </div>
-            <div
-              role="group"
-              aria-label="Booth layout"
-              className="clay-inset inline-flex items-center gap-1 rounded-full p-1"
-            >
-              <button
-                type="button"
-                aria-pressed={boothView === "map"}
-                onClick={() => setBoothView("map")}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition-colors ${
-                  boothView === "map"
-                    ? "bg-gold text-[#3a2300] shadow-[0_3px_10px_-3px_rgba(255,207,63,0.65)]"
-                    : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                Map
-              </button>
-              <button
-                type="button"
-                aria-pressed={boothView === "list"}
-                onClick={() => setBoothView("list")}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold transition-colors ${
-                  boothView === "list"
-                    ? "bg-gold text-[#3a2300] shadow-[0_3px_10px_-3px_rgba(255,207,63,0.65)]"
-                    : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-                List
-              </button>
-            </div>
-          </div>
+          {finishError ? (
+            <p role="alert" className="rounded-2xl bg-coral/20 px-4 py-3 text-sm font-bold text-[#ffd6df]">
+              {finishError}
+            </p>
+          ) : null}
 
-          {boothView === "map" ? (
-            <div
-              className="clay-inset relative overflow-hidden px-2"
-              style={{ height: mapHeight }}
-            >
-              <MapPath points={points} doneUpTo={doneFlags} height={mapHeight} />
-              {assignments.map((assignment, idx) => (
-                <div key={assignment.assignmentId} className="dq-drop" style={rise(idx + 3)}>
-                  <QuestMapNode
-                    assignment={assignment}
-                    index={idx}
-                    isNext={idx === firstUnsolvedIdx}
-                    style={{ left: `${points[idx].x}%`, top: points[idx].y - 43 } as CSSProperties}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {assignments.map((assignment, idx) => (
-                <div key={assignment.assignmentId} className="dq-rise" style={rise(idx + 1)}>
-                  <BoothListItem
-                    assignment={assignment}
-                    index={idx}
-                    isNext={idx === firstUnsolvedIdx}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {finishError ? (
-          <p role="alert" className="rounded-2xl bg-coral/20 px-4 py-3 text-sm font-bold text-[#ffd6df]">
-            {finishError}
-          </p>
-        ) : null}
-
-        <button
-          type="button"
-          disabled={actionLoading}
-          onClick={() => setFinishConfirmOpen(true)}
-          className={`btn3d ${allDone ? "btn3d-gold btn-shine" : "btn3d-ghost"} w-full text-lg`}
-        >
-          {allDone ? <Trophy className="h-5 w-5" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
-          {allDone ? "Finish & see my score" : "I'm done — finish early"}
-        </button>
+          <button
+            type="button"
+            disabled={actionLoading || isFinishing}
+            onClick={() => setFinishConfirmOpen(true)}
+            className={`btn3d ${allDone ? "btn3d-gold btn-shine" : "btn3d-ghost"} w-full text-lg`}
+          >
+            {allDone ? <Trophy className="h-5 w-5" aria-hidden="true" /> : <Flag className="h-5 w-5" aria-hidden="true" />}
+            {allDone ? "Finish & see my score" : "I'm done — finish early"}
+          </button>
+        </div>
       </main>
 
       <ConfirmDialog

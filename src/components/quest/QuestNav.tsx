@@ -19,8 +19,8 @@ import { useRouter } from "next/navigation";
  * (set via `html[data-dq-exit]`), then the route changes, and the next page's
  * <QuestStage> plays the matching enter animation.
  *
- *   dive  → zoom into a booth (hub → question)
- *   back  → card swipe back  (question → hub)
+ *   dive  → camera flies into the tapped booth (hub → question)
+ *   back  → camera pulls out from that booth  (question → hub)
  *   drop  → bouncy drop      (finish → results, start quest)
  *   warp  → circle reveal from the tap point (join → quest)
  *   flip  → 3D page flip     (results ↔ party arena)
@@ -30,15 +30,19 @@ export type NavKind = "dive" | "back" | "drop" | "warp" | "flip" | "fade";
 
 const ENTER_KEY = "dq_enter";
 const WARP_KEY = "dq_warp_origin";
+const BOOTH_KEY = "dq_last_booth";
 
 const EXIT_MS: Record<NavKind, number> = {
-  dive: 140,
-  back: 130,
+  dive: 400,
+  back: 200,
   drop: 180,
   warp: 160,
   flip: 160,
   fade: 110,
 };
+
+/** A page that still has not opened by now is loaded from scratch. */
+const STUCK_MS = 5000;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -56,6 +60,40 @@ function rememberEnter(kind: NavKind, origin?: { x: number; y: number }) {
   } catch {
     // Storage can be unavailable in private mode; transitions just fall back to none.
   }
+}
+
+export function rememberLastBooth(assignmentId: string) {
+  try {
+    window.sessionStorage.setItem(BOOTH_KEY, assignmentId);
+  } catch {
+    // The map falls back to a plain transition.
+  }
+}
+
+export function getLastBoothId(): string | null {
+  try {
+    return window.sessionStorage.getItem(BOOTH_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Points the stage's zoom at a spot given in viewport coordinates. */
+function aimZoom(stage: HTMLElement, x: number, y: number) {
+  const rect = stage.getBoundingClientRect();
+  stage.style.setProperty("--zx", `${Math.round(x - rect.left)}px`);
+  stage.style.setProperty("--zy", `${Math.round(y - rect.top)}px`);
+}
+
+/** Scrolls the map to the booth the player just left and zooms from there. */
+function aimAtLastBooth(stage: HTMLElement): boolean {
+  const id = getLastBoothId();
+  const node = id ? stage.querySelector(`[data-booth-node="${CSS.escape(id)}"]`) : null;
+  if (!node) return false;
+  node.scrollIntoView({ block: "center", inline: "center", behavior: "instant" as ScrollBehavior });
+  const rect = node.getBoundingClientRect();
+  aimZoom(stage, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return true;
 }
 
 let exitSafetyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -87,7 +125,9 @@ export function useQuestNav() {
       }, 450);
 
       rememberEnter(kind, options.origin);
-      const go = () => (options.replace ? router.replace(href) : router.push(href));
+      // Coming back to the map, the stage picks the scroll position itself.
+      const scroll = kind !== "back";
+      const go = () => (options.replace ? router.replace(href, { scroll }) : router.push(href, { scroll }));
 
       if (prefersReducedMotion()) {
         go();
@@ -95,10 +135,21 @@ export function useQuestNav() {
       }
 
       router.prefetch(href);
+      const stage = document.querySelector<HTMLElement>(".dq-stage");
+      if (kind === "dive" && stage && options.origin) aimZoom(stage, options.origin.x, options.origin.y);
       document.documentElement.dataset.dqExit = kind;
-      // If the route never changes (same URL, network error), bring the page back.
       if (exitSafetyTimer) clearTimeout(exitSafetyTimer);
-      exitSafetyTimer = setTimeout(clearExit, 6000);
+      exitSafetyTimer = setTimeout(() => {
+        const target = new URL(href, window.location.href);
+        // Offline, or already there: just bring the page back.
+        if (!navigator.onLine || target.pathname === window.location.pathname) {
+          clearExit();
+          return;
+        }
+        // A tab left open while the app was updated can't open new pages by itself. A full load can.
+        if (options.replace) window.location.replace(target.href);
+        else window.location.assign(target.href);
+      }, STUCK_MS);
       window.setTimeout(go, EXIT_MS[kind]);
     },
     [router]
@@ -132,6 +183,10 @@ export function QuestStage({ children }: { children: ReactNode }) {
       const [x, y] = origin.split(",");
       el.style.setProperty("--wx", x);
       el.style.setProperty("--wy", y);
+    }
+    if (kind === "back" && aimAtLastBooth(el)) {
+      el.dataset.enter = "zoom-out";
+      return;
     }
     el.dataset.enter = kind;
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
@@ -174,7 +229,13 @@ export const QuestLink = forwardRef<
       return;
     }
     event.preventDefault();
-    nav(href, kind, { replace, origin: { x: event.clientX, y: event.clientY } });
+    const target = event.currentTarget.querySelector("[data-booth-node]") ?? event.currentTarget;
+    const rect = target.getBoundingClientRect();
+    const origin =
+      kind === "dive"
+        ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+        : { x: event.clientX, y: event.clientY };
+    nav(href, kind, { replace, origin });
   };
 
   return (

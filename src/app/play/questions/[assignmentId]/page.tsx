@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { MapPin, PauseCircle, TimerOff } from "lucide-react";
+import { getBoothView } from "@/components/player/booth-view";
 import { AiHintDrawer } from "@/components/player/AiHintDrawer";
 import { getQuestionTypeLabel } from "@/components/player/BoothCard";
 import { ExplainableScoreCard } from "@/components/player/ExplainableScoreCard";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
 import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
-import { QuestLink } from "@/components/quest/QuestNav";
+import { QuestLink, rememberLastBooth } from "@/components/quest/QuestNav";
 import { CenterState, Confetti, Notice, rise } from "@/components/quest/QuestUi";
 import { useQuestState } from "@/hooks/use-quest-state";
 import { playerFetch } from "@/lib/auth/player-client";
@@ -32,6 +33,9 @@ export default function QuestionDetailPage() {
     liveRemainingMs,
     refresh: refreshQuest,
   } = useQuestState();
+
+  // Zooming only makes sense when the map is what comes next.
+  const [backKind] = useState(() => (getBoothView() === "list" ? ("fade" as const) : ("back" as const)));
 
   const [detail, setDetail] = useState<PublicAssignmentDetailDTO | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(true);
@@ -66,6 +70,11 @@ export default function QuestionDetailPage() {
     void fetchDetail();
   }, [fetchDetail]);
 
+  // The map zooms back out from this booth.
+  useEffect(() => {
+    if (assignmentId) rememberLastBooth(assignmentId);
+  }, [assignmentId]);
+
   // Burst of confetti the moment this booth flips to solved.
   useEffect(() => {
     if (!detail) return;
@@ -84,6 +93,7 @@ export default function QuestionDetailPage() {
     }
   }, [questLoading, questErrorCode, router]);
 
+  const isWrittenAnswer = detail?.questionType === "open_text";
   const handleSubmit = useCallback(
     async (payload: Record<string, unknown>) => {
       const res = await playerFetch<SubmitQuestionResponseDTO>(
@@ -104,8 +114,23 @@ export default function QuestionDetailPage() {
         };
       }
 
-      // Refresh both detail and quest state so points & feedback stay in sync
-      await Promise.all([fetchDetail(), refreshQuest()]);
+      const refreshing = Promise.all([fetchDetail(), refreshQuest()]);
+      if (isWrittenAnswer) {
+        await refreshing;
+      } else {
+        // The reply already holds the result, so show it now and let the rest catch up.
+        const result = res.data;
+        setDetail((current) =>
+          current
+            ? {
+                ...current,
+                isSolved: current.isSolved || result.isCorrect,
+                cooldownUntilMs: result.cooldownUntilMs,
+                latestSubmittedPayload: payload,
+              }
+            : current
+        );
+      }
 
       return {
         ok: true,
@@ -117,10 +142,19 @@ export default function QuestionDetailPage() {
         cooldownUntilMs: res.data.cooldownUntilMs,
       };
     },
-    [assignmentId, fetchDetail, refreshQuest]
+    [assignmentId, isWrittenAnswer, fetchDetail, refreshQuest]
   );
 
   if (loadingDetail && !detail) {
+    // Coming from the map, keep the booth's character on screen while its question loads.
+    const booth = questState?.assignments.find((a) => a.assignmentId === assignmentId);
+    if (booth) {
+      return (
+        <div role="status" aria-label="Opening the booth" className="flex justify-center pt-[108px]">
+          <ClayIcon name={getBoothTheme(booth.courseCode).icon} size={124} />
+        </div>
+      );
+    }
     return <CenterState icon="compass" title="Opening the booth…" loading />;
   }
 
@@ -130,7 +164,7 @@ export default function QuestionDetailPage() {
         icon="lock"
         title="Can't open this booth"
         actions={
-          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold w-full">
+          <QuestLink href="/play" kind={backKind} className="btn3d btn3d-gold w-full">
             Back to quest map
           </QuestLink>
         }
@@ -177,6 +211,7 @@ export default function QuestionDetailPage() {
           returnRoomLocation={questState.session.returnRoomLocation}
           returnByAt={questState.session.returnByAt}
           backHref="/play"
+          backKind={backKind}
         />
       ) : null}
 
@@ -189,7 +224,7 @@ export default function QuestionDetailPage() {
             className="absolute top-2 h-36 w-36 rounded-full blur-3xl"
             style={{ background: theme.glow }}
           />
-          <div className="dq-drop relative" style={rise(0)}>
+          <div className="relative">
             <div className="dq-float" style={{ "--fd": "4.2s", "--r": "-4deg" } as CSSProperties}>
               <ClayIcon name={theme.icon} size={124} />
             </div>
@@ -315,7 +350,7 @@ export default function QuestionDetailPage() {
         </div>
 
         {detail.isSolved ? (
-          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold btn-shine w-full text-lg">
+          <QuestLink href="/play" kind={backKind} className="btn3d btn3d-gold btn-shine w-full text-lg">
             Back to quest map
           </QuestLink>
         ) : null}

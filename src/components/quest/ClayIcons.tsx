@@ -48,12 +48,14 @@ function Frame({
   title,
   children,
   ids,
+  hasGround = true,
 }: {
   size: number;
   className?: string;
   title?: string;
   children: ReactNode;
   ids: { soft: string; ground: string };
+  hasGround?: boolean;
 }) {
   return (
     <svg
@@ -73,7 +75,9 @@ function Frame({
           <feGaussianBlur stdDeviation="2.2" />
         </filter>
       </defs>
-      <ellipse cx="32" cy="58.5" rx="19" ry="3.6" fill="#000" opacity="0.42" filter={`url(#${ids.ground})`} />
+      {hasGround ? (
+        <ellipse cx="32" cy="58.5" rx="19" ry="3.6" fill="#000" opacity="0.42" filter={`url(#${ids.ground})`} />
+      ) : null}
       {children}
     </svg>
   );
@@ -99,12 +103,17 @@ export function ClayIcon({
   size = 56,
   className,
   title,
+  layer = "all",
 }: {
   name: ClayIconName;
   size?: number;
   className?: string;
   title?: string;
+  /** For animation: the icon without its moving part, or only that part (eyes, needle, flame, coin). */
+  layer?: "all" | "still" | "moving";
 }) {
+  const showsStill = layer !== "moving";
+  const showsMoving = layer !== "still";
   const raw = useId().replace(/[^a-zA-Z0-9]/g, "");
   const id = (suffix: string) => `clay${raw}${suffix}`;
   const ids = { soft: id("s"), ground: id("g") };
@@ -113,7 +122,7 @@ export function ClayIcon({
   switch (name) {
     case "robot":
       return (
-        <Frame size={size} className={className} title={title} ids={ids}>
+        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
           <defs>
             <Body id={id("a")} shade={{ light: "#b9f6ff", base: "#36d0f0", dark: "#0a7fa8" }} />
             <Body id={id("b")} shade={{ light: "#ffe9a0", base: "#ffc83a", dark: "#d9870a" }} />
@@ -122,18 +131,30 @@ export function ClayIcon({
               <stop offset="1" stopColor="#1b2d66" />
             </linearGradient>
           </defs>
-          <line x1="32" y1="17" x2="32" y2="9" stroke="#7fe3f7" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="32" cy="8" r="4.2" fill={u("b")} />
-          <circle cx="10.5" cy="34" r="4.5" fill={u("a")} />
-          <circle cx="53.5" cy="34" r="4.5" fill={u("a")} />
-          <rect x="11" y="16" width="42" height="36" rx="15" fill={u("a")} />
-          <rect x="17" y="24" width="30" height="19" rx="9.5" fill={u("c")} />
-          <circle cx="25.5" cy="33.5" r="3.6" fill="#8ff5ff" />
-          <circle cx="38.5" cy="33.5" r="3.6" fill="#8ff5ff" />
-          <circle cx="25.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
-          <circle cx="38.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
-          <path d="M27 47h10" stroke="#0a6f93" strokeWidth="2.4" strokeLinecap="round" opacity="0.6" />
-          <Gloss id={ids.soft} cx={21} cy={20.5} rx={7} ry={2.6} />
+          {showsStill ? (
+            <>
+              <line x1="32" y1="17" x2="32" y2="9" stroke="#7fe3f7" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="32" cy="8" r="4.2" fill={u("b")} />
+              <circle cx="10.5" cy="34" r="4.5" fill={u("a")} />
+              <circle cx="53.5" cy="34" r="4.5" fill={u("a")} />
+              <rect x="11" y="16" width="42" height="36" rx="15" fill={u("a")} />
+              <rect x="17" y="24" width="30" height="19" rx="9.5" fill={u("c")} />
+            </>
+          ) : null}
+          {showsMoving ? (
+            <>
+              <circle cx="25.5" cy="33.5" r="3.6" fill="#8ff5ff" />
+              <circle cx="38.5" cy="33.5" r="3.6" fill="#8ff5ff" />
+              <circle cx="25.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
+              <circle cx="38.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
+            </>
+          ) : null}
+          {showsStill ? (
+            <>
+              <path d="M27 47h10" stroke="#0a6f93" strokeWidth="2.4" strokeLinecap="round" opacity="0.6" />
+              <Gloss id={ids.soft} cx={21} cy={20.5} rx={7} ry={2.6} />
+            </>
+          ) : null}
         </Frame>
       );
 
@@ -154,7 +175,7 @@ export function ClayIcon({
 
     case "coins":
       return (
-        <Frame size={size} className={className} title={title} ids={ids}>
+        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
           <defs>
             <Body id={id("a")} shade={{ light: "#fff3b5", base: "#ffcd3c", dark: "#c47c00" }} />
             <linearGradient id={id("e")} x1="0" y1="0" x2="0" y2="1">
@@ -162,25 +183,33 @@ export function ClayIcon({
               <stop offset="1" stopColor="#a35f00" />
             </linearGradient>
           </defs>
-          <ellipse cx="22" cy="47" rx="14" ry="6" fill={u("e")} />
-          <ellipse cx="22" cy="43.5" rx="14" ry="6" fill={u("a")} />
-          <ellipse cx="22" cy="40" rx="14" ry="6" fill={u("e")} />
-          <ellipse cx="22" cy="36.5" rx="14" ry="6" fill={u("a")} />
-          <circle cx="39" cy="31" r="16" fill={u("e")} />
-          <circle cx="38" cy="29.5" r="15" fill={u("a")} />
-          <circle cx="38" cy="29.5" r="10.5" fill="none" stroke="#d48a00" strokeWidth="2" opacity="0.7" />
-          <path
-            d="M38 22.5l2.1 4.4 4.8.6-3.5 3.3.9 4.7-4.3-2.3-4.3 2.3.9-4.7-3.5-3.3 4.8-.6z"
-            fill="#fff7d6"
-            opacity="0.95"
-          />
-          <Gloss id={ids.soft} cx={31.5} cy={21} rx={5.5} ry={2.2} rot={-35} />
+          {showsStill ? (
+            <>
+              <ellipse cx="22" cy="47" rx="14" ry="6" fill={u("e")} />
+              <ellipse cx="22" cy="43.5" rx="14" ry="6" fill={u("a")} />
+              <ellipse cx="22" cy="40" rx="14" ry="6" fill={u("e")} />
+              <ellipse cx="22" cy="36.5" rx="14" ry="6" fill={u("a")} />
+            </>
+          ) : null}
+          {showsMoving ? (
+            <>
+              <circle cx="39" cy="31" r="16" fill={u("e")} />
+              <circle cx="38" cy="29.5" r="15" fill={u("a")} />
+              <circle cx="38" cy="29.5" r="10.5" fill="none" stroke="#d48a00" strokeWidth="2" opacity="0.7" />
+              <path
+                d="M38 22.5l2.1 4.4 4.8.6-3.5 3.3.9 4.7-4.3-2.3-4.3 2.3.9-4.7-3.5-3.3 4.8-.6z"
+                fill="#fff7d6"
+                opacity="0.95"
+              />
+              <Gloss id={ids.soft} cx={31.5} cy={21} rx={5.5} ry={2.2} rot={-35} />
+            </>
+          ) : null}
         </Frame>
       );
 
     case "cloud":
       return (
-        <Frame size={size} className={className} title={title} ids={ids}>
+        <Frame size={size} className={className} title={title} ids={ids} hasGround={layer === "all"}>
           <defs>
             <Body id={id("a")} shade={{ light: "#ffffff", base: "#d9e6ff", dark: "#8ea6e0" }} />
             <Body id={id("b")} shade={{ light: "#ffd2a6", base: "#ff9f43", dark: "#d4600a" }} />
@@ -198,7 +227,7 @@ export function ClayIcon({
 
     case "compass":
       return (
-        <Frame size={size} className={className} title={title} ids={ids}>
+        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
           <defs>
             <Body id={id("a")} shade={{ light: "#b8ffe2", base: "#36dd9c", dark: "#0b8a5c" }} />
             <radialGradient id={id("f")} cx="40%" cy="35%" r="70%">
@@ -207,19 +236,31 @@ export function ClayIcon({
             </radialGradient>
             <Body id={id("b")} shade={{ light: "#ffb3c2", base: "#ff5d7d", dark: "#b5173f" }} />
           </defs>
-          <circle cx="32" cy="31" r="23" fill={u("a")} />
-          <circle cx="32" cy="31" r="16.5" fill={u("f")} />
-          <path d="M32 16.5l4.6 14.5L32 33.5 27.4 31z" fill={u("b")} />
-          <path d="M32 45.5L27.4 31 32 28.5 36.6 31z" fill="#eef3ff" />
-          <circle cx="32" cy="31" r="2.6" fill="#ffcf3f" />
-          <circle cx="32" cy="10" r="2" fill="#eafff6" opacity="0.9" />
-          <Gloss id={ids.soft} cx={22} cy={15.5} rx={6.5} ry={2.4} rot={-35} />
+          {showsStill ? (
+            <>
+              <circle cx="32" cy="31" r="23" fill={u("a")} />
+              <circle cx="32" cy="31" r="16.5" fill={u("f")} />
+            </>
+          ) : null}
+          {showsMoving ? (
+            <>
+              <path d="M32 16.5l4.6 14.5L32 33.5 27.4 31z" fill={u("b")} />
+              <path d="M32 45.5L27.4 31 32 28.5 36.6 31z" fill="#eef3ff" />
+              <circle cx="32" cy="31" r="2.6" fill="#ffcf3f" />
+            </>
+          ) : null}
+          {showsStill ? (
+            <>
+              <circle cx="32" cy="10" r="2" fill="#eafff6" opacity="0.9" />
+              <Gloss id={ids.soft} cx={22} cy={15.5} rx={6.5} ry={2.4} rot={-35} />
+            </>
+          ) : null}
         </Frame>
       );
 
     case "rocket":
       return (
-        <Frame size={size} className={className} title={title} ids={ids}>
+        <Frame size={size} className={className} title={title} ids={ids} hasGround={layer === "all"}>
           <defs>
             <Body id={id("a")} shade={{ light: "#ffffff", base: "#e3e9ff", dark: "#9aa9d6" }} />
             <Body id={id("b")} shade={{ light: "#ffb3c2", base: "#ff5d7d", dark: "#b5173f" }} />
@@ -230,14 +271,22 @@ export function ClayIcon({
               <stop offset="1" stopColor="#ff5d2e" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <path d="M26 46c0 6 3 10 6 13 3-3 6-7 6-13z" fill={u("d")} />
-          <path d="M22 34l-8 9 2 5 9-6z" fill={u("b")} />
-          <path d="M42 34l8 9-2 5-9-6z" fill={u("b")} />
-          <path d="M32 5c9 7 12 18 10 34l-3 7H25l-3-7C20 23 23 12 32 5z" fill={u("a")} />
-          <path d="M32 5c4.2 3.3 7 7.5 8.6 12.5H23.4C25 12.5 27.8 8.3 32 5z" fill={u("b")} />
-          <circle cx="32" cy="27" r="6" fill="#16205a" />
-          <circle cx="32" cy="27" r="4.4" fill={u("c")} />
-          <Gloss id={ids.soft} cx={27} cy={22} rx={2.2} ry={6} rot={10} o={0.7} />
+          {showsMoving ? (
+            <>
+              <path d="M26 46c0 6 3 10 6 13 3-3 6-7 6-13z" fill={u("d")} />
+            </>
+          ) : null}
+          {showsStill ? (
+            <>
+              <path d="M22 34l-8 9 2 5 9-6z" fill={u("b")} />
+              <path d="M42 34l8 9-2 5-9-6z" fill={u("b")} />
+              <path d="M32 5c9 7 12 18 10 34l-3 7H25l-3-7C20 23 23 12 32 5z" fill={u("a")} />
+              <path d="M32 5c4.2 3.3 7 7.5 8.6 12.5H23.4C25 12.5 27.8 8.3 32 5z" fill={u("b")} />
+              <circle cx="32" cy="27" r="6" fill="#16205a" />
+              <circle cx="32" cy="27" r="4.4" fill={u("c")} />
+              <Gloss id={ids.soft} cx={27} cy={22} rx={2.2} ry={6} rot={10} o={0.7} />
+            </>
+          ) : null}
         </Frame>
       );
 
@@ -408,6 +457,49 @@ export function ClayIcon({
         </Frame>
       );
   }
+}
+
+export type CupTone = "gold" | "silver" | "bronze" | "empty";
+
+const CUP_TONES: Record<CupTone, { body: Shade; edge: string; text: string }> = {
+  gold: { body: { light: "#fff6c2", base: "#ffcb3d", dark: "#c97b00" }, edge: "#e09a0c", text: "#3a2300" },
+  silver: { body: { light: "#ffffff", base: "#cdd7eb", dark: "#7583a6" }, edge: "#95a3c2", text: "#18213f" },
+  bronze: { body: { light: "#ffdcbb", base: "#e0955c", dark: "#8c4a20" }, edge: "#b86a34", text: "#2b1004" },
+  empty: { body: { light: "#6f83c4", base: "#3f5194", dark: "#212d5e" }, edge: "#4c5f9f", text: "#ffffff" },
+};
+
+/** A wide trophy cup with the score written in its bowl. */
+export function ScoreCup({ tone, score, size }: { tone: CupTone; score: number; size: number }) {
+  const id = useId();
+  const ids = { soft: `${id}soft`, ground: `${id}ground` };
+  const cup = CUP_TONES[tone];
+  const digits = String(score);
+  return (
+    <Frame size={size} ids={ids}>
+      <defs>
+        <Body id={`${id}cup`} shade={cup.body} />
+        <Body id={`${id}base`} shade={{ light: "#c4d0ff", base: "#5673ff", dark: "#24359e" }} />
+      </defs>
+      <path d="M12 11H5c0 10 4.5 17 12 18.5M52 11h7c0 10-4.5 17-12 18.5" fill="none" stroke={cup.edge} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M27.5 40h9l1.5 8h-12z" fill={cup.edge} />
+      <rect x="18" y="46.5" width="28" height="9.5" rx="4" fill={`url(#${id}base)`} />
+      <path d="M10.5 6h43v12c0 14-9 24-21.5 24S10.5 32 10.5 18z" fill={`url(#${id}cup)`} />
+      <rect x="8.5" y="3.5" width="47" height="6" rx="3" fill={cup.edge} />
+      <path d="M12 5.5h28" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+      <Gloss id={ids.soft} cx={16.5} cy={21} rx={2} ry={7} rot={10} o={0.6} />
+      <text
+        x="32"
+        y="28.5"
+        textAnchor="middle"
+        fontSize={digits.length > 3 ? 13.5 : 17}
+        fontWeight="700"
+        fill={cup.text}
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {digits}
+      </text>
+    </Frame>
+  );
 }
 
 /** Per-booth identity: clay object, accent colour and a short playful label. */
