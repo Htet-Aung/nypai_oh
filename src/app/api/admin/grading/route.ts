@@ -7,6 +7,8 @@ import { jsonOk } from "@/lib/utils/http";
 import type { AdminGradingQueueItemDTO } from "@/types/api";
 import type { GradingAuditDTO } from "@/types/question";
 import {
+  describeAnswer,
+  describeQuestion,
   parseExplainableFeedback,
   safeParseJsonObject,
 } from "@/app/api/admin/_lib/helpers";
@@ -62,6 +64,8 @@ export async function GET(request: NextRequest) {
       .select({
         id: questions.id,
         promptTitle: questions.promptTitle,
+        narrativeText: questions.narrativeText,
+        publicConfigJson: questions.publicConfigJson,
         questionType: questions.questionType,
         maxPoints: questions.maxPoints,
       })
@@ -83,6 +87,8 @@ export async function GET(request: NextRequest) {
     const boothRow = boothMap.get(sub.boothId);
     const questionRow = questionMap.get(sub.questionId);
     const auditObj = safeParseJsonObject(sub.gradingAuditJson);
+    const publicConfig = safeParseJsonObject(questionRow?.publicConfigJson ?? "{}");
+    const submittedPayload = safeParseJsonObject(sub.submittedPayloadJson);
 
     return {
       submissionId: sub.id,
@@ -97,10 +103,12 @@ export async function GET(request: NextRequest) {
       boothTitle: boothRow?.title ?? sub.boothId,
       questionId: sub.questionId,
       promptTitle: questionRow?.promptTitle ?? sub.questionId,
+      questionText: describeQuestion(questionRow?.narrativeText ?? "", publicConfig),
+      answerText: describeAnswer(publicConfig, submittedPayload),
       questionType: questionRow?.questionType ?? "open_text",
       maxPoints: questionRow?.maxPoints ?? 100,
       attemptNumber: sub.attemptNumber,
-      submittedPayload: safeParseJsonObject(sub.submittedPayloadJson),
+      submittedPayload,
       gradingStatus: sub.gradingStatus,
       flagStatus: sub.flagStatus,
       playerFlagReason: sub.playerFlagReason,

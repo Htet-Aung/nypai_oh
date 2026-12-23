@@ -11,6 +11,7 @@ import {
   players,
   questions,
   rewardTiers,
+  submissions,
 } from "@/db/schema";
 import { requestAntiSpoilerHint } from "@/lib/ai/hint-service";
 import {
@@ -20,8 +21,9 @@ import {
   MAX_HINTS_PER_QUESTION,
 } from "@/lib/ai/rate-limit";
 import { requirePlayerAuth } from "@/lib/auth/player-auth";
-import { safeJsonObject } from "@/lib/game/player-state";
+import { buildPublicAssignmentSummary, safeJsonObject } from "@/lib/game/player-state";
 import { jsonError, jsonOk } from "@/lib/utils/http";
+import { parseScoringConfig } from "@/types/question";
 import type {
   AiHintMessageDTO,
   AiHintThreadDTO,
@@ -229,6 +231,20 @@ export async function POST(
   const row = await loadAssignmentForPlayer(player.id, assignmentId);
   if (!row) {
     return jsonError("ASSIGNMENT_NOT_FOUND", "Question assignment not found.", 404);
+  }
+
+  const subs = await db
+    .select()
+    .from(submissions)
+    .where(and(eq(submissions.playerId, player.id), eq(submissions.assignmentId, assignmentId)));
+  const { isSolved } = buildPublicAssignmentSummary({
+    row,
+    subs,
+    usedAiHint: false,
+    scoringConfig: parseScoringConfig(session.scoringConfigJson),
+  });
+  if (isSolved) {
+    return jsonError("QUESTION_SOLVED", "You already solved this one, so hints are off.", 403);
   }
 
   let rawBody: unknown;

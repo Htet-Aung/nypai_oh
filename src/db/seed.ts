@@ -157,6 +157,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Mention what the project actually detects, predicts, or automates at the C43 booth — generic definitions earn partial marks.",
+      checklist: [
+        "One AI demo or project you saw, and what it does",
+        "The real problem it solves, or who it helps and how",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -167,20 +171,20 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
         {
           id: "c43_specific_demo",
           label: "References a concrete C43 AI capability or demo",
-          weight: 0.6,
+          weight: 0.5,
           depthGuide:
-            "0.0 if off-topic; 0.45 if only generic 'AI is smart'; 0.8-1.0 if naming vision, prediction, analytics dashboard, or LLM guardrail demo from the booth.",
+            "Vague: 'AI is smart'. Clear: names a vision, prediction, dashboard or LLM guardrail demo, or another AI demo they tried, and what it does.",
         },
         {
           id: "c43_real_world_impact",
           label: "Explains the real-world problem or user benefit",
-          weight: 0.4,
+          weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if vague ('helps people'); 0.85-1.0 if clearly explaining how the model aids decisions, safety, or efficiency.",
+            "Vague: 'it helps people'. Clear: says which problem it solves or who it helps, such as better decisions, safety or efficiency.",
         },
       ],
       genericExampleWarning:
-        "Saying only 'AI helps computers learn and solve problems' without C43 booth details is generic (~45%).",
+        "Saying only 'AI helps computers learn and solve problems' without C43 booth details is only Vague.",
     },
     aiHintContext:
       "Guide the student to look at the live C43 Applied AI project screens or ask a presenter what their model takes as input and what decision it outputs.",
@@ -275,6 +279,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Include a specific defense or forensics tool/scenario from the C54 zone for an In-Depth score!",
+      checklist: [
+        "One security tool or practice you saw in the chamber",
+        "Why it matters: how it stops an attack or helps investigate one",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -287,18 +295,18 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
           label: "Cites a C54 defense or forensics concept from the chamber",
           weight: 0.5,
           depthGuide:
-            "0.0 if off-topic; 0.45 if generic ('stops hackers'); 0.8-1.0 if mentioning packet analysis, SOC, phishing detection, forensics, or penetration testing.",
+            "Vague: 'stops hackers', or a security term on its own. Clear: names packet analysis, SOC monitoring, phishing detection, forensics or penetration testing as something they saw.",
         },
         {
           id: "c54_reasoning",
           label: "Explains why the practice protects systems or investigates incidents",
           weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if brief; 0.85-1.0 if explaining how evidence or monitoring mitigates attacks.",
+            "Vague: 'keeps you safe'. Clear: says how the practice stops an attack or helps investigate one.",
         },
       ],
       genericExampleWarning:
-        "Writing 'Cybersecurity protects computers from hackers' without referencing C54 chamber concepts is generic (~45%).",
+        "Writing 'Cybersecurity protects computers from hackers' without referencing C54 chamber concepts is only Vague.",
     },
     aiHintContext:
       "Encourage the student to ask the C54 Cyber Experience Chamber team how defenders spot suspicious network packets or investigate breaches.",
@@ -418,6 +426,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Name a concrete FinTech feature from C35 (such as fraud detection, digital payments, or financial analytics) and explain its user benefit.",
+      checklist: [
+        "One FinTech demo or feature you saw",
+        "How it helps people: faster, safer or better money decisions",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -428,20 +440,20 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
         {
           id: "c35_fintech_feature",
           label: "Names a specific C35 FinTech demo or capability",
-          weight: 0.6,
+          weight: 0.5,
           depthGuide:
-            "0.0 if off-topic; 0.45 if only generic 'apps handle money'; 0.8-1.0 if citing digital payments, fraud checks, ledger settlement, or financial analytics from the booth.",
+            "Vague: 'apps handle money'. Clear: names a digital payment, fraud check, ledger or financial analytics demo and what it does.",
         },
         {
           id: "c35_user_value",
           label: "Explains how it improves trust, speed, or business decisions",
-          weight: 0.4,
+          weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if vague ('it is faster'); 0.85-1.0 if explaining how the feature prevents fraud, speeds settlement, or informs financial choices.",
+            "Vague: 'it is faster'. Clear: says how it prevents fraud, speeds up payments or helps someone decide.",
         },
       ],
       genericExampleWarning:
-        "Writing only 'FinTech uses technology for banking' without citing a C35 booth concept is generic (~45%).",
+        "Writing only 'FinTech uses technology for banking' without citing a C35 booth concept is only Vague.",
     },
     aiHintContext:
       "Encourage the visitor to ask a C35 ambassador what financial problem their demo solves and how it keeps transactions fast and trustworthy.",
@@ -509,6 +521,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Reference a specific engineering practice from C85 (such as full-stack APIs, CI/CD, containers, or live monitoring) and its reliability impact.",
+      checklist: [
+        "One software or cloud practice the team uses",
+        "Why it helps: fewer bugs, smoother updates or less downtime",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -521,18 +537,18 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
           label: "Identifies a concrete C85 software or cloud engineering practice",
           weight: 0.5,
           depthGuide:
-            "0.0 if off-topic; 0.45 if only generic 'they write code'; 0.8-1.0 if citing full-stack architecture, CI/CD, containers, cloud deployment, or live monitoring.",
+            "Vague: 'they write code', or a tool name on its own. Clear: names full-stack architecture, CI/CD, containers, cloud deployment, testing or monitoring as something the team does.",
         },
         {
           id: "c85_reliability_benefit",
           label: "Explains how the practice improves reliability, scaling, or release speed",
           weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if vague ('works better'); 0.85-1.0 if clearly linking the practice to fewer bugs, smoother updates, or stable uptime.",
+            "Vague: 'it works better'. Clear: links the practice to fewer bugs, smoother updates or less downtime.",
         },
       ],
       genericExampleWarning:
-        "Writing 'Computing students build apps and websites' without naming a C85 cloud or DevOps practice is generic (~45%).",
+        "Writing 'Computing students build apps and websites' without naming a C85 cloud or DevOps practice is only Vague.",
     },
     aiHintContext:
       "Suggest asking a C85 presenter how their team tests, deploys, or monitors their application in the cloud.",
@@ -585,6 +601,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Mention both how C36 exploration works and at least one specialized SIT diploma (e.g., C43, C54, C35, C85).",
+      checklist: [
+        "How Year 1 works, and when you choose a diploma",
+        "The SIT diploma or area that interests you most",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -596,18 +616,18 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
           label: "Explains the Year 1 exploration & streaming structure",
           weight: 0.5,
           depthGuide:
-            "0.0 if wrong; 0.5 if vague; 0.85-1.0 if noting broad Year 1 IT foundations before streaming.",
+            "Vague: 'you learn IT'. Clear: says Year 1 covers broad IT foundations before choosing a diploma.",
         },
         {
           id: "c36_pathway_choice",
           label: "Connects to a specific SIT diploma or interest area",
           weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if generic ('IT'); 0.85-1.0 if naming a concrete area or diploma like AI, Cybersecurity, FinTech, or Computing.",
+            "Vague: 'I like IT'. Clear: names a diploma or area such as AI, Cybersecurity, FinTech or Computing.",
         },
       ],
       genericExampleWarning:
-        "Writing 'It helps you learn IT' without mentioning Year 1 exploration/streaming or diploma pathways is generic (~45%).",
+        "Writing 'It helps you learn IT' without mentioning Year 1 exploration/streaming or diploma pathways is only Vague.",
     },
     aiHintContext:
       "Suggest asking the C36 advisor how Year 1 lets undecided students sample different IT tracks before picking their diploma.",
@@ -726,6 +746,10 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
       maxChars: 500,
       guidanceTip:
         "Mention at least two of the partner schools (Business, Engineering, IT) and give a concrete example of how they work together.",
+      checklist: [
+        "At least two of the three schools, and what each one adds",
+        "A real problem or job where those skills work together",
+      ],
     },
     secretConfig: {
       boothReferenceFacts: [
@@ -738,18 +762,18 @@ const SEED_QUESTIONS: SeedQuestionInput[] = [
           label: "References the multi-school C24 bridge across Business, Engineering, and IT",
           weight: 0.5,
           depthGuide:
-            "0.0 if off-topic; 0.45 if vague ('learns many things'); 0.8-1.0 if naming at least two of SBM/Business, SEG/Engineering, and SIT/IT and their Year 1 exploration.",
+            "Vague: 'you learn many things'. Clear: names at least two of Business (SBM), Engineering (SEG) and IT (SIT) and what they bring.",
         },
         {
           id: "c24_applied_example",
           label: "Connects cross-disciplinary skills to a real-world problem or career path",
           weight: 0.5,
           depthGuide:
-            "0.0 if missing; 0.5 if generic ('helps get a job'); 0.85-1.0 if giving a concrete example such as smart retail, product launch, or tech-enabled operations.",
+            "Vague: 'it helps you get a job'. Clear: gives a real example where the skills combine, such as smart retail or a product launch.",
         },
       ],
       genericExampleWarning:
-        "Writing 'It teaches business and technology' without referencing the partner schools or a concrete cross-disciplinary example is generic (~45%).",
+        "Writing 'It teaches business and technology' without referencing the partner schools or a concrete cross-disciplinary example is only Vague.",
     },
     aiHintContext:
       "Ask the C24 advisor how Business Management, Engineering, and IT modules fit together in Year 1 and what kinds of roles use more than one discipline.",

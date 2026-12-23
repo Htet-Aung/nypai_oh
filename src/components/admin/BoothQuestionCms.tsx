@@ -56,6 +56,7 @@ interface QuestionFormDraft {
   otMinChars: number;
   otMaxChars: number;
   otGuidanceTip: string;
+  otChecklistText: string;
   otReferenceFactsText: string;
   otRubricCriteria: RubricCriterion[];
   otGenericWarning: string;
@@ -131,22 +132,23 @@ function emptyQuestionDraft(boothId: string, variantNum: number): QuestionFormDr
     otMinChars: 15,
     otMaxChars: 500,
     otGuidanceTip: "Include a concrete demo, tool, or concept from the booth!",
+    otChecklistText: "",
     otReferenceFactsText: "",
     otRubricCriteria: [
       {
         id: "booth_evidence",
         label: "Cites a concrete booth concept or demo",
-        weight: 0.6,
-        depthGuide: "0.0 if off-topic; 0.45 if generic; 0.85-1.0 if citing specific booth details.",
+        weight: 0.5,
+        depthGuide: "Vague: a general statement or a term on its own. Clear: names a booth demo and what it does.",
       },
       {
         id: "impact_explanation",
         label: "Explains real-world impact or purpose",
-        weight: 0.4,
-        depthGuide: "0.0 if missing; 0.5 if vague; 0.85-1.0 if clear and insightful.",
+        weight: 0.5,
+        depthGuide: "Vague: 'it helps people'. Clear: says which problem it solves or who it helps.",
       },
     ],
-    otGenericWarning: "Generic definitions without booth specifics earn ~45%.",
+    otGenericWarning: "Generic definitions without booth specifics are only Vague.",
 
     stPlaceholder: "Enter your answer or booth keyword...",
     stHelperText: "",
@@ -269,6 +271,9 @@ function questionToDraft(q: AdminQuestionDTO): QuestionFormDraft {
     otMinChars: Number(pub.minChars ?? 15),
     otMaxChars: Number(pub.maxChars ?? 500),
     otGuidanceTip: String(pub.guidanceTip ?? ""),
+    otChecklistText: Array.isArray(pub.checklist)
+      ? (pub.checklist as unknown[]).map(String).join("\n")
+      : "",
     otReferenceFactsText: Array.isArray(sec.boothReferenceFacts)
       ? (sec.boothReferenceFacts as unknown[]).map(String).join("\n")
       : "",
@@ -486,6 +491,7 @@ export function BoothQuestionCms() {
         minChars: d.otMinChars,
         maxChars: d.otMaxChars,
         ...(d.otGuidanceTip.trim() ? { guidanceTip: d.otGuidanceTip.trim() } : {}),
+        ...(d.otChecklistText.trim() ? { checklist: splitLines(d.otChecklistText) } : {}),
       };
       sec = {
         boothReferenceFacts: splitLines(d.otReferenceFactsText),
@@ -1265,6 +1271,23 @@ export function BoothQuestionCms() {
                 />
               </div>
 
+              <div>
+                <label
+                  htmlFor="ot-checklist"
+                  className="mb-1 block text-xs font-bold uppercase text-slate-600"
+                >
+                  Public Answer Checklist (1 per line, max 5, shown instead of the tip)
+                </label>
+                <textarea
+                  id="ot-checklist"
+                  rows={2}
+                  value={qDraft.otChecklistText}
+                  onChange={(e) => setQDraft({ ...qDraft, otChecklistText: e.target.value })}
+                  placeholder="Say what each rubric criterion wants, in the player's words"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"
+                />
+              </div>
+
               <div className="space-y-3 border-t border-blue-200 pt-3">
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase text-rose-800">
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1397,7 +1420,7 @@ export function BoothQuestionCms() {
                             next[cIdx] = { ...crit, depthGuide: e.target.value };
                             setQDraft({ ...qDraft, otRubricCriteria: next });
                           }}
-                          placeholder="Depth guide (e.g. 0.0 off-topic; 0.45 generic; 0.9 specific booth demo)"
+                          placeholder="What counts as Vague and as Clear here (e.g. Vague: 'stops hackers'. Clear: names a demo)"
                           className="min-h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
                         />
                       </div>

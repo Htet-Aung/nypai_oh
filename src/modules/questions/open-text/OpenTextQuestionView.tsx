@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Send, Sparkles } from "lucide-react";
+import { ListChecks, Loader2, Send, Sparkles } from "lucide-react";
 import { CooldownBar } from "@/components/quest/QuestionChrome";
 import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
@@ -16,6 +16,7 @@ export function OpenTextQuestionView({
   isPaused,
   isRedeemed,
   cooldownUntilMs,
+  attemptsLeft,
   lastSubmittedPayload,
   onSubmit,
 }: QuestionClientModuleProps<OpenTextPublicConfig>) {
@@ -59,7 +60,8 @@ export function OpenTextQuestionView({
 
   const cooldownSec = useCooldownSeconds(localCooldownUntil);
   const trimmedLen = answer.trim().length;
-  const isLocked = isExpired || isPaused || isRedeemed;
+  const isOutOfTries = attemptsLeft === 0;
+  const isLocked = isExpired || isPaused || isRedeemed || isOutOfTries;
   const isTooShort = trimmedLen < minChars;
   const isTooLong = trimmedLen > maxChars;
   const canSubmit = !isLocked && !submitting && cooldownSec === 0 && !isTooShort && !isTooLong;
@@ -76,6 +78,13 @@ export function OpenTextQuestionView({
         : meterPct >= 50
           ? "Good detail"
           : "Ready to send";
+
+  const triesText =
+    attemptsLeft === null
+      ? "You can improve it and send again."
+      : attemptsLeft === 0
+        ? "You've used all your tries here."
+        : `You have ${attemptsLeft} ${attemptsLeft === 1 ? "try" : "tries"} left. Your best score counts.`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +116,15 @@ export function OpenTextQuestionView({
         Tell us what you found
       </label>
 
-      {publicConfig.guidanceTip ? (
+      {publicConfig.checklist?.length ? (
+        <Notice tone="info" icon={ListChecks} title="For a high score, include:">
+          <ol className="list-decimal space-y-1 pl-4">
+            {publicConfig.checklist.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ol>
+        </Notice>
+      ) : publicConfig.guidanceTip ? (
         <Notice tone="info" icon={Sparkles}>
           {publicConfig.guidanceTip}
         </Notice>
@@ -135,7 +152,7 @@ export function OpenTextQuestionView({
           <i style={{ width: `calc(${Math.max(meterPct, 3)}% - 4px)`, transition: "width 220ms ease-out" }} />
         </div>
         <p className="mt-2 px-1 text-xs font-semibold text-ink-muted">
-          Saved on your phone as you type. You can improve it and send again (up to 5 tries).
+          Saved on your phone as you type. {triesText}
         </p>
       </div>
 
@@ -156,7 +173,7 @@ export function OpenTextQuestionView({
         ) : (
           <>
             <Send className="h-5 w-5" aria-hidden="true" />
-            {isSolved ? "Send a better answer" : "Send my answer"}
+            {isOutOfTries ? "No tries left" : isSolved ? "Send a better answer" : "Send my answer"}
           </>
         )}
       </button>

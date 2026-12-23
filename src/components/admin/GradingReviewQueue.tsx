@@ -14,7 +14,7 @@ import type {
   AdminGradingQueueItemDTO,
   AdminSessionSummaryDTO,
 } from "@/types/api";
-import type { GradingAuditDTO, ScoringConfig } from "@/types/question";
+import { getRubricLevelLabel, type GradingAuditDTO, type ScoringConfig } from "@/types/question";
 import { AdminDialog } from "@/components/admin/AdminDialog";
 import { adminFetch, formatDateTime } from "@/components/admin/admin-fetch";
 
@@ -210,10 +210,6 @@ export function GradingReviewQueue() {
         <div className="space-y-4">
           {items.map((item) => {
             const audit = item.gradingAudit as GradingAuditDTO;
-            const studentAnswer =
-              typeof item.submittedPayload.answer === "string"
-                ? item.submittedPayload.answer
-                : JSON.stringify(item.submittedPayload);
 
             return (
               <article
@@ -279,13 +275,22 @@ export function GradingReviewQueue() {
                   </div>
                 ) : null}
 
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-blue-900">
+                    Question Asked
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-900">
+                    {item.questionText}
+                  </p>
+                </div>
+
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                       Student Response
                     </p>
                     <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-900">
-                      {studentAnswer}
+                      {item.answerText}
                     </p>
                   </div>
 
@@ -297,6 +302,9 @@ export function GradingReviewQueue() {
                       <span className="font-mono text-slate-600">
                         {audit?.model ?? "deterministic"} • q={item.qualityScore.toFixed(2)} •
                         hint={item.hintMultiplierApplied}x
+                        {item.explainableFeedback.attemptMultiplier !== undefined
+                          ? ` • tries=${item.explainableFeedback.attemptMultiplier}x`
+                          : ""}
                         {audit?.latencyMs ? ` • ${audit.latencyMs}ms` : ""}
                       </span>
                     </div>
@@ -315,7 +323,8 @@ export function GradingReviewQueue() {
                             <div className="flex justify-between font-semibold text-slate-900">
                               <span>{c.label}</span>
                               <span>
-                                {Math.round(c.scoreRatio * 100)}% (w={c.weight})
+                                {getRubricLevelLabel(c.scoreRatio)} · {Math.round(c.scoreRatio * 100)}%
+                                (w={c.weight})
                               </span>
                             </div>
                             {c.evidenceQuote ? (
@@ -445,6 +454,7 @@ export function ScoringConfigEditor() {
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [config, setConfig] = useState<ScoringConfig | null>(null);
   const [hintStepsInput, setHintStepsInput] = useState("1.0, 0.85");
+  const [tryStepsInput, setTryStepsInput] = useState("1, 0.75, 0.5, 0.25");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -466,6 +476,7 @@ export function ScoringConfigEditor() {
       setSelectedSessionId(first.id);
       setConfig(first.scoringConfig);
       setHintStepsInput(first.scoringConfig.hintMultiplierByCount.join(", "));
+      setTryStepsInput(first.scoringConfig.attemptMultiplierByTry.join(", "));
     }
   }, []);
 
@@ -479,6 +490,7 @@ export function ScoringConfigEditor() {
     if (found) {
       setConfig(found.scoringConfig);
       setHintStepsInput(found.scoringConfig.hintMultiplierByCount.join(", "));
+      setTryStepsInput(found.scoringConfig.attemptMultiplierByTry.join(", "));
       setNoticeMsg(null);
       setErrorMsg(null);
     }
@@ -488,13 +500,22 @@ export function ScoringConfigEditor() {
     e.preventDefault();
     if (!selectedSessionId || !config || saving) return;
 
-    const parsedSteps = hintStepsInput
-      .split(",")
-      .map((s) => Number(s.trim()))
-      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+    const parseSteps = (input: string) =>
+      input
+        .split(",")
+        .filter((s) => s.trim())
+        .map(Number)
+        .filter((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+    const parsedSteps = parseSteps(hintStepsInput);
+    const parsedTrySteps = parseSteps(tryStepsInput);
 
     if (parsedSteps.length === 0) {
       setErrorMsg("Enter at least one valid hint multiplier between 0 and 1 (e.g. 1.0, 0.85)");
+      return;
+    }
+
+    if (parsedTrySteps.length === 0) {
+      setErrorMsg("Enter at least one valid try multiplier between 0 and 1 (e.g. 1, 0.75, 0.5, 0.25)");
       return;
     }
 
@@ -505,6 +526,7 @@ export function ScoringConfigEditor() {
     const payload: ScoringConfig = {
       ...config,
       hintMultiplierByCount: parsedSteps,
+      attemptMultiplierByTry: parsedTrySteps,
     };
 
     const res = await adminFetch<{ serverNow: number }>(
@@ -593,6 +615,23 @@ export function ScoringConfigEditor() {
             value={hintStepsInput}
             onChange={(e) => setHintStepsInput(e.target.value)}
             placeholder="1.0, 0.85"
+            className="min-h-10 w-full rounded-xl border border-slate-300 px-3 font-mono text-sm"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="try-multipliers"
+            className="mb-1 block text-xs font-bold uppercase text-slate-600"
+          >
+            Points Kept Per Try (not written answers)
+          </label>
+          <input
+            id="try-multipliers"
+            required
+            value={tryStepsInput}
+            onChange={(e) => setTryStepsInput(e.target.value)}
+            placeholder="1, 0.75, 0.5, 0.25"
             className="min-h-10 w-full rounded-xl border border-slate-300 px-3 font-mono text-sm"
           />
         </div>

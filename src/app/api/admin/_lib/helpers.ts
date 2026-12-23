@@ -125,6 +125,48 @@ export function safeParseJsonObject(raw: string): Record<string, unknown> {
   }
 }
 
+function itemTexts(items: unknown): Map<string, string> {
+  if (!Array.isArray(items)) return new Map();
+  return new Map(
+    (items as Array<{ id?: unknown; text?: unknown }>).map((i) => [String(i?.id), String(i?.text)])
+  );
+}
+
+/** The full question as the player saw it. */
+export function describeQuestion(
+  narrativeText: string,
+  publicConfig: Record<string, unknown>
+): string {
+  return [narrativeText, publicConfig.question ?? publicConfig.prompt]
+    .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+    .join("\n\n");
+}
+
+/** A submitted answer in words instead of option ids. */
+export function describeAnswer(
+  publicConfig: Record<string, unknown>,
+  payload: Record<string, unknown>
+): string {
+  if (typeof payload.answer === "string") return payload.answer;
+  if (typeof payload.optionId === "string") {
+    return itemTexts(publicConfig.options).get(payload.optionId) ?? payload.optionId;
+  }
+  if (Array.isArray(payload.orderedIds)) {
+    const items = itemTexts(publicConfig.items);
+    return payload.orderedIds
+      .map((id, i) => `${i + 1}) ${items.get(String(id)) ?? String(id)}`)
+      .join("\n");
+  }
+  if (payload.pairs && typeof payload.pairs === "object") {
+    const left = itemTexts(publicConfig.leftItems);
+    const right = itemTexts(publicConfig.rightItems);
+    return Object.entries(payload.pairs)
+      .map(([l, r]) => `${left.get(l) ?? l} → ${right.get(String(r)) ?? String(r)}`)
+      .join("\n");
+  }
+  return JSON.stringify(payload);
+}
+
 export function parseExplainableFeedback(raw: string): ExplainableFeedbackDTO {
   const obj = safeParseJsonObject(raw);
   return {
@@ -139,6 +181,8 @@ export function parseExplainableFeedback(raw: string): ExplainableFeedbackDTO {
     qualityScore: typeof obj.qualityScore === "number" ? obj.qualityScore : 0,
     maxPoints: typeof obj.maxPoints === "number" ? obj.maxPoints : 100,
     hintMultiplier: typeof obj.hintMultiplier === "number" ? obj.hintMultiplier : 1,
+    attemptMultiplier:
+      typeof obj.attemptMultiplier === "number" ? obj.attemptMultiplier : undefined,
     pointsAwarded: typeof obj.pointsAwarded === "number" ? obj.pointsAwarded : 0,
     criteriaScores: Array.isArray(obj.criteriaScores)
       ? (obj.criteriaScores as ExplainableFeedbackDTO["criteriaScores"])
@@ -147,6 +191,16 @@ export function parseExplainableFeedback(raw: string): ExplainableFeedbackDTO {
       typeof obj.improvementTip === "string" ? obj.improvementTip : undefined,
     explanationOnSolve:
       typeof obj.explanationOnSolve === "string" ? obj.explanationOnSolve : undefined,
+    moduleNote:
+      obj.moduleNote && typeof obj.moduleNote === "object"
+        ? (obj.moduleNote as ExplainableFeedbackDTO["moduleNote"])
+        : undefined,
+    isOffSyllabus: obj.isOffSyllabus === true ? true : undefined,
+    injection:
+      obj.injection === "mixed" || obj.injection === "injection_only"
+        ? obj.injection
+        : undefined,
+    isFreeRetry: obj.isFreeRetry === true ? true : undefined,
     isPendingReview:
       typeof obj.isPendingReview === "boolean" ? obj.isPendingReview : undefined,
     isOverridden:
@@ -774,6 +828,8 @@ export async function buildGradingQueueItemById(
   const questionRow = questionRows[0];
 
   const auditRaw = safeParseJsonObject(sub.gradingAuditJson);
+  const publicConfig = safeParseJsonObject(questionRow?.publicConfigJson ?? "{}");
+  const submittedPayload = safeParseJsonObject(sub.submittedPayloadJson);
 
   return {
     submissionId: sub.id,
@@ -788,10 +844,12 @@ export async function buildGradingQueueItemById(
     boothTitle: boothRow?.title ?? sub.boothId,
     questionId: sub.questionId,
     promptTitle: questionRow?.promptTitle ?? sub.questionId,
+    questionText: describeQuestion(questionRow?.narrativeText ?? "", publicConfig),
+    answerText: describeAnswer(publicConfig, submittedPayload),
     questionType: questionRow?.questionType ?? "open_text",
     maxPoints: questionRow?.maxPoints ?? 100,
     attemptNumber: sub.attemptNumber,
-    submittedPayload: safeParseJsonObject(sub.submittedPayloadJson),
+    submittedPayload,
     gradingStatus: sub.gradingStatus,
     flagStatus: sub.flagStatus,
     playerFlagReason: sub.playerFlagReason,

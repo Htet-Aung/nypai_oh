@@ -12,11 +12,13 @@ import { QuestLink } from "@/components/quest/QuestNav";
 import { CenterState, Confetti, Notice, rise } from "@/components/quest/QuestUi";
 import { useQuestState } from "@/hooks/use-quest-state";
 import { playerFetch } from "@/lib/auth/player-client";
+import { computeAttemptMultiplier, computeHintMultiplier } from "@/lib/game/scoring-engine";
 import { getQuestionViewComponent } from "@/modules/questions/registry";
 import type {
   PublicAssignmentDetailDTO,
   SubmitQuestionResponseDTO,
 } from "@/types/api";
+import { DEFAULT_SCORING_CONFIG } from "@/types/question";
 
 export default function QuestionDetailPage() {
   const params = useParams<{ assignmentId: string }>();
@@ -146,6 +148,18 @@ export default function QuestionDetailPage() {
     (player?.runStatus === "running" && liveRemainingMs <= 0);
   const isRedeemed = player?.redeemedAt !== null && player?.redeemedAt !== undefined;
 
+  const scoringConfig = questState?.session.scoringConfig ?? DEFAULT_SCORING_CONFIG;
+  const isWritten = detail.questionType === "open_text";
+  const passPct = Math.round(scoringConfig.passQualityThreshold * 100);
+  const nextTryMultiplier = computeAttemptMultiplier(detail.attemptCount + 1, scoringConfig);
+  const nextTryPoints = Math.round(
+    detail.maxPoints * nextTryMultiplier * computeHintMultiplier(detail.usedAiHint ? 1 : 0, scoringConfig)
+  );
+  const askedInline = detail.publicConfig.question ?? detail.publicConfig.prompt;
+  const questionText = [detail.narrativeText, askedInline]
+    .filter((s): s is string => typeof s === "string" && s.length > 0)
+    .join("\n\n");
+
   const QuestionView = getQuestionViewComponent(detail.questionType);
   const theme = getBoothTheme(detail.courseCode);
 
@@ -229,6 +243,21 @@ export default function QuestionDetailPage() {
         ) : null}
 
         <section className={`clay dq-rise p-5 ${detail.isSolved ? "glow-mint" : ""}`} style={rise(5)}>
+          {!detail.isSolved ? (
+            <p className="mb-4 text-xs font-bold text-ink-soft">
+              {isWritten ? (
+                <>
+                  Score <span className="text-gold">{passPct}% or more</span> to clear this booth. Below that, you keep
+                  the points but it won&apos;t count as done.
+                </>
+              ) : (
+                <>
+                  Try {detail.attemptCount + 1}: worth <span className="text-gold">{nextTryPoints} points</span>. Each
+                  wrong answer lowers this, so check the booth before you guess.
+                </>
+              )}
+            </p>
+          ) : null}
           {QuestionView ? (
             <QuestionView
               assignmentId={detail.assignmentId}
@@ -241,6 +270,7 @@ export default function QuestionDetailPage() {
               isPaused={Boolean(isPaused)}
               isRedeemed={Boolean(isRedeemed)}
               cooldownUntilMs={detail.cooldownUntilMs}
+              attemptsLeft={detail.attemptsLeft}
               lastSubmittedPayload={detail.latestSubmittedPayload}
               explainableFeedback={detail.explainableFeedback}
               onSubmit={handleSubmit}
@@ -255,6 +285,11 @@ export default function QuestionDetailPage() {
             key={detail.latestSubmissionId ?? "none"}
             assignmentId={detail.assignmentId}
             submissionId={detail.latestSubmissionId}
+            questionTitle={detail.promptTitle}
+            questionText={questionText}
+            isSolved={detail.isSolved}
+            attemptsLeft={detail.attemptsLeft}
+            passPct={passPct}
             feedback={detail.explainableFeedback}
             flagStatus={detail.flagStatus}
             playerFlagReason={detail.playerFlagReason}
@@ -271,6 +306,7 @@ export default function QuestionDetailPage() {
             boothTitle={detail.boothTitle}
             usedAiHintInitial={detail.usedAiHint}
             disabled={Boolean(isExpired || isPaused || isRedeemed)}
+            isSolved={detail.isSolved}
             onHintUnlocked={() => {
               void refreshQuest();
               void fetchDetail();

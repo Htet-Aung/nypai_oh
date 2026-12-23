@@ -71,6 +71,7 @@ export const evaluateOpenText: ServerQuestionEvaluator<
     sessionId: ctx.sessionId,
     playerId: ctx.playerId,
     questionId: ctx.questionId,
+    courseCode: ctx.courseCode,
     boothTitle: ctx.boothTitle,
     questionPrompt: ctx.promptTitle,
     narrativeText: ctx.narrativeText,
@@ -84,26 +85,26 @@ export const evaluateOpenText: ServerQuestionEvaluator<
     result.gradingStatus === "graded" &&
     result.qualityScore >= ctx.passQualityThreshold;
 
-  const flagStatus =
-    result.gradingStatus === "pending_review" ||
-    result.confidence === "low" ||
-    result.injectionSuspected
-      ? "ai_low_confidence"
-      : "none";
+  const isInjectionOnly = result.injectionType === "injection_only";
 
   return {
     isCorrect,
     gradingStatus: result.gradingStatus,
     qualityScore: result.qualityScore,
-    flagStatus,
+    flagStatus: result.flagStatus,
     triggerCooldown: true,
     explainableFeedback: {
-      summary: result.playerFeedback,
+      summary: isInjectionOnly
+        ? "There was no booth answer in there for us to mark. Tell us something real you saw!"
+        : result.playerFeedback,
       depthBand: result.depthBand,
       qualityScore: result.qualityScore,
       maxPoints: ctx.maxPoints,
-      criteriaScores: result.criteriaScores,
-      improvementTip: result.improvementTip,
+      criteriaScores: isInjectionOnly ? undefined : result.criteriaScores,
+      improvementTip: isInjectionOnly ? undefined : result.improvementTip,
+      moduleNote: result.moduleNote,
+      isOffSyllabus: result.isOffSyllabus || undefined,
+      injection: result.injectionType === "none" ? undefined : result.injectionType,
       isPendingReview: result.isPendingReview,
     },
     gradingAudit: result.gradingAudit,

@@ -17,6 +17,8 @@ import {
   DETERMINISTIC_COOLDOWN_MS,
   OPEN_TEXT_COOLDOWN_MS,
   OPEN_TEXT_MAX_ATTEMPTS,
+  countUsedAttempts,
+  isInjectionOnlySubmission,
   safeJsonObject,
 } from "@/lib/game/player-state";
 import { computeQuestionPoints } from "@/lib/game/scoring-engine";
@@ -186,7 +188,7 @@ export async function POST(
   const isOpenText = row.question.questionType === "open_text";
 
   if (isOpenText) {
-    if (existingSubs.length >= OPEN_TEXT_MAX_ATTEMPTS) {
+    if (countUsedAttempts(existingSubs) >= OPEN_TEXT_MAX_ATTEMPTS) {
       return jsonError(
         "MAX_ATTEMPTS_REACHED",
         `Maximum of ${OPEN_TEXT_MAX_ATTEMPTS} attempts reached for this question.`,
@@ -204,7 +206,9 @@ export async function POST(
         );
       }
     }
-  } else if (latestSub && !latestSub.isCorrect) {
+  } else if (existingSubs.some((s) => s.isCorrect)) {
+    return jsonError("ALREADY_SOLVED", "You already solved this one.", 409);
+  } else if (latestSub) {
     const cooldownUntil = latestSub.createdAt + DETERMINISTIC_COOLDOWN_MS;
     if (now < cooldownUntil) {
       return jsonError(
@@ -274,15 +278,23 @@ export async function POST(
     maxPoints: row.question.maxPoints,
     qualityScore: evalOutput.qualityScore,
     hintCountOnQuestion,
+    ...(isOpenText ? {} : { tryNumber: attemptNumber }),
     config: scoringConfig,
   });
+
+  const isFreeRetry =
+    evalOutput.explainableFeedback.injection === "injection_only" &&
+    !existingSubs.some(isInjectionOnlySubmission);
+  const usedAttempts = countUsedAttempts(existingSubs) + (isFreeRetry ? 0 : 1);
 
   const explainableFeedback: ExplainableFeedbackDTO = {
     ...evalOutput.explainableFeedback,
     qualityScore: pointsCalc.clampedQuality,
     maxPoints: row.question.maxPoints,
     hintMultiplier: pointsCalc.hintMultiplier,
+    ...(isOpenText ? {} : { attemptMultiplier: pointsCalc.attemptMultiplier }),
     pointsAwarded: pointsCalc.pointsAwarded,
+    isFreeRetry: isFreeRetry || undefined,
   };
 
   const beforeCutoff = isSubmissionWithinCutoff({
@@ -294,7 +306,20 @@ export async function POST(
 
   const submissionId = nanoid(12);
 
-  await db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx) => {
+    // Another answer landed while this one was being marked: drop this one, so sending
+    // several at once can't dodge the cooldown, the try limit or the points lost per try.
+    const current = await tx
+      .select({ id: submissions.id })
+      .from(submissions)
+      .where(
+        and(
+          eq(submissions.playerId, player.id),
+          eq(submissions.assignmentId, assignmentId)
+        )
+      );
+    if (current.length !== existingSubs.length) return false;
+
     await tx.insert(submissions).values({
       id: submissionId,
       sessionId: session.id,
@@ -323,11 +348,19 @@ export async function POST(
       .update(players)
       .set({ lastSeenAt: now })
       .where(eq(players.id, player.id));
+    return true;
   });
+  if (!saved) {
+    return jsonError(
+      "SUBMISSION_IN_PROGRESS",
+      "Another answer was already being checked. Refresh to see the result.",
+      409
+    );
+  }
 
   let cooldownUntilMs: number | null = null;
   if (isOpenText) {
-    if (attemptNumber < OPEN_TEXT_MAX_ATTEMPTS) {
+    if (usedAttempts < OPEN_TEXT_MAX_ATTEMPTS) {
       cooldownUntilMs = now + OPEN_TEXT_COOLDOWN_MS;
     }
   } else if (evalOutput.triggerCooldown) {

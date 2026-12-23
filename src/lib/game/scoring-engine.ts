@@ -20,25 +20,38 @@ export function computeHintMultiplier(
   return Math.max(config.hintMultiplierFloor, Math.min(1, configured));
 }
 
+/** Share of points kept when a question is solved on this try (1 = first try). */
+export function computeAttemptMultiplier(tryNumber: number, config: ScoringConfig): number {
+  const steps = config.attemptMultiplierByTry;
+  const idx = Math.min(Math.max(1, tryNumber), steps.length) - 1;
+  return Math.max(0, Math.min(1, steps[idx] ?? 1));
+}
+
 export function computeQuestionPoints(args: {
   maxPoints: number;
   qualityScore: number;
   hintCountOnQuestion: number;
+  /** Omit for open_text, where players are encouraged to improve their answer. */
+  tryNumber?: number;
   config: ScoringConfig;
 }): {
   pointsAwarded: number;
   hintMultiplier: number;
+  attemptMultiplier: number;
   clampedQuality: number;
 } {
   const clampedQuality = Math.max(0, Math.min(1, args.qualityScore));
   const hintMultiplier = computeHintMultiplier(args.hintCountOnQuestion, args.config);
+  const attemptMultiplier =
+    args.tryNumber === undefined ? 1 : computeAttemptMultiplier(args.tryNumber, args.config);
   const pointsAwarded = Math.round(
-    Math.max(0, args.maxPoints) * clampedQuality * hintMultiplier
+    Math.max(0, args.maxPoints) * clampedQuality * hintMultiplier * attemptMultiplier
   );
 
   return {
     pointsAwarded,
     hintMultiplier,
+    attemptMultiplier,
     clampedQuality,
   };
 }

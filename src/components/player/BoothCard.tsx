@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { Check, Flag, Hourglass, MapPin, Sparkles, Swords } from "lucide-react";
+import { Check, Flag, Hourglass, MapPin, RotateCcw, Sparkles, Swords, X } from "lucide-react";
 import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
 import { QuestLink } from "@/components/quest/QuestNav";
 import type { PublicAssignmentSummaryDTO } from "@/types/api";
@@ -23,14 +23,21 @@ export function getQuestionTypeLabel(type: string): string {
   }
 }
 
-export type BoothStatus = "solved" | "pending" | "flagged" | "excluded" | "open";
+export type BoothStatus = "solved" | "pending" | "flagged" | "excluded" | "retry" | "failed" | "open";
 
 export function getBoothStatus(a: PublicAssignmentSummaryDTO): BoothStatus {
   if (a.isExcludedByRescue) return "excluded";
   if (a.isSolved) return "solved";
   if (a.gradingStatus === "pending_review") return "pending";
   if (a.flagStatus === "player_flagged" || a.flagStatus === "ai_low_confidence") return "flagged";
+  if (a.attemptsLeft === 0) return "failed";
+  if (a.attemptCount > 0) return "retry";
   return "open";
+}
+
+/** Still something for the player to do here (not cleared, credited, out of tries or with staff). */
+export function isBoothPlayable(a: PublicAssignmentSummaryDTO): boolean {
+  return !a.isSolved && !a.isExcludedByRescue && a.attemptsLeft !== 0 && a.gradingStatus !== "pending_review";
 }
 
 /* ---------- Featured "Next stop" card ---------- */
@@ -106,6 +113,14 @@ function StatusBadge({ status, points }: { status: BoothStatus; points: number }
       </span>
     );
   }
+  if (status === "retry" || status === "failed") {
+    const Icon = status === "retry" ? RotateCcw : X;
+    return (
+      <span className="absolute -right-2 -top-2 z-10 grid h-8 w-8 place-items-center rounded-full border-2 border-night-900 bg-coral text-white shadow-[0_4px_10px_-2px_rgba(0,0,0,0.6)]">
+        <Icon className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+      </span>
+    );
+  }
   return null;
 }
 
@@ -131,7 +146,11 @@ export function QuestMapNode({
           ? "Flagged for review"
           : status === "excluded"
             ? "Already credited"
-            : "Not done yet";
+            : status === "retry"
+              ? "Not cleared yet, try again"
+              : status === "failed"
+                ? "Not cleared, no tries left"
+                : "Not done yet";
 
   const tile = (
     <>
@@ -155,6 +174,11 @@ export function QuestMapNode({
           {assignment.courseCode}
         </span>
         <span className="block text-[11px] font-extrabold text-ink-soft">{theme.tagline}</span>
+        {status === "retry" || status === "failed" ? (
+          <span className="block text-[11px] font-extrabold text-coral">
+            {status === "retry" ? "Try again" : "No tries left"}
+          </span>
+        ) : null}
         <span
           title={assignment.locationHint}
           className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-bold text-ink-muted"
@@ -226,6 +250,13 @@ export function BoothListItem({
       case "excluded":
         return (
           <span className="pill shrink-0 text-ink-muted">Credited</span>
+        );
+      case "retry":
+      case "failed":
+        return (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-coral px-2.5 py-1 text-xs font-extrabold text-white">
+            {status === "retry" ? "Try again" : "No tries left"}
+          </span>
         );
       default:
         return isNext ? (

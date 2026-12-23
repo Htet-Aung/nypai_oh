@@ -23,13 +23,13 @@ export const defaultOpenTextSecretConfig: OpenTextSecretConfig = {
     {
       id: "detail",
       label: "Specific Booth Detail",
-      weight: 0.6,
+      weight: 0.5,
       depthGuide: "Names a concrete tool, demo, or concept from the booth.",
     },
     {
       id: "insight",
       label: "Personal Takeaway",
-      weight: 0.4,
+      weight: 0.5,
       depthGuide: "Explains why it matters or how it works.",
     },
   ],

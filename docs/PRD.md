@@ -218,7 +218,8 @@ Each `open_text` question defines hidden **`boothReferenceFacts`** and **weighte
 **Strict Rule:** Gemini outputs **only** structured rubric quality (`criteriaScores[]`, `q_raw in [0, 1]`, `depthBand`, `flags`, feedback). **Backend TypeScript** deterministically computes all scores:
 
 1. **Per-Question Points ($Q_i$):**
-   $$Q_i = \text{round}\big(M_i \times q_i \times H(h_i)\big)$$
+   $$Q_i = \text{round}\big(M_i \times q_i \times H(h_i) \times A(t_i)\big)$$
+   * $A(t_i)$: **Try Factor** for questions with a definite right answer ($1.00$, $0.75$, $0.50$, then $0.25$), so guessing repeatedly costs points. Always $1$ for `open_text`.
    * $M_i$: Max points for question $i$ (default `100`).
    * $q_i \in [0, 1]$: Quality factor (`1.0` for exact deterministic match; weighted rubric average for `open_text`, or `0` if wrong/off-topic).
    * $H(h_i)$: Bounded multiplicative **AI-Hint Factor** for using hints on question $i$ ($h_i = 0 \implies 1.00$; $h_i = 1 \implies 0.85$, configurable down to a floor such as `0.70`). Multiplicative scaling ensures a student who uses a nudge still earns meaningfully more for a deep answer (`100 * 1.0 * 0.85 = 85`) than a shallow one (`100 * 0.45 * 0.85 = 38`), and never goes negative.

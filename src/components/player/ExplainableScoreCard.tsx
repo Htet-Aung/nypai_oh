@@ -1,16 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Flag, Hourglass, Lightbulb, ShieldCheck, X } from "lucide-react";
+import { BookOpen, CheckCircle2, CircleAlert, Flag, Hourglass, Lightbulb, ShieldCheck, VenetianMask, X } from "lucide-react";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { CountUpFromZero, Notice, StarRating, starsForQuality } from "@/components/quest/QuestUi";
 import { playerFetch } from "@/lib/auth/player-client";
 import type { FlagSubmissionResponseDTO } from "@/types/api";
-import type { DepthBand, ExplainableFeedbackDTO, FlagStatus } from "@/types/question";
+import {
+  getRubricLevelLabel,
+  type DepthBand,
+  type ExplainableFeedbackDTO,
+  type FlagStatus,
+  type ModuleNoteDTO,
+} from "@/types/question";
 
 export interface ExplainableScoreCardProps {
   assignmentId: string;
   submissionId: string | null;
+  questionTitle: string;
+  questionText: string;
+  isSolved: boolean;
+  attemptsLeft: number | null;
+  passPct: number;
   feedback: ExplainableFeedbackDTO;
   flagStatus: FlagStatus | null;
   playerFlagReason: string | null;
@@ -32,6 +43,12 @@ function getDepthBandBadge(band?: DepthBand): { label: string; className: string
   }
 }
 
+const MODULE_NOTE_TITLE: Record<ModuleNoteDTO["kind"], string> = {
+  mentioned: "You named a real module!",
+  matched: "What you found links to a module",
+  suggested: "A module you might like",
+};
+
 function EqChip({ value, label, tone = "plain" }: { value: string; label: string; tone?: "plain" | "gold" }) {
   return (
     <span
@@ -50,6 +67,11 @@ function EqChip({ value, label, tone = "plain" }: { value: string; label: string
 export function ExplainableScoreCard({
   assignmentId,
   submissionId,
+  questionTitle,
+  questionText,
+  isSolved,
+  attemptsLeft,
+  passPct,
   feedback,
   flagStatus,
   playerFlagReason,
@@ -72,6 +94,7 @@ export function ExplainableScoreCard({
   const depthBadge = getDepthBandBadge(feedback.depthBand);
   const qualityPct = Math.round(feedback.qualityScore * 100);
   const hintPct = Math.round(feedback.hintMultiplier * 100);
+  const isWritten = feedback.attemptMultiplier === undefined;
   const stars = feedback.isPendingReview ? 0 : starsForQuality(feedback.qualityScore);
 
   const handleFlagSubmit = async (e: React.FormEvent) => {
@@ -99,6 +122,35 @@ export function ExplainableScoreCard({
 
   return (
     <section className="clay dq-drop overflow-hidden p-5" aria-label="Why I got this score">
+      {feedback.injection ? (
+        <Notice tone="info" icon={VenetianMask} title="Nice try, prompt injector!" className="mb-4">
+          <p>
+            You tried to trick our AI instead of just answering. If you like doing things the unconventional way,
+            Cybersecurity &amp; Digital Forensics (C54) could suit you. Ask the C54 booth about their{" "}
+            <strong>Applied AI for Cybersecurity Project</strong> module!
+          </p>
+          <p className="mt-1.5 font-bold">
+            {feedback.injection === "mixed"
+              ? "We only marked the real part of your answer."
+              : feedback.isFreeRetry
+                ? "This one didn't use up a try. Have another go with a real answer."
+                : "This one used up a try. Send a real answer next time."}
+          </p>
+        </Notice>
+      ) : null}
+
+      {!isSolved && !feedback.isPendingReview && !feedback.isOverridden ? (
+        <Notice tone="danger" icon={CircleAlert} title="Not cleared yet" className="mb-4">
+          {isWritten
+            ? `Your answer got ${qualityPct}%. You need ${passPct}% to clear this booth. ${
+                attemptsLeft === 0
+                  ? "You've used all your tries, but you keep your best points."
+                  : "Add what's missing below and send it again."
+              }`
+            : "That's not right yet. Check the booth and try again."}
+        </Notice>
+      ) : null}
+
       <div className="flex flex-col items-center text-center">
         {feedback.isPendingReview ? (
           <div className="dq-float">
@@ -144,6 +196,12 @@ export function ExplainableScoreCard({
           <EqChip value={`${qualityPct}%`} label="Quality" />
           <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">×</span>
           <EqChip value={`${hintPct}%`} label="Hint" />
+          {feedback.attemptMultiplier !== undefined ? (
+            <>
+              <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">×</span>
+              <EqChip value={`${Math.round(feedback.attemptMultiplier * 100)}%`} label="Tries" />
+            </>
+          ) : null}
           <span className="font-display text-lg font-bold text-ink-muted" aria-hidden="true">=</span>
           <EqChip value={String(feedback.pointsAwarded)} label="Points" tone="gold" />
         </div>
@@ -163,7 +221,10 @@ export function ExplainableScoreCard({
                     {c.label}
                     <span className="ml-1 text-xs font-bold text-ink-muted">({weightPct}% of score)</span>
                   </span>
-                  <span className="dq-num shrink-0 text-base font-bold text-gold">{pct}%</span>
+                  <span className="shrink-0 text-right text-sm font-bold text-gold">
+                    {getRubricLevelLabel(c.scoreRatio)}
+                    <span className="dq-num block text-xs text-ink-muted">{pct}%</span>
+                  </span>
                 </div>
                 <div className={`track ${trackTone}`}>
                   <i style={{ width: `calc(${Math.max(pct, 4)}% - 4px)` }} />
@@ -179,6 +240,23 @@ export function ExplainableScoreCard({
       ) : null}
 
       <div className="mt-4 space-y-3">
+        {feedback.moduleNote ? (
+          <Notice tone="info" icon={BookOpen} title={MODULE_NOTE_TITLE[feedback.moduleNote.kind]}>
+            <p>
+              <strong>{feedback.moduleNote.moduleName}</strong> (Year {feedback.moduleNote.year},{" "}
+              {feedback.moduleNote.courseCode})
+            </p>
+            {feedback.moduleNote.connection ? <p className="mt-1">{feedback.moduleNote.connection}</p> : null}
+          </Notice>
+        ) : null}
+
+        {feedback.isOffSyllabus ? (
+          <Notice tone="warn" title="Not quite this course">
+            We couldn&apos;t link your answer to this booth or its modules, so the score is limited. Tell us about
+            something you saw here.
+          </Notice>
+        ) : null}
+
         {feedback.improvementTip ? (
           <Notice tone="warn" icon={Lightbulb} title="Level-up tip">
             {feedback.improvementTip}
@@ -202,7 +280,8 @@ export function ExplainableScoreCard({
         <div className="mt-4">
           {localFlagged || flagStatus === "player_flagged" ? (
             <Notice tone="danger" icon={Flag} title="Sent to staff for a second look">
-              {playerFlagReason ? `"${playerFlagReason}"` : null}
+              <p className="font-bold">{questionTitle}</p>
+              {playerFlagReason ? <p>&ldquo;{playerFlagReason}&rdquo;</p> : null}
             </Notice>
           ) : (
             <button
@@ -252,6 +331,13 @@ export function ExplainableScoreCard({
               </p>
 
               <form onSubmit={handleFlagSubmit} className="mt-4 space-y-3">
+                <div className="clay-inset max-h-40 overflow-y-auto p-3 text-sm">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-muted">
+                    The question
+                  </p>
+                  <p className="mt-1 font-bold text-ink">{questionTitle}</p>
+                  <p className="mt-0.5 whitespace-pre-line text-ink-soft">{questionText}</p>
+                </div>
                 <textarea
                   rows={3}
                   value={reason}

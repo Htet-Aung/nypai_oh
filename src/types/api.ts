@@ -158,6 +158,7 @@ export interface PublicAssignmentSummaryDTO {
   bestPointsAwarded: number;
   usedAiHint: boolean;
   attemptCount: number;
+  attemptsLeft: number | null; // null = no limit
   lastAttemptAt: number | null;
 }
 
@@ -385,6 +386,8 @@ export interface AdminGradingQueueItemDTO {
   boothTitle: string;
   questionId: string;
   promptTitle: string;
+  questionText: string;
+  answerText: string;
   questionType: string;
   maxPoints: number;
   attemptNumber: number;

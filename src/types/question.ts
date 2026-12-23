@@ -19,6 +19,25 @@ export type QuestionType = BuiltInQuestionType | (string & {});
 export const depthBandSchema = z.enum(["off_topic", "generic", "specific", "in_depth"]);
 export type DepthBand = z.infer<typeof depthBandSchema>;
 
+// One rubric for every written question. The AI only picks a level; code turns it into marks.
+export const RUBRIC_LEVELS = [
+  { id: "missing", label: "Missing", ratio: 0 },
+  { id: "vague", label: "Vague", ratio: 0.45 },
+  { id: "clear", label: "Clear", ratio: 0.8 },
+  { id: "detailed", label: "Detailed", ratio: 1 },
+] as const;
+export const rubricLevelSchema = z.enum(["missing", "vague", "clear", "detailed"]);
+export type RubricLevel = z.infer<typeof rubricLevelSchema>;
+
+export function getRubricLevelRatio(level: RubricLevel): number {
+  return RUBRIC_LEVELS.find((l) => l.id === level)?.ratio ?? 0;
+}
+
+/** Highest level reached by a score; also names scores saved before levels existed. */
+export function getRubricLevelLabel(scoreRatio: number): string {
+  return [...RUBRIC_LEVELS].reverse().find((l) => scoreRatio >= l.ratio)?.label ?? "Missing";
+}
+
 export const gradingStatusSchema = z.enum(["graded", "pending_review", "overridden"]);
 export type GradingStatus = z.infer<typeof gradingStatusSchema>;
 
@@ -47,16 +66,30 @@ export interface RubricCriterionScoreDTO {
   reason: string;
 }
 
+export interface ModuleNoteDTO {
+  // mentioned: player named it; matched: answer relates to it; suggested: introduced by us
+  kind: "mentioned" | "matched" | "suggested";
+  courseCode: string;
+  moduleName: string;
+  year: number;
+  connection?: string;
+}
+
 export interface ExplainableFeedbackDTO {
   summary: string;
   depthBand?: DepthBand;
   qualityScore: number; // q_i in [0, 1]
   maxPoints: number;
   hintMultiplier: number;
+  attemptMultiplier?: number; // Only on question types with a definite right answer
   pointsAwarded: number;
   criteriaScores?: RubricCriterionScoreDTO[];
   improvementTip?: string;
   explanationOnSolve?: string;
+  moduleNote?: ModuleNoteDTO;
+  isOffSyllabus?: boolean;
+  injection?: "mixed" | "injection_only";
+  isFreeRetry?: boolean;
   isPendingReview?: boolean;
   isOverridden?: boolean;
   adminOverrideNote?: string | null;
@@ -69,6 +102,12 @@ export interface GradingAuditDTO {
   latencyMs?: number | null;
   confidence?: "high" | "medium" | "low";
   injectionSuspected?: boolean;
+  injectionType?: "none" | "mixed" | "injection_only";
+  injectionSignals?: string[];
+  syllabusMatch?: "strong" | "related" | "none";
+  matchedModules?: string[];
+  unverifiedQuotes?: string[];
+  isReusedReply?: boolean; // Same answer to the same question was marked before
   rubricSnapshot?: RubricCriterion[];
   criteriaScores?: RubricCriterionScoreDTO[];
   rawOutputText?: string;
@@ -78,6 +117,8 @@ export interface GradingAuditDTO {
 export const scoringConfigSchema = z.object({
   hintMultiplierByCount: z.array(z.number().min(0).max(1)).min(1).default([1.0, 0.85]),
   hintMultiplierFloor: z.number().min(0).max(1).default(0.7),
+  // Share of points kept when solving on try 1, 2, 3...; the last value repeats. Not used for open_text.
+  attemptMultiplierByTry: z.array(z.number().min(0).max(1)).min(1).default([1.0, 0.75, 0.5, 0.25]),
   completionBonusPoints: z.number().int().min(0).default(100),
   completionMinSolvedRatio: z.number().min(0).max(1).default(1.0),
   maxTimeBonusPoints: z.number().int().min(0).default(100),
@@ -89,6 +130,7 @@ export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   hintMultiplierByCount: [1.0, 0.85],
   hintMultiplierFloor: 0.7,
+  attemptMultiplierByTry: [1.0, 0.75, 0.5, 0.25],
   completionBonusPoints: 100,
   completionMinSolvedRatio: 1.0,
   maxTimeBonusPoints: 100,
@@ -128,6 +170,8 @@ export const openTextPublicConfigSchema = z.object({
   minChars: z.number().int().min(1).max(200).default(15),
   maxChars: z.number().int().min(50).max(2000).default(500),
   guidanceTip: z.string().optional(),
+  // Player-friendly version of what the secret rubric looks for
+  checklist: z.array(z.string().min(1)).max(5).optional(),
 });
 export type OpenTextPublicConfig = z.infer<typeof openTextPublicConfigSchema>;
 
@@ -256,6 +300,7 @@ export interface QuestionClientModuleProps<
   isPaused: boolean;
   isRedeemed: boolean;
   cooldownUntilMs: number | null;
+  attemptsLeft: number | null; // null = no limit
   lastSubmittedPayload?: Record<string, unknown> | null;
   explainableFeedback: ExplainableFeedbackDTO | null;
   onSubmit: (payload: Record<string, unknown>) => Promise<{

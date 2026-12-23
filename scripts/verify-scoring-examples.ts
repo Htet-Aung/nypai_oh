@@ -23,11 +23,28 @@ const checks: CheckCase[] = [
     run: () => {
       assert.deepEqual(DEFAULT_SCORING_CONFIG.hintMultiplierByCount, [1.0, 0.85]);
       assert.equal(DEFAULT_SCORING_CONFIG.hintMultiplierFloor, 0.7);
+      assert.deepEqual(DEFAULT_SCORING_CONFIG.attemptMultiplierByTry, [1.0, 0.75, 0.5, 0.25]);
       assert.equal(DEFAULT_SCORING_CONFIG.completionBonusPoints, 100);
       assert.equal(DEFAULT_SCORING_CONFIG.completionMinSolvedRatio, 1.0);
       assert.equal(DEFAULT_SCORING_CONFIG.maxTimeBonusPoints, 100);
       assert.equal(DEFAULT_SCORING_CONFIG.passQualityThreshold, 0.4);
       assert.equal(DEFAULT_SCORING_CONFIG.pointsPerRescueSolvedDefault, 85);
+    },
+  },
+  {
+    name: "Points kept per try",
+    run: () => {
+      const points = (tryNumber: number | undefined, hintCountOnQuestion: number) =>
+        computeQuestionPoints({
+          maxPoints: 100,
+          qualityScore: 1,
+          hintCountOnQuestion,
+          tryNumber,
+          config: DEFAULT_SCORING_CONFIG,
+        }).pointsAwarded;
+      assert.deepEqual([1, 2, 3, 4, 9].map((t) => points(t, 0)), [100, 75, 50, 25, 25]);
+      assert.equal(points(2, 1), 64);
+      assert.equal(points(undefined, 0), 100);
     },
   },
   {

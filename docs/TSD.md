@@ -762,12 +762,11 @@ export async function gradeOpenTextWithExplainability(params: {
               type: "object",
               properties: {
                 criterionId: { type: "string" },
-                label: { type: "string" },
-                scoreRatio: { type: "number" },
+                level: { type: "string", enum: ["missing", "vague", "clear", "detailed"] },
                 evidenceQuote: { type: "string" },
                 reason: { type: "string" },
               },
-              required: ["criterionId", "label", "scoreRatio", "evidenceQuote", "reason"],
+              required: ["criterionId", "evidenceQuote", "reason", "level"],
             },
           },
           playerFeedback: { type: "string" },
@@ -797,7 +796,7 @@ export async function gradeOpenTextWithExplainability(params: {
 
 **Fallback & Safety Rules:**
 * Wrap the Gemini call in a `10s` `AbortController` timeout. On error/timeout, save submission with `gradingStatus: "pending_review"`, `flagStatus: "ai_low_confidence"`, and tell the player *"Your answer is saved! AI grading is busy—a facilitator will review it shortly."*
-* Compute `qualityScore` ($q_i$) **deterministically in TypeScript** from `criteriaScores` × `rubricCriteria[k].weight` (clamped to `[0, 1]`), never trusting any LLM-invented total.
+* Compute `qualityScore` ($q_i$) **deterministically in TypeScript** from each criterion's `level` (`RUBRIC_LEVELS`: 0, 0.45, 0.8, 1) × `rubricCriteria[k].weight` (clamped to `[0, 1]`), never trusting any LLM-invented total.
 * Allow players to re-submit to improve a low `open_text` score (unless max attempts reached or session expired); keep the **highest earned score** for that `assignmentId`.
 
 ### 9.3 Deterministic Scoring Engine (`src/lib/game/scoring-engine.ts`)
@@ -808,6 +807,7 @@ Configurable via `sessions.scoringConfigJson` (exact weights TBD with lecturer):
 export interface ScoringConfig {
   hintMultiplierByCount: number[]; // e.g. [1.0, 0.85] with floor 0.70
   hintMultiplierFloor: number;     // e.g. 0.70
+  attemptMultiplierByTry: number[]; // e.g. [1.0, 0.75, 0.5, 0.25]; not used for open_text
   completionBonusPoints: number;   // e.g. 100
   completionMinSolvedRatio: number;// e.g. 1.0 (all booths)
   maxTimeBonusPoints: number;      // e.g. 100 (scaled by solvedRatio * remainingRatio)
@@ -817,7 +817,7 @@ export interface ScoringConfig {
 ```
 
 Formulas implemented purely in `scoring-engine.ts`:
-* $Q_i = \text{round}(M_i \times q_i \times H(h_i))$, where $H(0) = 1.0$, $H(1) = \text{hintMultiplierByCount}[1] \text{ (e.g. } 0.85\text{)}$, floored at `hintMultiplierFloor`.
+* $Q_i = \text{round}(M_i \times q_i \times H(h_i) \times A(t_i))$, where $A$ is `attemptMultiplierByTry` for try $t_i$ (always $1$ for `open_text`), $H(0) = 1.0$, $H(1) = \text{hintMultiplierByCount}[1] \text{ (e.g. } 0.85\text{)}$, floored at `hintMultiplierFloor`.
 * $B_{\text{complete}} = \text{solvedRatio} \ge \text{completionMinSolvedRatio} \ ?\ \text{completionBonusPoints} : 0$.
 * $B_{\text{time}} = \text{round}\big(B_{\max} \times \frac{n_{\text{solved}}}{N} \times \max(0, 1 - \frac{t_{\text{elapsed}}}{T_{\text{allocated}}})\big)$, where $t_{\text{elapsed}} = (\text{finishedAt or now}) - \text{runStartedAt} - \text{totalPausedMs}$.
 * $S_{\text{total}} = \sum Q_i + B_{\text{complete}} + B_{\text{time}} + \text{seededPoints} + \text{waitingRoomBonusPoints}$.

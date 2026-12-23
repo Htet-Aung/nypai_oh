@@ -183,6 +183,24 @@ export async function lazyExpirePlayerIfNeeded(
   return player;
 }
 
+export function isInjectionOnlySubmission(sub: SubmissionRow): boolean {
+  const feedback = safeJsonParse<Partial<ExplainableFeedbackDTO> | null>(
+    sub.explainableFeedbackJson,
+    null
+  );
+  return feedback?.injection === "injection_only";
+}
+
+/** Tries used on a question. The first pure prompt injection is free. */
+export function countUsedAttempts(subs: SubmissionRow[]): number {
+  return subs.length - (subs.some(isInjectionOnlySubmission) ? 1 : 0);
+}
+
+/** Tries remaining, or null for question types without a limit. */
+export function computeAttemptsLeft(questionType: string, attemptCount: number): number | null {
+  return questionType === "open_text" ? Math.max(0, OPEN_TEXT_MAX_ATTEMPTS - attemptCount) : null;
+}
+
 export interface AssignmentJoinedRow {
   assignment: PlayerAssignmentRow;
   booth: BoothRow;
@@ -303,7 +321,7 @@ function summarizeAssignmentSubmissions(args: {
     bestPointsAwarded,
     gradingStatus: latestSubmission.gradingStatus,
     flagStatus: latestSubmission.flagStatus,
-    attemptCount: subs.length,
+    attemptCount: countUsedAttempts(subs),
     lastAttemptAt,
     latestSubmission,
   };
@@ -346,6 +364,7 @@ export function buildPublicAssignmentSummary(args: {
     bestPointsAwarded: stats.bestPointsAwarded,
     usedAiHint,
     attemptCount: stats.attemptCount,
+    attemptsLeft: computeAttemptsLeft(row.question.questionType, stats.attemptCount),
     lastAttemptAt: stats.lastAttemptAt,
   };
 }
@@ -416,6 +435,7 @@ export function buildPublicAssignmentDetail(args: {
     bestPointsAwarded: stats.bestPointsAwarded,
     usedAiHint,
     attemptCount: stats.attemptCount,
+    attemptsLeft: computeAttemptsLeft(row.question.questionType, stats.attemptCount),
     lastAttemptAt: stats.lastAttemptAt,
     narrativeText: row.question.narrativeText,
     imageUrl: row.question.imageUrl,

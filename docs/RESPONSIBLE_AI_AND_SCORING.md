@@ -1,6 +1,6 @@
 # Responsible AI and scoring rationale
 
-Discovery Quest separates AI grading from score arithmetic. Gemini evaluates open-ended answers against a structured booth rubric and returns a quality ratio between `0.00` and `1.00`. Backend TypeScript in `src/lib/game/scoring-engine.ts` and `src/lib/game/tier-engine.ts` computes every point total, bonus, and prize tier from deterministic formulas.
+Discovery Quest separates AI grading from score arithmetic. Gemini evaluates open-ended answers against a structured booth rubric and picks one of four shared levels per criterion, which code turns into a quality ratio between `0.00` and `1.00`. Backend TypeScript in `src/lib/game/scoring-engine.ts` and `src/lib/game/tier-engine.ts` computes every point total, bonus, and prize tier from deterministic formulas.
 
 Run the verification script to confirm every number in this document against production code.
 
@@ -16,13 +16,24 @@ Each question awards points from its maximum points `M_i`, its clamped quality s
 Q_i = round(M_i * q_i * H(h_i))
 ```
 
-For `open_text` questions, Gemini grades each rubric criterion and maps the weighted score to four depth bands.
+For `open_text` questions, every question uses the same rubric: two criteria worth 50% each (what you saw, and why it matters), marked on one scale. The AI picks a level and never a number. `RUBRIC_LEVELS` in `src/types/question.ts` sets the marks.
+
+| Level | Ratio | Meaning |
+| --- | --- | --- |
+| Missing | `0.00` | Says nothing about it, or is wrong or unrelated. |
+| Vague | `0.45` | General words anyone could write, or a term on its own. |
+| Clear | `0.80` | One concrete, relevant point and what it is, does or achieves. |
+| Detailed | `1.00` | Clear, plus how it works, an example, or a cause and its effect. |
+
+The same answer to the same question reuses its first marking, so resending it cannot change the mark. Run `npx tsx --env-file=.env scripts/measure-grading-consistency.ts` to measure how much marks vary with the configured model.
+
+Code then derives the depth band from the weighted score.
 
 | Depth band | Quality range (`q_i`) | Meaning |
 | --- | --- | --- |
-| `off_topic` | `0.00` to `0.20` | Unrelated, empty, or prompt-injection attempt. Does not pass `passQualityThreshold` (`0.40`). |
-| `generic` | `0.35` to `0.55` | General IT definition without concrete booth evidence. |
-| `specific` | `0.70` to `0.85` | Names a concrete booth demo, tool, or programme detail. |
+| `off_topic` | `0.00` | Unrelated, empty, or prompt-injection attempt. Does not pass `passQualityThreshold` (`0.40`). |
+| `generic` | above `0.00`, below `0.60` | General IT definition without concrete booth evidence. |
+| `specific` | `0.60` to below `0.90` | Names a concrete booth demo, tool, or programme detail. |
 | `in_depth` | `0.90` to `1.00` | Connects concrete booth evidence to real-world impact or reasoning. |
 
 Total player points combine five additive terms.
@@ -45,12 +56,13 @@ timeBonus = round(maxTimeBonusPoints * (solvedBeforeCutoffCount / totalAssignedB
 
 ## Locked scoring configuration
 
-`DEFAULT_SCORING_CONFIG` in `src/types/question.ts` locks all seven scoring parameters.
+`DEFAULT_SCORING_CONFIG` in `src/types/question.ts` locks all eight scoring parameters.
 
 | Config key | Locked value | Role |
 | --- | --- | --- |
 | `hintMultiplierByCount` | `[1.0, 0.85]` | Applies `1.0x` with `0` hints and `0.85x` once a player unlocks AI hints on a question. |
 | `hintMultiplierFloor` | `0.7` | Lower bound on any custom session hint multiplier. |
+| `attemptMultiplierByTry` | `[1.0, 0.75, 0.5, 0.25]` | Share of points kept when solving on try 1, 2, 3, 4+. Applies to every type except `open_text`, which has 5 tries and keeps the best score. |
 | `completionBonusPoints` | `100` | Bonus awarded for completing the required booth ratio before cutoff. |
 | `completionMinSolvedRatio` | `1.0` | Requires `100%` of assigned booths solved before cutoff for the completion bonus. |
 | `maxTimeBonusPoints` | `100` | Maximum time bonus when all booths are solved with `100%` of allocated time left. |
@@ -71,6 +83,8 @@ timeBonus = round(maxTimeBonusPoints * (solvedBeforeCutoffCount / totalAssignedB
 | Generic with 1 hint | `0.45` | `1` | `0.85` | `38` |
 | In-depth with 1 hint | `0.90` | `1` | `0.85` | `77` |
 | Exact deterministic with 1 hint | `1.00` | `1` | `0.85` | `85` |
+
+For deterministic questions the result is also multiplied by `attemptMultiplierByTry`: solving on the 2nd try without hints earns `75`.
 
 ### Seeded player `#1042` (Alex Tan) full run
 
@@ -116,6 +130,6 @@ Boundary checks confirm the tier rules prevent gaming without locking out learne
 | Transparency and explainability | Returns criterion-level `evidenceQuote`, `reason`, `depthBand`, and deterministic point math to the player UI. | `src/lib/ai/grading-service.ts`, `src/lib/game/scoring-engine.ts`, `src/components/player/ExplainableScoreCard.tsx` |
 | Auditability | Stores `gradingAuditJson` (model, prompt version, latency, rubric snapshot, raw output) and writes `audit_logs` on admin actions with JSON export. | `src/db/schema.ts`, `src/lib/ai/grading-service.ts`, `src/app/api/admin/logs/route.ts`, `src/app/api/admin/backup/route.ts` |
 | Human-in-the-loop recourse | Lets players flag any graded answer for facilitator review and lets admins override points with a required note. | `src/components/player/ExplainableScoreCard.tsx`, `src/app/api/questions/[assignmentId]/flag/route.ts`, `src/components/admin/GradingReviewQueue.tsx`, `src/app/api/admin/grading/route.ts`, `src/app/api/admin/grading/[submissionId]/override/route.ts` |
-| Prompt-injection defense and secret isolation | Wraps student text in `<student_answer>` XML tags, strips `secretConfigJson` from client DTOs, and scrubs exact answers (`>= 3` chars) from AI hints. | `src/lib/ai/grading-service.ts`, `src/lib/ai/hint-service.ts`, `src/types/question.ts`, `src/lib/game/player-state.ts` |
+| Prompt-injection defense and secret isolation | Escapes student text on the server, wraps it as `{"student_input":"<input>…</input>"}` inside `<student_answer>` / `<student_question>` tags, classifies attempts (`none` / `mixed` / `injection_only`), scores only quotes found in the genuine answer, strips `secretConfigJson` from client DTOs, and scrubs exact answers (`>= 3` chars) from AI hints. | `src/lib/ai/grading-service.ts`, `src/lib/ai/hint-service.ts`, `src/types/question.ts`, `src/lib/game/player-state.ts` |
 | Linguistic and accessibility fairness | Instructs the grader to evaluate meaning rather than grammar, Singlish phrasing, minor typos, or bullet lists. | `src/lib/ai/grading-service.ts` |
 | Graceful reliability | Falls back to `pending_review` if Gemini times out or returns invalid JSON, and returns a safe hint fallback if the hint call fails. | `src/lib/ai/grading-service.ts`, `src/modules/questions/open-text/evaluator.ts`, `src/app/api/questions/[assignmentId]/hints/route.ts` |

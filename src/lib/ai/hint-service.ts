@@ -1,4 +1,5 @@
 import { getGenAIClient, getGeminiModel } from "@/lib/ai/client";
+import { wrapUntrustedInput } from "@/lib/ai/input-guard";
 import { extractForbiddenAnswers } from "@/types/question";
 
 export const HINT_TIMEOUT_MS = 10_000;
@@ -77,7 +78,10 @@ export async function requestAntiSpoilerHint(
     .filter(Boolean)
     .join("\n");
 
-  const sanitizedInput = `<student_question>\n${params.studentMessage.trim().slice(0, 240)}\n</student_question>`;
+  const sanitizedInput = wrapUntrustedInput(
+    "student_question",
+    params.studentMessage.trim().slice(0, 240)
+  );
   const startedAt = Date.now();
 
   const callCreate = async (previousInteractionId?: string | null) =>

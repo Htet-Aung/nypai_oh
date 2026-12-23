@@ -16,6 +16,7 @@ export interface AiHintDrawerProps {
   boothTitle: string;
   usedAiHintInitial: boolean;
   disabled?: boolean;
+  isSolved?: boolean;
   onHintUnlocked?: (aiAssistedCluesCount: number) => void;
 }
 
@@ -30,9 +31,11 @@ export function AiHintDrawer({
   courseCode,
   boothTitle,
   usedAiHintInitial,
-  disabled = false,
+  disabled: disabledProp = false,
+  isSolved = false,
   onHintUnlocked,
 }: AiHintDrawerProps) {
+  const disabled = disabledProp || isSolved;
   const [isOpen, setIsOpen] = useState(false);
   const [isLoadingThread, setIsLoadingThread] = useState(false);
   const [unlocked, setUnlocked] = useState(usedAiHintInitial);
@@ -166,6 +169,17 @@ export function AiHintDrawer({
     remainingForPlayer > 0 &&
     draft.trim().length >= 2;
 
+  if (isSolved && !unlocked) {
+    return (
+      <section aria-label="AI hint helper" className="clay flex min-h-16 items-center gap-3 px-4 py-3">
+        <span className="shrink-0 opacity-60 grayscale">
+          <ClayIcon name="owl" size={48} />
+        </span>
+        <p className="text-sm font-bold text-ink-muted">You solved this one, so AI hints are off.</p>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="AI hint helper" className="clay overflow-hidden">
       <button
@@ -184,7 +198,9 @@ export function AiHintDrawer({
           <div>
             <p className="font-display text-base font-semibold text-ink">Stuck? Ask the AI guide</p>
             <p className="text-xs font-bold text-ink-muted">
-              {unlocked
+              {isSolved
+                ? "Solved, so hints are off. You can still read your chat."
+                : unlocked
                 ? `Hints on · ${remainingOnQuestion} hints left here`
                 : "Gives nudges, never the answer · ×0.85 points here"}
             </p>
@@ -314,7 +330,7 @@ export function AiHintDrawer({
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={240}
                   disabled={disabled || isSending || remainingOnQuestion === 0 || remainingForPlayer === 0}
-                  placeholder={remainingOnQuestion === 0 ? "No more hints for this booth" : "Message"}
+                  placeholder={isSolved ? "Hints are off" : remainingOnQuestion === 0 ? "No more hints for this booth" : "Message"}
                   className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-[#101b3d] placeholder:text-[#7180a8] focus:outline-none disabled:opacity-60"
                 />
                 <button

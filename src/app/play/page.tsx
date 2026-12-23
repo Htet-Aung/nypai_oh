@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Flag, Gamepad2, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
 import {
   BoothListItem,
+  isBoothPlayable,
   MAP_ROW_HEIGHT,
   NextStopCard,
   QuestMapNode,
@@ -148,11 +149,13 @@ export default function PlayHubPage() {
 
   const { player, session, progress, assignments, activePartyGameSummary } = state;
   const { tierEvaluation, scoreBreakdown } = progress;
-  const firstUnsolvedIdx = assignments.findIndex((a) => !a.isSolved && !a.isExcludedByRescue);
+  // Booths not tried yet come first, then ones worth another go.
+  const untriedIdx = assignments.findIndex((a) => isBoothPlayable(a) && a.attemptCount === 0);
+  const firstUnsolvedIdx = untriedIdx >= 0 ? untriedIdx : assignments.findIndex(isBoothPlayable);
   const nextStop = firstUnsolvedIdx >= 0 ? assignments[firstUnsolvedIdx] : null;
   const points = questMapPoints(assignments.length);
   const doneFlags = assignments.map((a) => a.isSolved || a.isExcludedByRescue);
-  const allDone = assignments.length > 0 && firstUnsolvedIdx === -1;
+  const allDone = assignments.length > 0 && doneFlags.every(Boolean);
   const mapHeight = Math.max(1, assignments.length) * MAP_ROW_HEIGHT + 40;
 
   const nextTier = tierEvaluation.nextTier;
