@@ -70,6 +70,7 @@ export function DragOrderQuestionView({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [lastMovedId, setLastMovedId] = useState<string | null>(null);
   const pointerY = useRef(0);
+  const listRef = useRef<HTMLOListElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [wrongPulse, setWrongPulse] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -130,9 +131,15 @@ export function DragOrderQuestionView({
   };
 
   const followPointer = (prev: DragState, pageY: number): DragState => {
-    const dy = pageY - prev.startPageY;
-    const active = prev.active || Math.abs(dy) >= DRAG_THRESHOLD_PX;
     const own = prev.boxes[prev.from];
+    const last = prev.boxes[prev.boxes.length - 1];
+    const moved = pageY - prev.startPageY;
+    const active = prev.active || Math.abs(moved) >= DRAG_THRESHOLD_PX;
+    // The row stays inside the list, however far the finger goes.
+    const dy = Math.min(
+      Math.max(moved, prev.boxes[0].top - own.top),
+      last.top + last.height - own.top - own.height
+    );
     // A row gives way once the dragged row's leading edge passes its middle.
     const edge = own.top + dy + (dy > 0 ? own.height : 0);
     const to = prev.boxes.filter(
@@ -141,7 +148,7 @@ export function DragOrderQuestionView({
     return { ...prev, dy, active, to };
   };
 
-  useEdgeAutoScroll(drag?.active ?? false, pointerY, (scrollY) =>
+  useEdgeAutoScroll(drag?.active ?? false, pointerY, listRef, (scrollY) =>
     setDrag((prev) => (prev ? followPointer(prev, pointerY.current + scrollY) : prev))
   );
 
@@ -215,7 +222,7 @@ export function DragOrderQuestionView({
         </p>
       </div>
 
-      <ol key={wrongPulse} className={`relative space-y-2.5 ${wrongPulse > 0 ? "dq-shake" : ""}`}>
+      <ol key={wrongPulse} ref={listRef} className={`relative space-y-2.5 ${wrongPulse > 0 ? "dq-shake" : ""}`}>
         {orderedIds.map((id, index) => {
           const item = itemById.get(id);
           if (!item) return null;

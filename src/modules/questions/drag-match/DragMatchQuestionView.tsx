@@ -43,6 +43,16 @@ interface DragState {
   y: number;
   scrollY: number;
   active: boolean;
+  // How far the card can move before it would leave the question area.
+  limits: { left: number; right: number; top: number; bottom: number };
+}
+
+/** Card movement on the page, kept inside the question area however far the finger goes. */
+function getDragOffset({ x, y, scrollY, startX, startY, startScrollY, limits }: DragState) {
+  return {
+    dx: Math.min(Math.max(x - startX, limits.left), limits.right),
+    dy: Math.min(Math.max(y - startY + scrollY - startScrollY, limits.top), limits.bottom),
+  };
 }
 
 export function DragMatchQuestionView({
@@ -72,6 +82,7 @@ export function DragMatchQuestionView({
   const [overLeftId, setOverLeftId] = useState<string | null>(null);
   const cardRefs = useRef(new Map<string, HTMLDivElement>());
   const pointerY = useRef(0);
+  const areaRef = useRef<HTMLFormElement | null>(null);
   const suppressClick = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [wrongPulse, setWrongPulse] = useState(0);
@@ -95,7 +106,7 @@ export function DragMatchQuestionView({
   }, [isLocked]);
 
   const isDragging = drag?.active ?? false;
-  useEdgeAutoScroll(isDragging, pointerY, (scrollY) =>
+  useEdgeAutoScroll(isDragging, pointerY, areaRef, (scrollY) =>
     setDrag((prev) => (prev && prev.scrollY !== scrollY ? { ...prev, scrollY } : prev))
   );
 
@@ -120,7 +131,11 @@ export function DragMatchQuestionView({
     setSelectedRightId(null);
   };
 
-  const findCardAt = (x: number, y: number): string | null => {
+  /** The box under the dragged card, measured from the point where it is being held. */
+  const findCardUnder = (state: DragState): string | null => {
+    const { dx, dy } = getDragOffset(state);
+    const x = state.startX + dx;
+    const y = state.startY + dy - (state.scrollY - state.startScrollY);
     for (const [leftId, el] of cardRefs.current) {
       const rect = el.getBoundingClientRect();
       if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return leftId;
@@ -134,7 +149,9 @@ export function DragMatchQuestionView({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>, rightId: string) => {
-    if (isLocked || drag || !e.isPrimary || e.button !== 0) return;
+    if (isLocked || drag || !e.isPrimary || e.button !== 0 || !areaRef.current) return;
+    const area = areaRef.current.getBoundingClientRect();
+    const card = e.currentTarget.getBoundingClientRect();
     suppressClick.current = false;
     pointerY.current = e.clientY;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -147,6 +164,12 @@ export function DragMatchQuestionView({
       y: e.clientY,
       scrollY: window.scrollY,
       active: false,
+      limits: {
+        left: area.left - card.left,
+        right: area.right - card.right,
+        top: area.top - card.top,
+        bottom: area.bottom - card.bottom,
+      },
     });
   };
 
@@ -157,14 +180,15 @@ export function DragMatchQuestionView({
     pointerY.current = e.clientY;
     suppressClick.current = true;
     setSelectedRightId(null);
-    setDrag({ ...drag, x: e.clientX, y: e.clientY, scrollY: window.scrollY, active });
-    setOverLeftId(findCardAt(e.clientX, e.clientY));
+    const next = { ...drag, x: e.clientX, y: e.clientY, scrollY: window.scrollY, active };
+    setDrag(next);
+    setOverLeftId(findCardUnder(next));
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!drag || !e.isPrimary) return;
     if (drag.active) {
-      const leftId = findCardAt(e.clientX, e.clientY);
+      const leftId = findCardUnder({ ...drag, x: e.clientX, y: e.clientY, scrollY: window.scrollY });
       if (leftId) placeItem(drag.rightId, leftId);
       else removeItem(drag.rightId);
     }
@@ -200,7 +224,7 @@ export function DragMatchQuestionView({
   const trayItems = publicConfig.rightItems.filter((item) => !placedRightIds.has(item.id));
 
   const renderItem = (right: { id: string; text: string }, slot?: { leftId: string; theme: CardTheme }) => {
-    const dragging = drag?.active && drag.rightId === right.id ? drag : null;
+    const dragging = drag?.active && drag.rightId === right.id ? getDragOffset(drag) : null;
     const isSelected = selectedRightId === right.id;
     return (
       <button
@@ -232,9 +256,7 @@ export function DragMatchQuestionView({
           ...(isSelected ? { boxShadow: "0 0 0 3px #fff" } : {}),
           ...(dragging
             ? {
-                transform: `translate(${dragging.x - dragging.startX}px, ${
-                  dragging.y - dragging.startY + dragging.scrollY - dragging.startScrollY
-                }px) rotate(-1.5deg)`,
+                transform: `translate(${dragging.dx}px, ${dragging.dy}px) rotate(-1.5deg)`,
                 transition: "none",
                 animation: "none",
                 boxShadow: "0 16px 32px rgba(0,0,0,0.55)",
@@ -249,7 +271,7 @@ export function DragMatchQuestionView({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form ref={areaRef} onSubmit={handleSubmit} className="space-y-4">
       <div>
         <p className="font-display text-xl font-semibold leading-snug text-ink">{publicConfig.prompt}</p>
         <p className="mt-1 text-xs font-bold text-ink-muted">
