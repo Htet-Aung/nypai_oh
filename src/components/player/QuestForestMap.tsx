@@ -46,6 +46,8 @@ const SOLVED_KEY = "dq_map_solved";
 /** The camera needs this long to pull out of a booth before the owl sets off. */
 const ZOOM_OUT_MS = 800;
 const CHEER_MS = 900;
+/** A breath between closing the intro or the cup upgrade and the owl's first steps. */
+const AFTER_WAIT_MS = 350;
 /** Bringing a tapped camp to the middle of the window before the camera flies into it. */
 const CENTER_MS = 520;
 /** The camera flies in just before the owl gets there. */
@@ -249,6 +251,7 @@ export const QuestForestMap = memo(function QuestForestMap({
   nextIdx,
   isAllDone,
   isFinishing,
+  isWaiting,
   returnRoomLocation,
   returnByAt,
   onArrive,
@@ -258,6 +261,8 @@ export const QuestForestMap = memo(function QuestForestMap({
   isAllDone: boolean;
   /** The run is over: walk the owl into the cabin, then call onArrive. */
   isFinishing: boolean;
+  /** Something covers the map (the intro or a cup upgrade): the owl stays put until it closes. */
+  isWaiting: boolean;
   /** The cabin stands for the room everyone returns to. */
   returnRoomLocation: string;
   returnByAt: number | null;
@@ -537,15 +542,22 @@ export const QuestForestMap = memo(function QuestForestMap({
     box.scrollTop = p.y * zoomRef.current - box.clientHeight * OWL_IN_VIEW;
   }, [trail]);
 
+  const hasWaitedRef = useRef(false);
   // Head for where the player should be: onward after clearing a booth, or back from a detour.
   useLayoutEffect(() => {
     const owl = owlRef.current;
     if (!owl || isFinishing) return;
+    if (isWaiting) {
+      hasWaitedRef.current = true;
+      owl.style.transform = owlTransform(stopToDistance(trail, owlAtRef.current.stop), owlAtRef.current.side);
+      return;
+    }
     if (prefersReducedMotion()) owlAtRef.current = { stop: homeStop, side: sideAtStop(homeStop) };
     owl.style.transform = owlTransform(stopToDistance(trail, owlAtRef.current.stop), owlAtRef.current.side);
-    walkOwl(homeStop, { delay: ZOOM_OUT_MS + CHEER_MS, follow: true });
+    walkOwl(homeStop, { delay: hasWaitedRef.current ? AFTER_WAIT_MS : ZOOM_OUT_MS + CHEER_MS, follow: true });
+    hasWaitedRef.current = false;
     return () => stopWalkRef.current();
-  }, [homeStop, sideAtStop, isFinishing, trail, owlTransform, walkOwl]);
+  }, [homeStop, sideAtStop, isFinishing, isWaiting, trail, owlTransform, walkOwl]);
 
   // The end of the run: the owl walks to the cabin and in through the door.
   useEffect(() => {
@@ -644,6 +656,14 @@ export const QuestForestMap = memo(function QuestForestMap({
             <div ref={worldRef} className={`dq-forest relative overflow-hidden ${isFinishing ? "pointer-events-none" : ""}`} style={{ width, height }}>
               <ForestFloor count={count} windowWidth={windowWidth} walkedKey={walkedKey} groundKey={groundKey} />
               <Campfire x={stops[0].x} y={stops[0].y + 20} isLit />
+
+              {/* What the intro lights up: base camp with the owl */}
+              <div
+                data-intro="camp"
+                aria-hidden="true"
+                className="pointer-events-none absolute h-[152px] w-[216px] -translate-x-1/2"
+                style={{ left: stops[0].x, top: stops[0].y - 108 }}
+              />
 
               <div ref={printsRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" />
 

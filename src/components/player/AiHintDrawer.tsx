@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronDown, Loader2 } from "lucide-react";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { playerFetch } from "@/lib/auth/player-client";
 import type {
@@ -191,9 +191,6 @@ export function AiHintDrawer({
         <div className="flex items-center gap-3">
           <span className="relative shrink-0">
             <ClayIcon name="owl" size={48} />
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full border-2 border-night-800 bg-royal">
-              <Sparkles className="h-2.5 w-2.5 text-white" aria-hidden="true" />
-            </span>
           </span>
           <div>
             <p className="font-display text-base font-semibold text-ink">Stuck? Ask the AI guide</p>
@@ -202,7 +199,7 @@ export function AiHintDrawer({
                 ? "Solved, so hints are off. You can still read your chat."
                 : unlocked
                 ? `Hints on · ${remainingOnQuestion} hints left here`
-                : "Gives nudges, never the answer · ×0.85 points here"}
+                : "Nudges for 15% of the points"}
             </p>
           </div>
         </div>

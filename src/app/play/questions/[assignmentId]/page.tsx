@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { MapPin, PauseCircle, TimerOff } from "lucide-react";
 import { getBoothView } from "@/components/player/booth-view";
 import { AiHintDrawer } from "@/components/player/AiHintDrawer";
-import { getQuestionTypeLabel } from "@/components/player/BoothCard";
+import { BoothCamp, BoothForest } from "@/components/player/BoothCampScene";
 import { ExplainableScoreCard } from "@/components/player/ExplainableScoreCard";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
 import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
+import { NoticeIcon } from "@/components/quest/NoticeIcon";
 import { QuestLink, rememberLastBooth } from "@/components/quest/QuestNav";
 import { CenterState, Confetti, Notice, rise } from "@/components/quest/QuestUi";
 import { useQuestState } from "@/hooks/use-quest-state";
@@ -20,6 +20,18 @@ import type {
   SubmitQuestionResponseDTO,
 } from "@/types/api";
 import { DEFAULT_SCORING_CONFIG } from "@/types/question";
+
+function BoothNote({ kind, title, children }: { kind: "paused" | "time"; title: string; children: ReactNode }) {
+  return (
+    <div className="dq-booth-note flex items-center gap-3 rounded-[24px] px-4 py-3">
+      <NoticeIcon kind={kind} size={48} className="shrink-0" />
+      <div>
+        <p className="font-display text-[17px] font-semibold leading-tight text-ink">{title}</p>
+        <div className="mt-1 text-[13px] font-semibold leading-snug text-ink-soft">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function QuestionDetailPage() {
   const params = useParams<{ assignmentId: string }>();
@@ -145,14 +157,35 @@ export default function QuestionDetailPage() {
     [assignmentId, isWrittenAnswer, fetchDetail, refreshQuest]
   );
 
+  const header = questState ? (
+    <StickyTimerBar
+      runStatus={questState.player.runStatus}
+      remainingMs={liveRemainingMs}
+      allocatedMs={questState.progress.scoreBreakdown.allocatedMs}
+      playerCode={questState.player.playerCode}
+      totalPoints={questState.progress.scoreBreakdown.totalPoints}
+      solvedCount={questState.progress.solvedTotalCount}
+      totalBooths={questState.progress.totalActiveBooths}
+      returnRoomLocation={questState.session.returnRoomLocation}
+      returnByAt={questState.session.returnByAt}
+      showReturnInfo={false}
+      showPausedBar={false}
+      backHref="/play"
+      backKind={backKind}
+    />
+  ) : null;
+
   if (loadingDetail && !detail) {
-    // Coming from the map, keep the booth's character on screen while its question loads.
+    // Coming from the map, keep the booth's camp on screen while its question loads.
     const booth = questState?.assignments.find((a) => a.assignmentId === assignmentId);
     if (booth) {
       return (
-        <div role="status" aria-label="Opening the booth" className="flex justify-center pt-[108px]">
-          <ClayIcon name={getBoothTheme(booth.courseCode).icon} size={124} />
-        </div>
+        <BoothForest>
+          {header}
+          <div role="status" aria-label="Opening the booth" className="pt-1">
+            <BoothCamp courseCode={booth.courseCode} isSolved={booth.isSolved} />
+          </div>
+        </BoothForest>
       );
     }
     return <CenterState icon="compass" title="Opening the booth…" loading />;
@@ -198,75 +231,48 @@ export default function QuestionDetailPage() {
   const theme = getBoothTheme(detail.courseCode);
 
   return (
-    <div className="relative pb-[max(env(safe-area-inset-bottom),28px)]">
-      {questState ? (
-        <StickyTimerBar
-          runStatus={questState.player.runStatus}
-          remainingMs={liveRemainingMs}
-          allocatedMs={questState.progress.scoreBreakdown.allocatedMs}
-          playerCode={questState.player.playerCode}
-          totalPoints={questState.progress.scoreBreakdown.totalPoints}
-          solvedCount={questState.progress.solvedTotalCount}
-          totalBooths={questState.progress.totalActiveBooths}
-          returnRoomLocation={questState.session.returnRoomLocation}
-          returnByAt={questState.session.returnByAt}
-          backHref="/play"
-          backKind={backKind}
-        />
-      ) : null}
-
+    <BoothForest>
+      {header}
       {celebrate ? <Confetti /> : null}
 
-      <main className="mx-auto max-w-md space-y-4 px-4 pt-2">
-        <section className="relative flex flex-col items-center pt-2 text-center">
-          <div
-            aria-hidden="true"
-            className="absolute top-2 h-36 w-36 rounded-full blur-3xl"
-            style={{ background: theme.glow }}
-          />
-          <div className="relative">
-            <div className="dq-float" style={{ "--fd": "4.2s", "--r": "-4deg" } as CSSProperties}>
-              <ClayIcon name={theme.icon} size={124} />
-            </div>
-          </div>
-          <div className="dq-rise mt-1 flex flex-wrap items-center justify-center gap-1.5" style={rise(1)}>
+      <main className="mx-auto max-w-md space-y-4 px-4 pb-[max(env(safe-area-inset-bottom),28px)] pt-1">
+        <section className="text-center">
+          <BoothCamp courseCode={detail.courseCode} isSolved={detail.isSolved} />
+          <div className="dq-rise mt-2 flex flex-wrap items-center justify-center gap-1.5" style={rise(1)}>
             <span className="pill" style={{ color: theme.accent }}>
               {detail.courseCode} · {theme.tagline}
             </span>
-            <span className="pill">{getQuestionTypeLabel(detail.questionType)}</span>
             <span className="pill">
               <ClayIcon name="star" size={16} />
-              <span className="text-gold">up to {detail.maxPoints}</span>
+              <span className="text-gold">{detail.isSolved || isWritten ? `up to ${detail.maxPoints}` : nextTryPoints}</span>
             </span>
           </div>
-          <h1 className="dq-rise mt-3 text-[28px] font-bold leading-tight text-ink" style={rise(2)}>
+          <h1 className="dq-booth-text dq-rise mt-2.5 text-[28px] font-bold leading-tight text-ink" style={rise(2)}>
             {detail.promptTitle}
           </h1>
-          <p className="dq-rise mt-1.5 flex items-start justify-center gap-1.5 text-xs font-bold text-ink-soft" style={rise(3)}>
-            <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-coral" aria-hidden="true" />
-            <span>{detail.locationHint}</span>
+          <p className="dq-booth-text dq-rise mt-1 text-[13px] font-bold text-ink" style={rise(3)}>
+            {detail.locationHint}
           </p>
         </section>
 
         {isPaused ? (
-          <Notice tone="warn" icon={PauseCircle} title="Staff paused your timer">
-            Answers are locked until it starts again.
-          </Notice>
+          <BoothNote kind="paused" title="Timer paused">
+            You can answer again once staff resume it.
+          </BoothNote>
         ) : isExpired ? (
-          <Notice tone="danger" icon={TimerOff} title="Time's up!">
+          <BoothNote kind="time" title="Time's up!">
             <QuestLink href="/play/summary" kind="drop" className="font-extrabold text-gold underline underline-offset-4">
               View my Prize Pass
             </QuestLink>
-          </Notice>
+          </BoothNote>
         ) : null}
 
         <section className="dq-rise flex items-end gap-2" style={rise(4)} aria-label="Clue">
           <div className="shrink-0">
-            <ClayIcon name="owl" size={48} />
+            <ClayIcon name="owl" size={56} />
           </div>
           <div className="bubble-guide px-4 py-3.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-royal-deep">Your clue</p>
-            <p className="mt-1 whitespace-pre-line text-[15px] font-semibold leading-relaxed">{detail.narrativeText}</p>
+            <p className="whitespace-pre-line text-[15px] font-semibold leading-relaxed">{detail.narrativeText}</p>
           </div>
         </section>
 
@@ -277,22 +283,7 @@ export default function QuestionDetailPage() {
           </div>
         ) : null}
 
-        <section className={`clay dq-rise p-5 ${detail.isSolved ? "glow-mint" : ""}`} style={rise(5)}>
-          {!detail.isSolved ? (
-            <p className="mb-4 text-xs font-bold text-ink-soft">
-              {isWritten ? (
-                <>
-                  Score <span className="text-gold">{passPct}% or more</span> to clear this booth. Below that, you keep
-                  the points but it won&apos;t count as done.
-                </>
-              ) : (
-                <>
-                  Try {detail.attemptCount + 1}: worth <span className="text-gold">{nextTryPoints} points</span>. Each
-                  wrong answer lowers this, so check the booth before you guess.
-                </>
-              )}
-            </p>
-          ) : null}
+        <section className={`clay dq-rise !mt-10 p-4 pb-5 ${detail.isSolved ? "glow-mint" : ""}`} style={rise(5)}>
           {QuestionView ? (
             <QuestionView
               assignmentId={detail.assignmentId}
@@ -313,6 +304,11 @@ export default function QuestionDetailPage() {
           ) : (
             <Notice tone="danger">This question type isn&apos;t supported yet: {detail.questionType}</Notice>
           )}
+          {!detail.isSolved ? (
+            <p className="mt-4 text-center text-[13px] font-bold text-ink-soft">
+              {isWritten ? `Score ${passPct}% or more to clear this booth` : "Each wrong answer lowers the points"}
+            </p>
+          ) : null}
         </section>
 
         {detail.explainableFeedback ? (
@@ -355,6 +351,6 @@ export default function QuestionDetailPage() {
           </QuestLink>
         ) : null}
       </main>
-    </div>
+    </BoothForest>
   );
 }

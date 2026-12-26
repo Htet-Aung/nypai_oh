@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, GripVertical, Loader2, Send } from "lucide-react";
-import { CooldownBar, SolvedBanner } from "@/components/quest/QuestionChrome";
+import { ChevronDown, ChevronUp, GripVertical, Loader2 } from "lucide-react";
+import { CooldownBar, SolvedBanner, QuestionSign } from "@/components/quest/QuestionChrome";
 import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
 import { useEdgeAutoScroll } from "@/components/ui/use-edge-auto-scroll";
@@ -216,10 +216,8 @@ export function DragOrderQuestionView({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <p className="font-display text-xl font-semibold leading-snug text-ink">{publicConfig.prompt}</p>
-        <p className="mt-1 text-xs font-bold text-ink-muted">
-          First at the top, last at the bottom. Drag a row, or use the arrows.
-        </p>
+        <QuestionSign>{publicConfig.prompt}</QuestionSign>
+        <p className="mt-3 text-center text-[13px] font-bold text-ink-soft">Drag to move, first step on top</p>
       </div>
 
       <ol key={wrongPulse} ref={listRef} className={`relative space-y-2.5 ${wrongPulse > 0 ? "dq-shake" : ""}`}>
@@ -316,7 +314,7 @@ export function DragOrderQuestionView({
         <SolvedBanner text="Perfect order!" />
       ) : (
         <button type="submit" disabled={!canSubmit} className="btn3d btn3d-gold w-full text-lg">
-          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
           {submitting ? "Checking…" : "Lock in this order"}
         </button>
       )}

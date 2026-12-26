@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GripVertical, Loader2, Send, X } from "lucide-react";
-import { CooldownBar, SolvedBanner } from "@/components/quest/QuestionChrome";
+import { GripVertical, Loader2, X } from "lucide-react";
+import { CooldownBar, SolvedBanner, QuestionSign } from "@/components/quest/QuestionChrome";
 import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
 import { useEdgeAutoScroll } from "@/components/ui/use-edge-auto-scroll";
@@ -273,10 +273,8 @@ export function DragMatchQuestionView({
   return (
     <form ref={areaRef} onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <p className="font-display text-xl font-semibold leading-snug text-ink">{publicConfig.prompt}</p>
-        <p className="mt-1 text-xs font-bold text-ink-muted">
-          Drag each answer into its matching box. You can also tap an answer, then tap a box.
-        </p>
+        <QuestionSign>{publicConfig.prompt}</QuestionSign>
+        <p className="mt-3 text-center text-[13px] font-bold text-ink-soft">Drag or tap an answer into its box</p>
       </div>
 
       <div className="flex items-center gap-2">
@@ -376,7 +374,7 @@ export function DragMatchQuestionView({
         <SolvedBanner text="All matched!" />
       ) : (
         <button type="submit" disabled={!canSubmit} className="btn3d btn3d-gold w-full text-lg">
-          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+          {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
           {submitting ? "Checking…" : allPaired ? "Check my matches" : `Match ${totalLeft - pairedCount} more`}
         </button>
       )}

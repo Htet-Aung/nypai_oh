@@ -1,9 +1,22 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 
-/** Shared look for all question modules: cooldown meter and solved banner. */
+/** Shared look for all question modules: the question's sign, cooldown meter and solved banner. */
+
+/** The question on a wooden sign, hanging over the top edge of its card. */
+export function QuestionSign({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  const className = "dq-sign dq-question-sign block font-display text-xl font-semibold leading-snug";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={className}>
+      {children}
+    </label>
+  ) : (
+    <p className={className}>{children}</p>
+  );
+}
 
 export function CooldownBar({
   seconds,

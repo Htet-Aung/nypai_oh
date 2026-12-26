@@ -50,7 +50,7 @@ const TREE_COLORS = [
   ["#3a9a6a", "#216b4a"],
 ];
 
-function TreeSymbols() {
+export function TreeSymbols() {
   return (
     <defs>
       {TREE_COLORS.map(([light, dark], i) => (

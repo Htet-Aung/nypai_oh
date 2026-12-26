@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ListChecks, Loader2, Send, Sparkles } from "lucide-react";
-import { CooldownBar } from "@/components/quest/QuestionChrome";
+import { Loader2, Sparkles } from "lucide-react";
+import { CooldownBar, QuestionSign } from "@/components/quest/QuestionChrome";
 import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
 import type { OpenTextPublicConfig } from "./schema";
@@ -112,18 +112,20 @@ export function OpenTextQuestionView({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <label htmlFor={`open-text-${assignmentId}`} className="block px-1 font-display text-lg font-semibold text-ink">
-        Tell us what you found
-      </label>
+      <QuestionSign htmlFor={`open-text-${assignmentId}`}>Tell us what you found</QuestionSign>
 
       {publicConfig.checklist?.length ? (
-        <Notice tone="info" icon={ListChecks} title="For a high score, include:">
-          <ol className="list-decimal space-y-1 pl-4">
-            {publicConfig.checklist.map((point) => (
-              <li key={point}>{point}</li>
+        <div className="px-1">
+          <p className="text-[13px] font-bold text-ink-soft">Include both for a high score:</p>
+          <ol className="mt-2 space-y-2">
+            {publicConfig.checklist.map((point, i) => (
+              <li key={point} className="flex gap-2.5 text-[15px] font-bold leading-snug text-ink">
+                <span className="dq-num text-gold">{i + 1}</span>
+                {point}
+              </li>
             ))}
           </ol>
-        </Notice>
+        </div>
       ) : publicConfig.guidanceTip ? (
         <Notice tone="info" icon={Sparkles}>
           {publicConfig.guidanceTip}
@@ -152,7 +154,7 @@ export function OpenTextQuestionView({
           <i style={{ width: `calc(${Math.max(meterPct, 3)}% - 4px)`, transition: "width 220ms ease-out" }} />
         </div>
         <p className="mt-2 px-1 text-xs font-semibold text-ink-muted">
-          Saved on your phone as you type. {triesText}
+          {triesText}
         </p>
       </div>
 
@@ -172,7 +174,6 @@ export function OpenTextQuestionView({
           </>
         ) : (
           <>
-            <Send className="h-5 w-5" aria-hidden="true" />
             {isOutOfTries ? "No tries left" : isSolved ? "Send a better answer" : "Send my answer"}
           </>
         )}

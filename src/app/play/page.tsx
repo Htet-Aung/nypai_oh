@@ -3,23 +3,24 @@
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Flag, Gamepad2, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
+import { Flag, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
 import { getBoothView, rememberBoothView, type BoothView } from "@/components/player/booth-view";
 import { isBoothPlayable } from "@/components/player/BoothCard";
+import { CupUpgrade, useCupUpgrade } from "@/components/player/CupUpgrade";
+import { MapIntro, useMapIntro } from "@/components/player/MapIntro";
+import { NoticeFlipCard } from "@/components/player/NoticeFlipCard";
 import { QuestForestMap } from "@/components/player/QuestForestMap";
 import { QuestTrailList } from "@/components/player/QuestTrailList";
+import { PrizeCup } from "@/components/player/PrizeCup";
 import { PrizeProgress, RankTitle } from "@/components/player/PrizeProgress";
 import { PreStartScreen } from "@/components/player/PreStartScreen";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
-import { ClayIcon } from "@/components/quest/ClayIcons";
-import { QuestLink, useQuestNav } from "@/components/quest/QuestNav";
+import { useQuestNotices } from "@/components/player/use-quest-notices";
+import { useQuestNav } from "@/components/quest/QuestNav";
 import { CenterState, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SegmentedToggle, type SegmentOption } from "@/components/ui/SegmentedToggle";
 import { useQuestState } from "@/hooks/use-quest-state";
-
-/** From here on the return room and time are always on screen, wherever the map is scrolled. */
-const RETURN_REMINDER_MS = 10 * 60_000;
 
 const VIEW_OPTIONS: [SegmentOption<BoothView>, SegmentOption<BoothView>] = [
   { value: "map", label: "Map", icon: MapIcon },
@@ -47,7 +48,6 @@ export default function PlayHubPage() {
   } = useQuestState();
 
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
-  const [finishError, setFinishError] = useState<string | null>(null);
   const [boothView, setBoothView] = useState<BoothView>(getBoothView);
   const chooseView = (view: BoothView) => {
     rememberBoothView(view);
@@ -71,6 +71,11 @@ export default function PlayHubPage() {
     className: `dq-view ${shownView === view ? "" : "dq-view-off"}`,
     inert: awakeView !== view && hasBothViews,
   });
+  const intro = useMapIntro(state, shownView === "map");
+  const cup = useCupUpgrade(state);
+  const notices = useQuestNotices(state, liveRemainingMs, errorCode);
+  const [isCardDemo, setIsCardDemo] = useState(false);
+  const isWaiting = intro.isOpen || cup.change !== null;
   const [isFinishing, setIsFinishing] = useState(false);
   const isFinishingRef = useRef(false);
   const openSummary = useCallback(() => nav("/play/summary", "drop", { replace: true }), [nav]);
@@ -143,7 +148,7 @@ export default function PlayHubPage() {
     );
   }
 
-  const { player, session, progress, assignments, activePartyGameSummary } = state;
+  const { player, session, progress, assignments } = state;
   const { scoreBreakdown } = progress;
   // Booths not tried yet come first, then ones worth another go.
   const untriedIdx = assignments.findIndex((a) => isBoothPlayable(a) && a.attemptCount === 0);
@@ -152,13 +157,12 @@ export default function PlayHubPage() {
   const allDone = assignments.length > 0 && doneFlags.every(Boolean);
 
   const handleConfirmFinish = async () => {
-    setFinishError(null);
     isFinishingRef.current = true;
     const res = await finishRun();
     if (!res.ok) {
       isFinishingRef.current = false;
-      setFinishError(res.errorMessage ?? "Could not finish your run.");
       setFinishConfirmOpen(false);
+      notices.showError(res.errorMessage ?? "Could not finish your run.");
       return;
     }
     setFinishConfirmOpen(false);
@@ -180,32 +184,27 @@ export default function PlayHubPage() {
         totalBooths={progress.totalActiveBooths}
         returnRoomLocation={session.returnRoomLocation}
         returnByAt={session.returnByAt}
-        title={<RankTitle tier={progress.tierEvaluation.currentTier} />}
-        showReturnInfo={liveRemainingMs < RETURN_REMINDER_MS}
+        title={<RankTitle tier={cup.shownTier} />}
+        showReturnInfo={false}
+        showPausedBar={false}
       />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4">
         {/* Lit band that fades into the dark header above and the dark panel below */}
-        <div className="-mx-4 flex flex-col gap-3 bg-[linear-gradient(180deg,#091028_0%,#1c3382_30%,#2442a0_50%,#1c3382_70%,#091028_100%)] px-4 py-2">
-        {activePartyGameSummary ? (
-          <div className="dq-rise" style={rise(0)}>
-            <QuestLink href="/play/party" kind="flip" className="clay flex items-center gap-3 p-3 pr-4">
-              <ClayIcon name="flame" size={46} />
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-base font-semibold text-ink">Party game is live!</p>
-                <p className="truncate text-xs font-bold text-ink-muted">
-                  {activePartyGameSummary.title} · Round {activePartyGameSummary.currentRoundNumber}
-                </p>
-              </div>
-              <Gamepad2 className="h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
-            </QuestLink>
+        <div className="-mx-4 bg-[linear-gradient(180deg,#091028_0%,#1c3382_30%,#2442a0_50%,#1c3382_70%,#091028_100%)] px-4 py-2">
+          <div data-intro="prize" className="dq-rise" style={rise(1)}>
+            <NoticeFlipCard
+              notices={notices}
+              isHeld={isWaiting}
+              isDemo={isCardDemo}
+              front={
+                <>
+                  <PrizeCup points={scoreBreakdown.totalPoints} current={cup.shownTier} />
+                  <PrizeProgress progress={progress} tiers={state.tiers} current={cup.shownTier} />
+                </>
+              }
+            />
           </div>
-        ) : null}
-
-        <div className="dq-rise" style={rise(1)}>
-          <PrizeProgress progress={progress} tiers={state.tiers} />
-        </div>
-
         </div>
 
         {/* Same colour as the header, down to the bottom edge of the screen */}
@@ -232,6 +231,7 @@ export default function PlayHubPage() {
                     nextIdx={firstUnsolvedIdx}
                     isAllDone={allDone}
                     isFinishing={isFinishing}
+                    isWaiting={isWaiting}
                     returnRoomLocation={session.returnRoomLocation}
                     returnByAt={session.returnByAt}
                     onArrive={openSummary}
@@ -252,14 +252,9 @@ export default function PlayHubPage() {
             </div>
           </section>
 
-          {finishError ? (
-            <p role="alert" className="rounded-2xl bg-coral/20 px-4 py-3 text-sm font-bold text-[#ffd6df]">
-              {finishError}
-            </p>
-          ) : null}
-
           <button
             type="button"
+            data-intro="finish"
             disabled={actionLoading || isFinishing}
             onClick={() => setFinishConfirmOpen(true)}
             className={`btn3d ${allDone ? "btn3d-gold btn-shine" : "btn3d-ghost"} w-full text-lg`}
@@ -269,6 +264,18 @@ export default function PlayHubPage() {
           </button>
         </div>
       </main>
+
+      {intro.isOpen ? (
+        <MapIntro
+          nickname={player.nickname}
+          returnRoomLocation={session.returnRoomLocation}
+          returnByAt={session.returnByAt}
+          onFlipCard={setIsCardDemo}
+          onClose={intro.close}
+        />
+      ) : null}
+
+      {cup.change ? <CupUpgrade change={cup.change} state={state} onClose={cup.close} /> : null}
 
       <ConfirmDialog
         open={finishConfirmOpen}

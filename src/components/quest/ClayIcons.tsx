@@ -26,13 +26,13 @@ export type ClayIconName =
   | "skull"
   | "heart";
 
-interface Shade {
+export interface Shade {
   light: string;
   base: string;
   dark: string;
 }
 
-function Body({ id, shade }: { id: string; shade: Shade }) {
+export function Body({ id, shade }: { id: string; shade: Shade }) {
   return (
     <radialGradient id={id} cx="34%" cy="26%" r="82%">
       <stop offset="0" stopColor={shade.light} />
@@ -42,7 +42,7 @@ function Body({ id, shade }: { id: string; shade: Shade }) {
   );
 }
 
-function Frame({
+export function Frame({
   size,
   className,
   title,
@@ -76,14 +76,14 @@ function Frame({
         </filter>
       </defs>
       {hasGround ? (
-        <ellipse cx="32" cy="58.5" rx="19" ry="3.6" fill="#000" opacity="0.42" filter={`url(#${ids.ground})`} />
+        <ellipse data-ground cx="32" cy="58.5" rx="19" ry="3.6" fill="#000" opacity="0.42" filter={`url(#${ids.ground})`} />
       ) : null}
       {children}
     </svg>
   );
 }
 
-function Gloss({ id, cx, cy, rx, ry, rot = -25, o = 0.6 }: { id: string; cx: number; cy: number; rx: number; ry: number; rot?: number; o?: number }) {
+export function Gloss({ id, cx, cy, rx, ry, rot = -25, o = 0.6 }: { id: string; cx: number; cy: number; rx: number; ry: number; rot?: number; o?: number }) {
   return (
     <ellipse
       cx={cx}
@@ -457,49 +457,6 @@ export function ClayIcon({
         </Frame>
       );
   }
-}
-
-export type CupTone = "gold" | "silver" | "bronze" | "empty";
-
-const CUP_TONES: Record<CupTone, { body: Shade; edge: string; text: string }> = {
-  gold: { body: { light: "#fff6c2", base: "#ffcb3d", dark: "#c97b00" }, edge: "#e09a0c", text: "#3a2300" },
-  silver: { body: { light: "#ffffff", base: "#cdd7eb", dark: "#7583a6" }, edge: "#95a3c2", text: "#18213f" },
-  bronze: { body: { light: "#ffdcbb", base: "#e0955c", dark: "#8c4a20" }, edge: "#b86a34", text: "#2b1004" },
-  empty: { body: { light: "#6f83c4", base: "#3f5194", dark: "#212d5e" }, edge: "#4c5f9f", text: "#ffffff" },
-};
-
-/** A wide trophy cup with the score written in its bowl. */
-export function ScoreCup({ tone, score, size }: { tone: CupTone; score: number; size: number }) {
-  const id = useId();
-  const ids = { soft: `${id}soft`, ground: `${id}ground` };
-  const cup = CUP_TONES[tone];
-  const digits = String(score);
-  return (
-    <Frame size={size} ids={ids}>
-      <defs>
-        <Body id={`${id}cup`} shade={cup.body} />
-        <Body id={`${id}base`} shade={{ light: "#c4d0ff", base: "#5673ff", dark: "#24359e" }} />
-      </defs>
-      <path d="M12 11H5c0 10 4.5 17 12 18.5M52 11h7c0 10-4.5 17-12 18.5" fill="none" stroke={cup.edge} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M27.5 40h9l1.5 8h-12z" fill={cup.edge} />
-      <rect x="18" y="46.5" width="28" height="9.5" rx="4" fill={`url(#${id}base)`} />
-      <path d="M10.5 6h43v12c0 14-9 24-21.5 24S10.5 32 10.5 18z" fill={`url(#${id}cup)`} />
-      <rect x="8.5" y="3.5" width="47" height="6" rx="3" fill={cup.edge} />
-      <path d="M12 5.5h28" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
-      <Gloss id={ids.soft} cx={16.5} cy={21} rx={2} ry={7} rot={10} o={0.6} />
-      <text
-        x="32"
-        y="28.5"
-        textAnchor="middle"
-        fontSize={digits.length > 3 ? 13.5 : 17}
-        fontWeight="700"
-        fill={cup.text}
-        style={{ fontFamily: "var(--font-display)" }}
-      >
-        {digits}
-      </text>
-    </Frame>
-  );
 }
 
 /** Per-booth identity: clay object, accent colour and a short playful label. */

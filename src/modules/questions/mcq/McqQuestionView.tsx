@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { Check, Loader2, X } from "lucide-react";
-import { CooldownBar, SolvedBanner } from "@/components/quest/QuestionChrome";
+import { CooldownBar, SolvedBanner, QuestionSign } from "@/components/quest/QuestionChrome";
 import { Notice } from "@/components/quest/QuestUi";
 import { useCooldownSeconds } from "@/components/ui/use-cooldown";
 import type { McqPublicConfig } from "./schema";
@@ -63,7 +63,7 @@ export function McqQuestionView({
 
   return (
     <div className="space-y-4">
-      <p className="font-display text-xl font-semibold leading-snug text-ink">{publicConfig.question}</p>
+      <QuestionSign>{publicConfig.question}</QuestionSign>
 
       {cooldownSec > 0 ? <CooldownBar seconds={cooldownSec} totalSeconds={5} label="Not quite! Try again in" /> : null}
 

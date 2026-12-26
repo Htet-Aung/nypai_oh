@@ -21,6 +21,8 @@ export interface StickyTimerBarProps {
   title?: ReactNode;
   /** Set to false where the page already shows the return room and time. */
   showReturnInfo?: boolean;
+  /** Set to false where the page tells the player about a pause itself. */
+  showPausedBar?: boolean;
   backHref?: string;
   /** "back" pulls the camera out onto the map; "fade" is for the list. */
   backKind?: NavKind;
@@ -51,6 +53,7 @@ export function StickyTimerBar({
   returnByAt,
   title,
   showReturnInfo = true,
+  showPausedBar = true,
   backHref,
   backKind = "back",
 }: StickyTimerBarProps) {
@@ -98,6 +101,7 @@ export function StickyTimerBar({
           )}
 
           <div
+            data-intro="timer"
             className={`flex shrink-0 items-center gap-1.5 justify-self-end rounded-[18px] bg-night-950/60 py-1 pl-1 pr-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)] ${isUrgent ? "dq-urgent" : ""}`}
             aria-label={isPaused ? "Timer paused by staff" : `Time left ${formatCountdownMs(remainingMs)}`}
           >
@@ -110,7 +114,7 @@ export function StickyTimerBar({
           </div>
         </div>
 
-        {isPaused ? (
+        {isPaused && showPausedBar ? (
           <div className="mt-2 flex items-center justify-center gap-2 rounded-full bg-amber px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-[#3a2300] shadow-[0_6px_16px_-6px_rgba(255,176,46,0.7)]">
             <PauseCircle className="h-4 w-4" aria-hidden="true" />
             Paused by staff — timer frozen
