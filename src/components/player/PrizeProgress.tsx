@@ -222,6 +222,7 @@ function ProgressBar({ percent, text, colors }: { percent: number; text: string;
       />
       <div
         ref={flatRef}
+        data-stand-in
         className="absolute inset-0 grid place-items-center overflow-hidden whitespace-nowrap rounded-[15px] text-[length:clamp(11.5px,3.4vw,13.5px)] font-extrabold leading-none text-ink"
         style={{ background: "#1c2a60", visibility: model ? "hidden" : "visible" }}
       >

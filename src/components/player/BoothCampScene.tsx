@@ -2,7 +2,7 @@
 
 import { memo, type ReactNode } from "react";
 import { CampGradients, CampGround, getGroundColor } from "@/components/player/CampArt";
-import { CampCharacter } from "@/components/player/CampCharacter";
+import { CampFigure } from "@/components/player/CampFigure";
 import { CAMP_EARTH, CampTint, Earth } from "@/components/player/CampFloor";
 import { Campfire, TreeSymbols } from "@/components/player/ForestScenery";
 import { getBoothTheme } from "@/components/quest/ClayIcons";
@@ -61,8 +61,8 @@ export const BoothCamp = memo(function BoothCamp({ courseCode, isSolved }: { cou
       <div className="absolute inset-x-0 top-4 h-[166px]">
         <CampGround courseCode={courseCode} accent={theme.accent} isMirrored={false} />
         <Campfire x={196} y={122} isLit />
-        <span className="absolute left-1/2 top-0 -ml-[62px]">
-          <CampCharacter name={theme.icon} isActive />
+        <span data-booth-icon className="absolute left-1/2 top-0 -ml-[62px]">
+          <CampFigure name={theme.icon} />
         </span>
       </div>
     </div>

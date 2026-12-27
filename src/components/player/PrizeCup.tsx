@@ -1,12 +1,12 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { FlipAngleContext } from "@/components/player/flip-angle";
 import { getRank } from "@/components/player/PrizeProgress";
-import { createCupModel, drawCupFace, loadCupPicture, MODEL_UNITS } from "@/components/quest/cup-model";
+import { MODEL_UNITS } from "@/components/quest/cup-model";
 import { useCountUp } from "@/components/quest/QuestUi";
 import { ScoreCup } from "@/components/quest/ScoreCup";
-import type { Solid } from "@/components/quest/solid";
+import { useCupModel } from "@/components/quest/use-cup-model";
 import type { RewardTierDTO } from "@/types/api";
 
 const SIZE = 96;
@@ -25,51 +25,12 @@ export function PrizeCup({ points, current }: { points: number; current: RewardT
   const flatRef = useRef<HTMLSpanElement | null>(null);
   const holderRef = useRef<HTMLSpanElement | null>(null);
   const glowRef = useRef<HTMLSpanElement | null>(null);
-  const modelRef = useRef<{ model: Solid; picture: HTMLImageElement } | null>(null);
-  const [solidTone, setSolidTone] = useState<string | null>(null);
-  const isSolid = solidTone === tone;
+  const model = useCupModel({ flatRef, holderRef, tone, score: shownPoints, size: SIZE });
+  const isSolid = model !== null;
 
   useEffect(() => {
-    const svg = flatRef.current?.querySelector("svg");
-    const holder = holderRef.current;
-    if (!svg || !holder || !angle) return;
-    let isGone = false;
-    let model: Solid | null = null;
-    let stop = () => {};
-    const build = async () => {
-      const [picture] = await Promise.all([loadCupPicture(svg), document.fonts.ready]);
-      if (isGone) return;
-      model = createCupModel(tone, (SIZE / 64) * Math.min(3, window.devicePixelRatio || 1));
-      const score = svg.querySelector("text");
-      if (!model || !score) return;
-      model.canvas.className = "block h-full w-full";
-      model.canvas.addEventListener("webglcontextlost", () => {
-        if (!isGone) setSolidTone(null);
-      });
-      model.paint(drawCupFace(picture, score));
-      const { draw } = model;
-      stop = angle.subscribe(draw);
-      holder.replaceChildren(model.canvas);
-      modelRef.current = { model, picture };
-      setSolidTone(tone);
-    };
-    // The flat cup stays if anything goes wrong.
-    build().catch(() => undefined);
-    return () => {
-      isGone = true;
-      stop();
-      model?.dispose();
-      modelRef.current = null;
-    };
-  }, [angle, tone]);
-
-  useEffect(() => {
-    const score = flatRef.current?.querySelector("text");
-    if (!modelRef.current || !score || !angle) return;
-    const { model, picture } = modelRef.current;
-    model.paint(drawCupFace(picture, score));
-    model.draw(angle.value);
-  }, [angle, shownPoints, isSolid]);
+    if (model) return angle?.subscribe((degrees) => model.draw(degrees));
+  }, [angle, model]);
 
   // The glow and the sparkles belong to the front of the card. The cup is taller than the card, so it
   // fades behind the messages instead of sticking out.
@@ -95,7 +56,7 @@ export function PrizeCup({ points, current }: { points: number; current: RewardT
       <span
         ref={holderRef}
         className="absolute"
-        style={{ width: MODEL_SIZE, height: MODEL_SIZE, left: (SIZE - MODEL_SIZE) / 2, top: (SIZE - MODEL_SIZE) / 2, visibility: isSolid ? "visible" : "hidden" }}
+        style={{ width: MODEL_SIZE, height: MODEL_SIZE, left: (SIZE - MODEL_SIZE) / 2, top: (SIZE - MODEL_SIZE) / 2, visibility: isSolid ? undefined : "hidden" }}
       />
       <span ref={flatRef} className={`absolute inset-0 ${isSolid ? "dq-cup-painted" : ""}`}>
         <ScoreCup tone={tone} score={shownPoints} size={SIZE} />

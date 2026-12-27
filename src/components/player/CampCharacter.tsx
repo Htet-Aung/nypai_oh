@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { preload } from "react-dom";
 import { ClayIcon, type ClayIconName } from "@/components/quest/ClayIcons";
 
 /*
@@ -7,11 +8,25 @@ import { ClayIcon, type ClayIconName } from "@/components/quest/ClayIcons";
  */
 
 const SIZE = 124;
+const COIN_VIEWS = "/camps/coin-flip.webp";
 
 function Layer({ name, layer, className = "" }: { name: ClayIconName; layer: "still" | "moving"; className?: string }) {
   return (
     <span className={`absolute inset-0 block ${className}`}>
       <ClayIcon name={name} size={SIZE} layer={layer} />
+    </span>
+  );
+}
+
+/** The top coin. Its picture holds 36 views of the 3D coin through half a turn, which looks the same as the other half. */
+function TossedCoin() {
+  return (
+    <span className="dq-coin absolute inset-0 block">
+      {/* The part of the icon that the views were taken of */}
+      <span
+        className="dq-coin-views absolute block bg-[length:1800%_200%]"
+        style={{ left: "32.19%", top: "18.59%", width: "56.25%", height: "56.25%", backgroundImage: `url(${COIN_VIEWS})` }}
+      />
     </span>
   );
 }
@@ -46,6 +61,8 @@ export function useOnScreen<T extends Element>() {
 
 /** Moves only while isActive, so camps that are scrolled away cost nothing. */
 export function CampCharacter({ name, isActive }: { name: ClayIconName; isActive: boolean }) {
+  // Ready before the camp comes into view, or its coin would be missing at first
+  if (name === "coins") preload(COIN_VIEWS, { as: "image" });
   if (!isActive) return <ClayIcon name={name} size={SIZE} />;
   const still = <Layer name={name} layer="still" />;
   const moving = (className: string) => <Layer name={name} layer="moving" className={className} />;
@@ -64,7 +81,7 @@ export function CampCharacter({ name, isActive }: { name: ClayIconName; isActive
       ) : name === "coins" ? (
         <>
           {still}
-          {moving("dq-coin")}
+          <TossedCoin />
           <Sparkle x={98} y={20} size={18} delay={0} />
           <Sparkle x={14} y={52} size={14} delay={-1.6} />
           <Sparkle x={48} y={14} size={12} delay={-3} />

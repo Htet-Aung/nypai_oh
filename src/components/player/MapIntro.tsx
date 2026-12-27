@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OwlEntrance } from "@/components/player/OwlEntrance";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { formatClockTime } from "@/components/ui/format";
 import type { QuestStateDTO } from "@/types/api";
@@ -73,12 +74,19 @@ export function MapIntro({
   const veilRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextRef = useRef<HTMLButtonElement | null>(null);
+  const owlSlotRef = useRef<HTMLSpanElement | null>(null);
   const [step, setStep] = useState(0);
+  /** The owl flies in, dives to the card as it opens, and is then part of it. */
+  const [hasGreeted] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [entrance, setEntrance] = useState<"flying" | "diving" | "done">(hasGreeted ? "flying" : "done");
+  const isFlying = entrance === "flying";
+  const openCard = useCallback(() => setEntrance("diving"), []);
+  const land = useCallback(() => setEntrance("done"), []);
 
   const steps: { target: string; title: string; text: string; isCardFlipped?: boolean }[] = [
     {
       target: "camp",
-      title: `Hi ${nickname}, I'm your guide!`,
+      title: hasGreeted ? "This is your map" : `Hi ${nickname}, I'm your guide!`,
       text: "Every camp on this map is a real booth. Go to the booth, then tap its camp to answer a question. Visit them in any order.",
     },
     {
@@ -149,20 +157,23 @@ export function MapIntro({
       const left = rect ? rect.left - FOCUS_PAD : 0;
       const right = rect ? rect.right + FOCUS_PAD : 0;
       const height = card.offsetHeight;
-      const key = [top, bottom, left, right, height, screen].map(Math.round).join();
+      const key = [top, bottom, left, right, height, screen, Number(isFlying)].map(Math.round).join();
       if (key === last) return;
       last = key;
-      veil.style.setProperty("--focus-top", `${top}px`);
-      veil.style.setProperty("--focus-bottom", `${bottom}px`);
-      veil.style.setProperty("--focus-left", `${left}px`);
-      veil.style.setProperty("--focus-right", `${right}px`);
+      // Opens up from its middle once the owl has said hello
+      const middleX = (left + right) / 2;
+      const middleY = (top + bottom) / 2;
+      veil.style.setProperty("--focus-top", `${isFlying ? middleY : top}px`);
+      veil.style.setProperty("--focus-bottom", `${isFlying ? middleY : bottom}px`);
+      veil.style.setProperty("--focus-left", `${isFlying ? middleX : left}px`);
+      veil.style.setProperty("--focus-right", `${isFlying ? middleX : right}px`);
       // On the side with more room, and always fully on screen
       const wanted = screen - bottom > top ? bottom + CARD_GAP : top - CARD_GAP - height;
       card.style.top = `${Math.max(12, Math.min(screen - height - 12, wanted))}px`;
     };
     place();
     return () => window.cancelAnimationFrame(frame);
-  }, [target]);
+  }, [target, isFlying]);
 
   return (
     <dialog
@@ -173,13 +184,19 @@ export function MapIntro({
         event.preventDefault();
         onClose();
       }}
+      onClickCapture={(event) => {
+        // Any tap or key skips the entrance.
+        if (!isFlying) return;
+        event.stopPropagation();
+        land();
+      }}
       className="dq-intro fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none touch-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
     >
-      <div ref={veilRef} aria-hidden="true" className="dq-intro-veil" />
-      <div ref={cardRef} className="dq-intro-card absolute inset-x-0 mx-auto w-full max-w-md px-4">
-        <div className="clay p-4">
+      <div ref={veilRef} aria-hidden="true" className={`dq-intro-veil ${isFlying ? "dq-intro-veil-closed" : ""}`} />
+      <div ref={cardRef} className="absolute inset-x-0 mx-auto w-full max-w-md px-4">
+        <div className={`clay p-4 ${isFlying ? "opacity-0" : "dq-intro-card"}`}>
           <div key={step} className="dq-intro-step flex items-start gap-3" aria-live="polite">
-            <span className="shrink-0">
+            <span ref={owlSlotRef} className={`shrink-0 ${entrance === "done" ? "" : "invisible"}`}>
               <ClayIcon name="owl" size={56} />
             </span>
             <div className="min-w-0">
@@ -214,6 +231,7 @@ export function MapIntro({
           </div>
         </div>
       </div>
+      {entrance === "done" ? null : <OwlEntrance nickname={nickname} slotRef={owlSlotRef} onDive={openCard} onLanded={land} />}
     </dialog>
   );
 }

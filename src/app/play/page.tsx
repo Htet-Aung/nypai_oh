@@ -244,6 +244,8 @@ export default function PlayHubPage() {
                     assignments={assignments}
                     nextIdx={firstUnsolvedIdx}
                     isAllDone={allDone}
+                    isShown={shownView === "list"}
+                    isWaiting={isWaiting}
                     returnRoomLocation={session.returnRoomLocation}
                     returnByAt={session.returnByAt}
                   />

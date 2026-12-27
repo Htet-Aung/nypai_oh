@@ -19,6 +19,11 @@ const getDrop = (rowHeight: number) => (rowHeight - 110) / 2;
 const MIDDLE_X = SCENE_WIDTH / 2 / SCALE;
 const CAMP_IN_ROW = 134;
 const YARD_IN_ROW = 196;
+/** How far the path goes to the side */
+const SWING = 24;
+
+/** Where the path is between the camps, across the list. Whole numbers are the rows of the camps. */
+export const getListPathX = (row: number) => SCENE_WIDTH / 2 - Math.sin(row * Math.PI) * SWING * SCALE;
 
 /** The path down the list, swinging from side to side between camps. */
 function getListTrail(campCount: number, rowHeight: number, hasYard: boolean): Trail {
@@ -29,7 +34,7 @@ function getListTrail(campCount: number, rowHeight: number, hasYard: boolean): T
   const end = hasYard ? top + YARD_IN_ROW + campCount * step : top + CAMP_IN_ROW + campCount * step;
   const distances = Array.from({ length: Math.ceil((end - start) / 6) + 1 }, (_, i) => i * 6);
   return {
-    points: distances.map((d) => ({ x: MIDDLE_X + Math.sin((d / step) * Math.PI) * 24, y: start + d })),
+    points: distances.map((d) => ({ x: MIDDLE_X + Math.sin((d / step) * Math.PI) * SWING, y: start + d })),
     distances,
     stopDistances: [...Array.from({ length: campCount }, (_, i) => (i + 1) * step), distances[distances.length - 1]],
   };

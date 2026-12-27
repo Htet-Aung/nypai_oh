@@ -119,8 +119,9 @@ function GoldCup({ metal, cup, base, trim, ruby }: { metal: Metal; cup: string; 
       <Petals metal={metal} fill={trim} />
       <rect x="11.5" y="9.6" width="41" height="5" rx="2.5" fill={trim} stroke={metal.deep} strokeOpacity="0.35" strokeWidth="0.6" />
       <path d="M14.6 11.2h11" stroke="#fff" strokeOpacity="0.9" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="13" cy="4.6" r="1.7" fill="#5673ff" />
-      <circle cx="51" cy="4.6" r="1.7" fill="#5673ff" />
+      {/* Real balls on the 3D cup (see cup-model.ts) */}
+      <circle data-ball cx="13" cy="4.6" r="1.7" fill="#5673ff" />
+      <circle data-ball cx="51" cy="4.6" r="1.7" fill="#5673ff" />
       <circle cx="32" cy="2.6" r="2.1" fill={ruby} />
       <circle cx="32" cy="12.1" r="1.9" fill={ruby} />
       <path d="M32 40.2l3 3.2-3 3.4-3-3.4z" fill={ruby} stroke={metal.deep} strokeOpacity="0.6" strokeWidth="0.7" />

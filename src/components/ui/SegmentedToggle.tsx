@@ -68,7 +68,7 @@ function getTransforms({ left, right }: Pill): string[] {
   ];
 }
 
-/** Two-way switch with a stretchy pill, to tap or to pull across. */
+/** Two-way switch with a stretchy pill. A tap anywhere on it swaps, and the pill can be pulled across. */
 export function SegmentedToggle<T extends string>({
   label,
   options,
@@ -89,6 +89,7 @@ export function SegmentedToggle<T extends string>({
   const goalRef = useRef<number | null>(index);
   const pullRef = useRef<{ x: number; optionWidth: number; isPulling: boolean; at: number } | null>(null);
   const wasPulledRef = useRef(false);
+  const switchFrameRef = useRef(0);
 
   const getPill = useCallback((): Pill => {
     const { path, animations } = moveRef.current;
@@ -133,7 +134,11 @@ export function SegmentedToggle<T extends string>({
   /** The pill sets off first. Switching what's below it can take a moment. */
   const choose = (next: number) => {
     moveTo(next);
-    if (next !== index) window.requestAnimationFrame(() => window.requestAnimationFrame(() => onChange(options[next].value)));
+    window.cancelAnimationFrame(switchFrameRef.current);
+    if (next === index) return;
+    switchFrameRef.current = window.requestAnimationFrame(() => {
+      switchFrameRef.current = window.requestAnimationFrame(() => onChange(options[next].value));
+    });
   };
 
   const startPull = (event: PointerEvent<HTMLDivElement>) => {
@@ -188,6 +193,10 @@ export function SegmentedToggle<T extends string>({
       role="group"
       aria-label={label}
       className="clay-inset relative shrink-0 cursor-grab touch-pan-y select-none rounded-full p-1 active:cursor-grabbing"
+      onClick={() => {
+        // Letting go after a pull isn't a tap.
+        if (!wasPulledRef.current) choose(1 - (goalRef.current ?? index));
+      }}
       onPointerDown={startPull}
       onPointerMove={pull}
       onPointerUp={endPull}
@@ -200,8 +209,9 @@ export function SegmentedToggle<T extends string>({
             type="button"
             aria-pressed={value === option.value}
             onClick={(event) => {
-              // Letting go after a pull isn't a tap. Keyboard clicks (detail 0) always count.
-              if (wasPulledRef.current && event.detail !== 0) return;
+              // The keyboard picks the option it is on. Taps are handled by the whole switch.
+              if (event.detail !== 0) return;
+              event.stopPropagation();
               choose(i);
             }}
             className={`${optionClass} text-ink-soft`}

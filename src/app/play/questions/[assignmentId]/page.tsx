@@ -8,9 +8,11 @@ import { BoothCamp, BoothForest } from "@/components/player/BoothCampScene";
 import { ExplainableScoreCard } from "@/components/player/ExplainableScoreCard";
 import { StickyTimerBar } from "@/components/player/StickyTimerBar";
 import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
+import { land } from "@/components/quest/camp-flight";
 import { NoticeIcon } from "@/components/quest/NoticeIcon";
 import { QuestLink, rememberLastBooth } from "@/components/quest/QuestNav";
 import { CenterState, Confetti, Notice, rise } from "@/components/quest/QuestUi";
+import { vibrateForSolved } from "@/components/quest/vibrate";
 import { useQuestState } from "@/hooks/use-quest-state";
 import { playerFetch } from "@/lib/auth/player-client";
 import { computeAttemptMultiplier, computeHintMultiplier } from "@/lib/game/scoring-engine";
@@ -82,6 +84,11 @@ export default function QuestionDetailPage() {
     void fetchDetail();
   }, [fetchDetail]);
 
+  // The camp's icon lands on this page as soon as there is something to see.
+  useEffect(() => {
+    if (!loadingDetail) land();
+  }, [loadingDetail]);
+
   // The map zooms back out from this booth.
   useEffect(() => {
     if (assignmentId) rememberLastBooth(assignmentId);
@@ -92,6 +99,7 @@ export default function QuestionDetailPage() {
     if (!detail) return;
     if (wasSolvedRef.current === false && detail.isSolved) {
       setCelebrate(true);
+      vibrateForSolved();
       const id = window.setTimeout(() => setCelebrate(false), 2600);
       wasSolvedRef.current = true;
       return () => window.clearTimeout(id);

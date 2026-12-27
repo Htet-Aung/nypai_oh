@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { goWhenCovered, land, landWithin } from "@/components/quest/camp-flight";
 
 /**
  * Page transitions for the visitor side.
@@ -19,7 +20,7 @@ import { useRouter } from "next/navigation";
  * (set via `html[data-dq-exit]`), then the route changes, and the next page's
  * <QuestStage> plays the matching enter animation.
  *
- *   dive  → camera flies into the tapped booth (hub → question)
+ *   dive  → straight into the tapped booth (hub → question), see camp-flight.ts
  *   back  → camera pulls out from that booth  (question → hub)
  *   drop  → bouncy drop      (finish → results, start quest)
  *   warp  → circle reveal from the tap point (join → quest)
@@ -33,7 +34,7 @@ const WARP_KEY = "dq_warp_origin";
 const BOOTH_KEY = "dq_last_booth";
 
 const EXIT_MS: Record<NavKind, number> = {
-  dive: 400,
+  dive: 110,
   back: 200,
   drop: 180,
   warp: 160,
@@ -43,6 +44,8 @@ const EXIT_MS: Record<NavKind, number> = {
 
 /** A page that still has not opened by now is loaded from scratch. */
 const STUCK_MS = 5000;
+/** The blur clears by itself if the page is this slow to show its content. */
+const LAND_BY_MS = 2500;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -137,20 +140,23 @@ export function useQuestNav() {
       router.prefetch(href);
       const stage = document.querySelector<HTMLElement>(".dq-stage");
       if (kind === "dive" && stage && options.origin) aimZoom(stage, options.origin.x, options.origin.y);
-      document.documentElement.dataset.dqExit = kind;
+      // A camp with a big entrance covers the map by itself.
+      const isCovering = kind === "dive" && goWhenCovered(go);
+      if (!isCovering) document.documentElement.dataset.dqExit = kind;
       if (exitSafetyTimer) clearTimeout(exitSafetyTimer);
       exitSafetyTimer = setTimeout(() => {
         const target = new URL(href, window.location.href);
         // Offline, or already there: just bring the page back.
         if (!navigator.onLine || target.pathname === window.location.pathname) {
           clearExit();
+          land();
           return;
         }
         // A tab left open while the app was updated can't open new pages by itself. A full load can.
         if (options.replace) window.location.replace(target.href);
         else window.location.assign(target.href);
       }, STUCK_MS);
-      window.setTimeout(go, EXIT_MS[kind]);
+      if (!isCovering) window.setTimeout(go, EXIT_MS[kind]);
     },
     [router]
   );
@@ -178,6 +184,8 @@ export function QuestStage({ children }: { children: ReactNode }) {
     } catch {
       kind = null;
     }
+    // The question page lands the icon once its content is there.
+    if (kind === "dive") landWithin(LAND_BY_MS);
     if (!kind) return;
     if (kind === "warp" && origin) {
       const [x, y] = origin.split(",");

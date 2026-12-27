@@ -98,6 +98,21 @@ export function Gloss({ id, cx, cy, rx, ry, rot = -25, o = 0.6 }: { id: string; 
   );
 }
 
+/**
+ * The camp icons are pictures of the 3D models in camp-model.ts, so an icon looks the same before,
+ * during and after its 3D move. After changing a model, take its pictures again: facing the player,
+ * cropped to the 64 units of the drawing.
+ */
+const CAMP_PICTURES: Partial<Record<ClayIconName, { still: string; moving?: string }>> = {
+  robot: { still: "/camps/robot.webp", moving: "/camps/robot-eyes.webp" },
+  shield: { still: "/camps/shield.webp" },
+  coins: { still: "/camps/coins.webp", moving: "/camps/coins-top.webp" },
+  cloud: { still: "/camps/cloud.webp" },
+  compass: { still: "/camps/compass.webp", moving: "/camps/compass-needle.webp" },
+  rocket: { still: "/camps/rocket.webp" },
+  gem: { still: "/camps/gem.webp" },
+};
+
 export function ClayIcon({
   name,
   size = 56,
@@ -119,193 +134,31 @@ export function ClayIcon({
   const ids = { soft: id("s"), ground: id("g") };
   const u = (suffix: string) => `url(#${id(suffix)})`;
 
+  const pictures = CAMP_PICTURES[name];
+  if (pictures) {
+    // The cloud and the rocket float above the ground once they move.
+    const hasGround = name === "cloud" || name === "rocket" ? layer === "all" : showsStill;
+    return (
+      <Frame size={size} className={className} title={title} ids={ids} hasGround={hasGround}>
+        {name === "rocket" && showsMoving ? (
+          <>
+            <defs>
+              <radialGradient id={id("d")} cx="50%" cy="20%" r="80%">
+                <stop offset="0" stopColor="#fff3b0" />
+                <stop offset="0.5" stopColor="#ffb02e" />
+                <stop offset="1" stopColor="#ff5d2e" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <path d="M26 46c0 6 3 10 6 13 3-3 6-7 6-13z" fill={u("d")} />
+          </>
+        ) : null}
+        {showsStill ? <image href={pictures.still} width="64" height="64" /> : null}
+        {showsMoving && pictures.moving ? <image href={pictures.moving} width="64" height="64" /> : null}
+      </Frame>
+    );
+  }
+
   switch (name) {
-    case "robot":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#b9f6ff", base: "#36d0f0", dark: "#0a7fa8" }} />
-            <Body id={id("b")} shade={{ light: "#ffe9a0", base: "#ffc83a", dark: "#d9870a" }} />
-            <linearGradient id={id("c")} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#0b1638" />
-              <stop offset="1" stopColor="#1b2d66" />
-            </linearGradient>
-          </defs>
-          {showsStill ? (
-            <>
-              <line x1="32" y1="17" x2="32" y2="9" stroke="#7fe3f7" strokeWidth="3" strokeLinecap="round" />
-              <circle cx="32" cy="8" r="4.2" fill={u("b")} />
-              <circle cx="10.5" cy="34" r="4.5" fill={u("a")} />
-              <circle cx="53.5" cy="34" r="4.5" fill={u("a")} />
-              <rect x="11" y="16" width="42" height="36" rx="15" fill={u("a")} />
-              <rect x="17" y="24" width="30" height="19" rx="9.5" fill={u("c")} />
-            </>
-          ) : null}
-          {showsMoving ? (
-            <>
-              <circle cx="25.5" cy="33.5" r="3.6" fill="#8ff5ff" />
-              <circle cx="38.5" cy="33.5" r="3.6" fill="#8ff5ff" />
-              <circle cx="25.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
-              <circle cx="38.5" cy="33.5" r="6" fill="#8ff5ff" opacity="0.25" filter={u("s")} />
-            </>
-          ) : null}
-          {showsStill ? (
-            <>
-              <path d="M27 47h10" stroke="#0a6f93" strokeWidth="2.4" strokeLinecap="round" opacity="0.6" />
-              <Gloss id={ids.soft} cx={21} cy={20.5} rx={7} ry={2.6} />
-            </>
-          ) : null}
-        </Frame>
-      );
-
-    case "shield":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#c4d0ff", base: "#6d84ff", dark: "#2b3cb8" }} />
-            <Body id={id("b")} shade={{ light: "#fff3c4", base: "#ffd34d", dark: "#c98100" }} />
-          </defs>
-          <path d="M32 6l20 7.5v14.8C52 41 43.8 50.6 32 55 20.2 50.6 12 41 12 28.3V13.5z" fill={u("b")} />
-          <path d="M32 10.5l16 6v12.2c0 10.2-6.5 18.2-16 22-9.5-3.8-16-11.8-16-22V16.5z" fill={u("a")} />
-          <circle cx="32" cy="27.5" r="5" fill="#16205a" />
-          <path d="M29.6 30.5h4.8l1.4 9h-7.6z" fill="#16205a" />
-          <Gloss id={ids.soft} cx={24} cy={18} rx={6} ry={2.4} rot={-30} />
-        </Frame>
-      );
-
-    case "coins":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#fff3b5", base: "#ffcd3c", dark: "#c47c00" }} />
-            <linearGradient id={id("e")} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#e99b0b" />
-              <stop offset="1" stopColor="#a35f00" />
-            </linearGradient>
-          </defs>
-          {showsStill ? (
-            <>
-              <ellipse cx="22" cy="47" rx="14" ry="6" fill={u("e")} />
-              <ellipse cx="22" cy="43.5" rx="14" ry="6" fill={u("a")} />
-              <ellipse cx="22" cy="40" rx="14" ry="6" fill={u("e")} />
-              <ellipse cx="22" cy="36.5" rx="14" ry="6" fill={u("a")} />
-            </>
-          ) : null}
-          {showsMoving ? (
-            <>
-              <circle cx="39" cy="31" r="16" fill={u("e")} />
-              <circle cx="38" cy="29.5" r="15" fill={u("a")} />
-              <circle cx="38" cy="29.5" r="10.5" fill="none" stroke="#d48a00" strokeWidth="2" opacity="0.7" />
-              <path
-                d="M38 22.5l2.1 4.4 4.8.6-3.5 3.3.9 4.7-4.3-2.3-4.3 2.3.9-4.7-3.5-3.3 4.8-.6z"
-                fill="#fff7d6"
-                opacity="0.95"
-              />
-              <Gloss id={ids.soft} cx={31.5} cy={21} rx={5.5} ry={2.2} rot={-35} />
-            </>
-          ) : null}
-        </Frame>
-      );
-
-    case "cloud":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids} hasGround={layer === "all"}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#ffffff", base: "#d9e6ff", dark: "#8ea6e0" }} />
-            <Body id={id("b")} shade={{ light: "#ffd2a6", base: "#ff9f43", dark: "#d4600a" }} />
-          </defs>
-          <path
-            d="M18.5 49C11.6 49 7 44.4 7 38.6c0-5.6 4.3-10 9.8-10.4C18.4 20.6 24.6 15 32 15c7.5 0 13.8 5.3 15.1 12.6C53 28.2 57 32.7 57 38.4 57 44.3 52.4 49 46 49z"
-            fill={u("a")}
-          />
-          <path d="M26.5 31l-5.5 5.5 5.5 5.5" fill="none" stroke={u("b")} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M37.5 31l5.5 5.5-5.5 5.5" fill="none" stroke={u("b")} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M34 29.5l-4 14" stroke="#ff9f43" strokeWidth="3.4" strokeLinecap="round" />
-          <Gloss id={ids.soft} cx={25} cy={21.5} rx={6.5} ry={2.4} rot={-20} o={0.85} />
-        </Frame>
-      );
-
-    case "compass":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids} hasGround={showsStill}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#b8ffe2", base: "#36dd9c", dark: "#0b8a5c" }} />
-            <radialGradient id={id("f")} cx="40%" cy="35%" r="70%">
-              <stop offset="0" stopColor="#1f3474" />
-              <stop offset="1" stopColor="#0b1538" />
-            </radialGradient>
-            <Body id={id("b")} shade={{ light: "#ffb3c2", base: "#ff5d7d", dark: "#b5173f" }} />
-          </defs>
-          {showsStill ? (
-            <>
-              <circle cx="32" cy="31" r="23" fill={u("a")} />
-              <circle cx="32" cy="31" r="16.5" fill={u("f")} />
-            </>
-          ) : null}
-          {showsMoving ? (
-            <>
-              <path d="M32 16.5l4.6 14.5L32 33.5 27.4 31z" fill={u("b")} />
-              <path d="M32 45.5L27.4 31 32 28.5 36.6 31z" fill="#eef3ff" />
-              <circle cx="32" cy="31" r="2.6" fill="#ffcf3f" />
-            </>
-          ) : null}
-          {showsStill ? (
-            <>
-              <circle cx="32" cy="10" r="2" fill="#eafff6" opacity="0.9" />
-              <Gloss id={ids.soft} cx={22} cy={15.5} rx={6.5} ry={2.4} rot={-35} />
-            </>
-          ) : null}
-        </Frame>
-      );
-
-    case "rocket":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids} hasGround={layer === "all"}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#ffffff", base: "#e3e9ff", dark: "#9aa9d6" }} />
-            <Body id={id("b")} shade={{ light: "#ffb3c2", base: "#ff5d7d", dark: "#b5173f" }} />
-            <Body id={id("c")} shade={{ light: "#bdf3ff", base: "#4cc9ff", dark: "#0b74b8" }} />
-            <radialGradient id={id("d")} cx="50%" cy="20%" r="80%">
-              <stop offset="0" stopColor="#fff3b0" />
-              <stop offset="0.5" stopColor="#ffb02e" />
-              <stop offset="1" stopColor="#ff5d2e" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          {showsMoving ? (
-            <>
-              <path d="M26 46c0 6 3 10 6 13 3-3 6-7 6-13z" fill={u("d")} />
-            </>
-          ) : null}
-          {showsStill ? (
-            <>
-              <path d="M22 34l-8 9 2 5 9-6z" fill={u("b")} />
-              <path d="M42 34l8 9-2 5-9-6z" fill={u("b")} />
-              <path d="M32 5c9 7 12 18 10 34l-3 7H25l-3-7C20 23 23 12 32 5z" fill={u("a")} />
-              <path d="M32 5c4.2 3.3 7 7.5 8.6 12.5H23.4C25 12.5 27.8 8.3 32 5z" fill={u("b")} />
-              <circle cx="32" cy="27" r="6" fill="#16205a" />
-              <circle cx="32" cy="27" r="4.4" fill={u("c")} />
-              <Gloss id={ids.soft} cx={27} cy={22} rx={2.2} ry={6} rot={10} o={0.7} />
-            </>
-          ) : null}
-        </Frame>
-      );
-
-    case "gem":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids}>
-          <defs>
-            <linearGradient id={id("a")} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#d7c8ff" />
-              <stop offset="0.5" stopColor="#8f7cff" />
-              <stop offset="1" stopColor="#4a33c9" />
-            </linearGradient>
-          </defs>
-          <path d="M18 14h28l10 13-24 27L8 27z" fill={u("a")} />
-          <path d="M8 27h48M18 14l8 13 6 27M46 14l-8 13-6 27M26 27l6-13 6 13" fill="none" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.4" />
-          <Gloss id={ids.soft} cx={22} cy={19} rx={5} ry={2} rot={-15} />
-        </Frame>
-      );
-
     case "star":
       return (
         <Frame size={size} className={className} title={title} ids={ids}>
@@ -368,7 +221,7 @@ export function ClayIcon({
             <Body id={id("b")} shade={{ light: "#ffffff", base: "#e9eeff", dark: "#aab8e6" }} />
             <Body id={id("c")} shade={{ light: "#fff3b0", base: "#ffc83a", dark: "#c47700" }} />
           </defs>
-          <path d="M14 18l4-11 8 7zM50 18l-4-11-8 7z" fill={u("a")} />
+          <path d="M12.5 27 16.6 8.4Q17.4 5.6 19.6 7.4L29 15.5zM51.5 27 47.4 8.4Q46.6 5.6 44.4 7.4L35 15.5z" fill={u("a")} />
           <ellipse cx="32" cy="34" rx="21" ry="21" fill={u("a")} />
           <ellipse cx="32" cy="42" rx="12" ry="11" fill="#8fa3ff" opacity="0.55" />
           <circle cx="23.5" cy="29" r="8.2" fill={u("b")} />

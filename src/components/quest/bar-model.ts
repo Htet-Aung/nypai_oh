@@ -1,4 +1,4 @@
-import { createSolid, Mesh, PLAIN, REST_TILT, type Corner, type Vec3 } from "@/components/quest/solid";
+import { createSolid, Mesh, PLAIN, type Corner, type Vec3 } from "@/components/quest/solid";
 
 /**
  * The progress bar as a glass tube lying on its side, with liquid in it and the text on its back wall.
@@ -16,8 +16,6 @@ const FRONT_EDGE = 11;
 const BACK_EDGE = 7;
 const GLASS = 3;
 const BACK_WALL = -(DEPTH / 2 - GLASS);
-/** Seen from above, the back wall looks higher than the front. The text makes up for it. */
-const TEXT_DROP = -BACK_WALL * Math.tan((-REST_TILT * Math.PI) / 180);
 const CORNER_STEPS = 8;
 const EDGE_STEPS = 8;
 
@@ -245,6 +243,6 @@ function drawText(width: number, pixelsPerUnit: number, text: string, font: stri
   pen.textAlign = "center";
   pen.fillStyle = "#fff";
   const { actualBoundingBoxAscent: ascent } = pen.measureText("H");
-  pen.fillText(text, width / 2, (BAR_HEIGHT + ascent) / 2 + TEXT_DROP);
+  pen.fillText(text, width / 2, (BAR_HEIGHT + ascent) / 2);
   return drawing;
 }

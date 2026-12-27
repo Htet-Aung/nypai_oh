@@ -9,9 +9,14 @@ import { QuestLink } from "@/components/quest/QuestNav";
 /** Lets the page settle, so the player sees the card turn. */
 const FLIP_AFTER_MS = 700;
 const STAYS_MS = 5000;
-/** How far a swipe has to go to turn the card, and how far the card follows the finger. */
+/** How far a swipe has to go to turn the card. */
 const SWIPE_PX = 32;
-const MAX_TILT_DEG = 60;
+/** The card rolls under the finger for as long as it is held: about half a turn for each card height. */
+const DEG_PER_PX = 1.7;
+/** A flick carries on for about this long after letting go, but never more than half a turn. */
+const FLICK_MS = 140;
+/** Holding still for this long before letting go isn't a flick. */
+const FLICK_ENDS_MS = 80;
 const TURN_MS = 760;
 const SETTLE_MS = 320;
 /** The far side can take the keyboard once it has turned into view. */
@@ -63,8 +68,10 @@ export function NoticeFlipCard({
   const innerRef = useRef<HTMLDivElement | null>(null);
   const frontRef = useRef<HTMLButtonElement | null>(null);
   const backRef = useRef<HTMLDivElement | null>(null);
-  const swipeRef = useRef<{ x: number; y: number; scrollLeft: number; axis: "x" | "y" | null } | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; scrollLeft: number; axis: "x" | "y" | null; lastY: number; lastAt: number; speed: number } | null>(null);
   const hasDraggedRef = useRef(false);
+  /** Held by the player: nothing else may turn it meanwhile. */
+  const [isRolling, setIsRolling] = useState(false);
 
   const [shownIndex, setShownIndex] = useState(0);
   const [angle] = useState(createFlipAngle);
@@ -112,13 +119,13 @@ export function NoticeFlipCard({
     return () => window.cancelAnimationFrame(frameRef.current);
   }, [angle, halfTurns, turnThrough]);
 
-  /** 1 rolls the card up and -1 rolls it down. */
+  /** Half turns to make: more than 0 rolls the card up, less rolls it down. */
   const turnToFront = useCallback(
-    (direction: 1 | -1 = 1) => {
+    (by = 1) => {
       if (backRef.current?.contains(document.activeElement)) {
         window.setTimeout(() => frontRef.current?.focus({ preventScroll: true }), FOCUS_AFTER_MS);
       }
-      setHalfTurns((n) => (n % 2 !== 0 ? n + direction : n));
+      setHalfTurns((n) => (n % 2 !== 0 ? n + by : n));
       setAutoId(null);
       dropErrors();
     },
@@ -135,7 +142,7 @@ export function NoticeFlipCard({
   }, [isDemo, turnToFront]);
 
   useEffect(() => {
-    if (isHeld || !newId) return;
+    if (isHeld || isRolling || !newId) return;
     const timer = window.setTimeout(() => {
       setAutoId(newId);
       setHalfTurns((n) => (n % 2 !== 0 ? n : n + 1));
@@ -144,20 +151,20 @@ export function NoticeFlipCard({
       listRef.current?.scrollTo({ left: 0, behavior: isBack ? "smooth" : "instant" });
     }, FLIP_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [isHeld, newId, isBack, markShown]);
+  }, [isHeld, isRolling, newId, isBack, markShown]);
 
   // A message can be over before its time is up, such as when the signal is back.
   const isAutoGone = autoId !== null && !autoNotice;
   useEffect(() => {
-    if (!isBack || isDemo) return;
-    const timer = window.setTimeout(turnToFront, isAutoGone ? 0 : STAYS_MS);
+    if (!isBack || isDemo || isRolling) return;
+    const timer = window.setTimeout(() => turnToFront(), isAutoGone ? 0 : STAYS_MS);
     return () => window.clearTimeout(timer);
-  }, [isBack, isDemo, isAutoGone, touches, turnToFront]);
+  }, [isBack, isDemo, isRolling, isAutoGone, touches, turnToFront]);
 
-  const turnToBack = (direction: 1 | -1) => {
+  const turnToBack = (by: number) => {
     listRef.current?.scrollTo({ left: 0, behavior: "instant" });
     setAutoId(null);
-    setHalfTurns((n) => (n % 2 !== 0 ? n : n + direction));
+    setHalfTurns((n) => (n % 2 !== 0 ? n : n + by));
     markRead();
     if (document.activeElement === frontRef.current) {
       window.setTimeout(() => backRef.current?.focus({ preventScroll: true }), FOCUS_AFTER_MS);
@@ -171,9 +178,11 @@ export function NoticeFlipCard({
 
   /** A tap rocks the card, to show that it turns. */
   const nudge = () => turnThrough([halfTurns * 180 + 30, halfTurns * 180], SETTLE_MS);
-  /** Up or down turns the card. Sideways goes through the messages, which phones already do by themselves. */
+  /**
+   * Up or down rolls the card, and keeps rolling it wherever the finger goes until it lets go. Sideways goes through the messages, which phones already do by themselves.
+   */
   const startSwipe = (event: PointerEvent) => {
-    swipeRef.current = { x: event.clientX, y: event.clientY, scrollLeft: listRef.current?.scrollLeft ?? 0, axis: null };
+    swipeRef.current = { x: event.clientX, y: event.clientY, scrollLeft: listRef.current?.scrollLeft ?? 0, axis: null, lastY: event.clientY, lastAt: event.timeStamp, speed: 0 };
     hasDraggedRef.current = false;
     if (isBack) keepReading();
   };
@@ -188,10 +197,20 @@ export function NoticeFlipCard({
       swipe.axis = Math.abs(left) > Math.abs(up) ? "x" : "y";
       hasDraggedRef.current = true;
       if (swipe.axis === "y" || event.pointerType === "mouse") event.currentTarget.setPointerCapture(event.pointerId);
+      if (swipe.axis === "y") {
+        window.cancelAnimationFrame(frameRef.current);
+        setIsRolling(true);
+        // Picks the card up as it is, even halfway through a turn, without a jump
+        swipe.y = event.clientY + angle.value / DEG_PER_PX;
+        if (!isBack) list?.scrollTo({ left: 0, behavior: "instant" });
+      }
     }
     if (swipe.axis === "y") {
-      window.cancelAnimationFrame(frameRef.current);
-      angle.set(halfTurns * 180 + Math.max(-MAX_TILT_DEG, Math.min(MAX_TILT_DEG, up)));
+      const ms = Math.max(1, event.timeStamp - swipe.lastAt);
+      swipe.speed += ((swipe.lastY - event.clientY) / ms - swipe.speed) * 0.5;
+      swipe.lastY = event.clientY;
+      swipe.lastAt = event.timeStamp;
+      angle.set((swipe.y - event.clientY) * DEG_PER_PX);
     } else if (isBack && list && event.pointerType === "mouse") {
       list.style.scrollSnapType = "none";
       list.scrollLeft = swipe.scrollLeft + left;
@@ -202,7 +221,6 @@ export function NoticeFlipCard({
     if (!swipe) return;
     swipeRef.current = null;
     const left = swipe.x - event.clientX;
-    const up = swipe.y - event.clientY;
     const isDone = event.type === "pointerup";
     if (!swipe.axis) {
       if (isDone && !isBack) nudge();
@@ -218,9 +236,17 @@ export function NoticeFlipCard({
       window.setTimeout(() => (list.style.scrollSnapType = ""), SETTLE_MS * 2);
       return;
     }
-    if (!isDone || Math.abs(up) < SWIPE_PX) turnThrough([halfTurns * 180], SETTLE_MS);
-    else if (isBack) turnToFront(up > 0 ? 1 : -1);
-    else turnToBack(up > 0 ? 1 : -1);
+    setIsRolling(false);
+    const isFlick = isDone && event.timeStamp - swipe.lastAt < FLICK_ENDS_MS;
+    const thrown = isFlick ? Math.max(-90, Math.min(90, swipe.speed * DEG_PER_PX * FLICK_MS)) : 0;
+    let by = Math.round((angle.value + thrown) / 180) - halfTurns;
+    // A short swipe is enough for one turn.
+    const pulled = angle.value - halfTurns * 180;
+    if (by === 0 && isDone && Math.abs(pulled) >= SWIPE_PX * DEG_PER_PX) by = Math.sign(pulled);
+    if (by === 0) turnThrough([halfTurns * 180], SETTLE_MS);
+    else if (by % 2 === 0) setHalfTurns(halfTurns + by);
+    else if (isBack) turnToFront(by);
+    else turnToBack(by);
   };
 
   return (
@@ -232,6 +258,8 @@ export function NoticeFlipCard({
       onPointerCancel={endSwipe}
       onDragStart={(event) => event.preventDefault()}
     >
+      {/* Room to swipe around the card: up to the header, and down to the middle of the heading below */}
+      <div aria-hidden="true" className="absolute -inset-x-4 -bottom-9 -top-3 touch-pan-x" />
       <p role="status" className="sr-only">
         {isBack && autoNotice ? `${autoNotice.title} ${autoNotice.body}` : ""}
       </p>
