@@ -1,8 +1,9 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { Clock, MapPin, Users } from "lucide-react";
+import { Clock, MapPin, ShieldCheck, Users } from "lucide-react";
 import { formatTimeOnly } from "@/components/admin/admin-fetch";
+import { ClayIcon } from "@/components/quest/ClayIcons";
 import { getPartyGameDefinition } from "@/modules/party-games/registry";
 import type { PublicSessionDTO, SessionTelemetryDTO } from "@/types/api";
 import type { ActivePartyGameSummaryDTO, PartyEntryDTO } from "@/types/party-game";
@@ -27,11 +28,28 @@ export function PartyTvShell({
   const gameDef = getPartyGameDefinition(activePartyGame.gameSlug);
   const TvView = gameDef?.TvView ?? null;
   const waitingCount = telemetry?.inWaitingRoomCount ?? partyEntries.length;
+  const safeScreenActive = activePartyGame.currentRound?.results.safeScreenActive === true;
 
   return (
     <div className="mx-auto grid max-w-7xl items-start gap-6 xl:grid-cols-[1fr_20rem]">
       <div className="min-w-0">
-        {TvView ? (
+        {safeScreenActive ? (
+          <div className="clay flex min-h-[28rem] flex-col items-center justify-center p-10 text-center">
+            <div className="dq-float">
+              <ClayIcon name="shield" size={112} />
+            </div>
+            <span className="pill mt-4 text-mint">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Family-Friendly Standby
+            </span>
+            <h2 className="font-display mt-3 text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+              Be Right Back!
+            </h2>
+            <p className="mt-3 max-w-xl text-xl font-semibold text-ink-soft">
+              Welcome to NYP SIT Open House 2027! Hang tight while the host gets the next round ready.
+            </p>
+          </div>
+        ) : TvView ? (
           <TvView
             sessionId={session.id}
             game={activePartyGame}

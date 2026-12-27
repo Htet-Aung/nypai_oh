@@ -515,7 +515,12 @@ async function main() {
 
   await runCheck("8. Hint confirmation gate (409) and no-key 503 leaves aiAssistedCluesCount at 0", async () => {
     const p1 = players[0];
-    const assign = startedStates[0].assignments[0];
+    const p1State = await apiRequest("/api/state", { playerToken: p1.token });
+    assert(p1State.status === 200, `Pre-hint state expected 200, got ${p1State.status}`);
+    const assign =
+      p1State.json.data.assignments.find((a) => !a.isSolved && a.questionType !== "open_text") ||
+      p1State.json.data.assignments.find((a) => !a.isSolved);
+    assert(assign, "Expected an unsolved assignment on player 1 for hint check");
 
     const firstHint = await apiRequest(`/api/questions/${assign.assignmentId}/hints`, {
       method: "POST",
@@ -552,7 +557,12 @@ async function main() {
 
   await runCheck("9. Admin pause/resume/adjust +5 and rescue-player with audit logs", async () => {
     const p2 = players[1];
-    const p2Assign = startedStates[1].assignments.find((a) => a.questionType !== "open_text") || startedStates[1].assignments[0];
+    const p2State = await apiRequest("/api/state", { playerToken: p2.token });
+    assert(p2State.status === 200, `Pre-pause state expected 200, got ${p2State.status}`);
+    const p2Assign =
+      p2State.json.data.assignments.find((a) => !a.isSolved && a.questionType !== "open_text") ||
+      p2State.json.data.assignments.find((a) => !a.isSolved) ||
+      startedStates[1].assignments[0];
     const p2Payloads = buildPayloadsForQuestion(adminQuestionsById.get(p2Assign.questionId));
 
     const pauseRes = await apiRequest(`/api/admin/players/${p2.id}/timer`, {
@@ -749,6 +759,208 @@ async function main() {
     }
 
     return "prompting -> submitting -> reveal (fallback) -> voting -> results -> end, quest scores unchanged";
+  });
+
+  await runCheck("11. Parent-friendly safety filter + Human or AI? full lifecycle & zero DevTools leak", async () => {
+    const hostPlayers = [players[0], players[2]];
+    // Add a spectator (joins session without submitting in Human or AI? to verify open voting).
+    const specJoin = await apiRequest("/api/sessions/join", {
+      method: "POST",
+      body: { joinCode: session.joinCode, nickname: "ParentSpec" },
+    });
+    assert(specJoin.status === 201, `Spectator join expected 201, got ${specJoin.status}`);
+    const spectator = {
+      token: specJoin.json.data.authToken,
+      id: specJoin.json.data.player.id,
+    };
+
+    const beforeSnapshots = [];
+    for (const p of hostPlayers) {
+      const st = await apiRequest("/api/state", { playerToken: p.token });
+      assert(st.status === 200, `Pre-HAI state expected 200, got ${st.status}`);
+      beforeSnapshots.push({
+        totalPoints: st.json.data.progress.scoreBreakdown.totalPoints,
+        aiHints: st.json.data.progress.aiAssistedCluesCount,
+      });
+    }
+
+    const startHai = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "start", gameSlug: "human_or_ai" },
+    });
+    assert(startHai.status === 200, `HAI start expected 200, got ${startHai.status}`);
+    const gameId = startHai.json.data.activeGame?.id;
+    const roundId = startHai.json.data.activeGame?.currentRound?.id;
+    assert(gameId && roundId, "Expected active HAI game and round");
+    assert(startHai.json.data.activeGame.gameSlug === "human_or_ai", "Expected gameSlug=human_or_ai");
+
+    const toSubmitting = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "advance", partyGameId: gameId },
+    });
+    assert(toSubmitting.status === 200, `HAI advance to submitting expected 200, got ${toSubmitting.status}`);
+    assert(toSubmitting.json.data.activeGame.currentRound.phase === "submitting", "Expected submitting");
+
+    // Layer 1 PG safety filter checks (profanity, SG vulgarity, link).
+    for (const bad of ["what the fuck bro", "knn this bot lah", "visit https://spam.example.com"]) {
+      const badRes = await apiRequest("/api/party/submit", {
+        method: "POST",
+        playerToken: hostPlayers[0].token,
+        body: { partyRoundId: roundId, action: "submit", payload: { responseText: bad } },
+      });
+      assert(badRes.status === 400, `Unsafe submit expected 400, got ${badRes.status} for "${bad}"`);
+      assert(
+        badRes.json?.error?.code === "INAPPROPRIATE_CONTENT",
+        `Expected INAPPROPRIATE_CONTENT, got ${badRes.json?.error?.code}`
+      );
+    }
+
+    const safeAnswers = [
+      "Send one friend ahead to chop a table with a tissue packet lah.",
+      "Pretend I am checking an urgent spreadsheet so I look busy.",
+    ];
+    const entryIds = [];
+    for (let i = 0; i < hostPlayers.length; i += 1) {
+      const sub = await apiRequest("/api/party/submit", {
+        method: "POST",
+        playerToken: hostPlayers[i].token,
+        body: {
+          partyRoundId: roundId,
+          action: "submit",
+          payload: { responseText: safeAnswers[i] },
+        },
+      });
+      assert(sub.status === 200, `HAI safe submit ${i + 1} expected 200, got ${sub.status}`);
+      entryIds.push(sub.json.data.entryId);
+    }
+
+    // Check public state strips non-self payloads during submitting.
+    const subState = await apiRequest("/api/party/state", { playerToken: hostPlayers[0].token });
+    assert(subState.status === 200, "HAI state during submitting expected 200");
+    const otherEntry = subState.json.data.entries.find((e) => e.playerId !== hostPlayers[0].id);
+    assert(otherEntry, "Expected other player entry in list");
+    assert(
+      otherEntry.payload?.responseText === undefined && otherEntry.payload?.submitted === true,
+      "Expected non-self payload stripped in submitting"
+    );
+
+    // Advance -> reveal (lineupPublishedToTv must start false for Host Safety Check).
+    const toReveal = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "advance", partyGameId: gameId },
+    });
+    assert(toReveal.status === 200, `HAI advance to reveal expected 200, got ${toReveal.status}`);
+    assert(toReveal.json.data.activeGame.currentRound.phase === "reveal", "Expected reveal");
+    assert(
+      toReveal.json.data.activeGame.currentRound.results.lineupPublishedToTv === false,
+      "Expected lineupPublishedToTv === false at start of reveal"
+    );
+
+    const hiddenRevealPub = await apiRequest("/api/party/state", { playerToken: spectator.token });
+    assert(
+      hiddenRevealPub.json.data.activeGame.currentRound.results.lineup.length === 0,
+      "Expected empty public lineup before host publishes"
+    );
+
+    // Verify admin CAN see the AI badge privately in Host Safety Check.
+    const adminLineup = toReveal.json.data.activeGame.currentRound.results.lineup;
+    assert(adminLineup.length === 3, `Expected 3 lineup cards (2 humans + 1 AI), got ${adminLineup.length}`);
+    assert(adminLineup.filter((c) => c.isAi === true).length === 1, "Expected exactly 1 AI impostor card");
+
+    // Advance -> voting (auto-publishes lineup).
+    const toVoting = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "advance", partyGameId: gameId },
+    });
+    assert(toVoting.status === 200, `HAI advance to voting expected 200, got ${toVoting.status}`);
+    assert(toVoting.json.data.activeGame.currentRound.phase === "voting", "Expected voting");
+
+    // Zero DevTools leak on /api/party/state AND /api/admin/sessions/[id]/projector during voting!
+    const voteStatePub = await apiRequest("/api/party/state", { playerToken: spectator.token });
+    const projPub = await apiRequest(`/api/admin/sessions/${session.id}/projector`, {
+      cookie: adminCookie,
+    });
+    assert(projPub.status === 200, "Projector state expected 200");
+    for (const [label, payload] of [
+      ["party/state", voteStatePub.json.data.activeGame.currentRound.results],
+      ["projector", projPub.json.data.activePartyGame.currentRound.results],
+    ]) {
+      assert(payload.aiCardId === undefined, `${label} leaked aiCardId during voting`);
+      assert(payload.detectivePlayerIds === undefined, `${label} leaked detectivePlayerIds`);
+      assert(payload.topBlufferCardId === undefined, `${label} leaked topBlufferCardId`);
+      assert(payload.hiddenEntryIds === undefined, `${label} leaked hiddenEntryIds`);
+      assert(payload.lineup.length === 3, `${label} expected 3 anonymized cards`);
+      for (const card of payload.lineup) {
+        assert(card.isAi === undefined, `${label} leaked card.isAi`);
+        assert(card.playerId === undefined, `${label} leaked card.playerId`);
+        assert(card.playerCode === undefined, `${label} leaked card.playerCode`);
+        assert(card.nickname === undefined, `${label} leaked card.nickname`);
+        assert(card.entryId === undefined, `${label} leaked card.entryId`);
+      }
+    }
+
+    // Spectator voting works even without submitting an entry!
+    const specLineup = voteStatePub.json.data.activeGame.currentRound.results.lineup;
+    const specVote = await apiRequest("/api/party/submit", {
+      method: "POST",
+      playerToken: spectator.token,
+      body: { partyRoundId: roundId, action: "vote", payload: { entryId: specLineup[0].cardId } },
+    });
+    assert(specVote.status === 200, `Spectator vote expected 200, got ${specVote.status}`);
+
+    // Host moderate hide removes card from public lineup + Safe Screen toggle works.
+    const hideRes = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "moderate", partyGameId: gameId, entryId: entryIds[0], hidden: true },
+    });
+    assert(hideRes.status === 200, `Moderate hide expected 200, got ${hideRes.status}`);
+    const afterHidePub = await apiRequest("/api/party/state", { playerToken: spectator.token });
+    assert(
+      afterHidePub.json.data.activeGame.currentRound.results.lineup.length === 2,
+      `Expected 2 cards left after hiding 1, got ${afterHidePub.json.data.activeGame.currentRound.results.lineup.length}`
+    );
+
+    const safeOn = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "toggle_safe_screen", partyGameId: gameId, safeScreenActive: true },
+    });
+    assert(safeOn.status === 200 && safeOn.json.data.activeGame.currentRound.results.safeScreenActive === true, "Safe screen ON failed");
+
+    const projSafe = await apiRequest(`/api/admin/sessions/${session.id}/projector`, { cookie: adminCookie });
+    assert(projSafe.json.data.activePartyGame.currentRound.results.safeScreenActive === true, "Projector did not reflect safeScreenActive");
+
+    // Advance -> results unmasks AI + leaderboard.
+    const toResults = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "advance", partyGameId: gameId },
+    });
+    assert(toResults.status === 200, `HAI advance to results expected 200, got ${toResults.status}`);
+    const resObj = toResults.json.data.activeGame.currentRound.results;
+    assert(resObj.aiCardId === "ai_impostor_1", "Expected aiCardId unmasked at results");
+    assert(typeof resObj.fooledPercent === "number", "Expected fooledPercent at results");
+
+    const endHai = await apiRequest("/api/admin/party", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { sessionId: session.id, action: "end", partyGameId: gameId },
+    });
+    assert(endHai.status === 200 && endHai.json.data.activeGame === null, "Expected HAI ended cleanly");
+
+    // Verify quest scores & AI hint counts untouched.
+    for (let i = 0; i < hostPlayers.length; i += 1) {
+      const st = await apiRequest("/api/state", { playerToken: hostPlayers[i].token });
+      assert(st.json.data.progress.scoreBreakdown.totalPoints === beforeSnapshots[i].totalPoints, "HAI changed quest score");
+      assert(st.json.data.progress.aiAssistedCluesCount === beforeSnapshots[i].aiHints, "HAI changed hint count");
+    }
+
+    return "PG filter blocked 3/3 bad inputs, 0 DevTools leaks, spectator vote, moderate hide, safe screen & unmask ok";
   });
 
   const totalWallMs = Math.round(performance.now() - scriptStartedAt);

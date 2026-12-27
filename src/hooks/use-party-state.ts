@@ -13,6 +13,7 @@ export interface PartyStatePayload {
   activeGame: ActivePartyGameSummaryDTO | null;
   entries: PartyEntryDTO[];
   myEntry: PartyEntryDTO | null;
+  myVotedTargetId: string | null;
 }
 
 export function usePartyState() {

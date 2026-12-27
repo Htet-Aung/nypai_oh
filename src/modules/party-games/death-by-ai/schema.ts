@@ -15,6 +15,8 @@ export const deathByAiVerdictItemSchema = z.object({
   headline: z.string().trim().min(1).max(120),
   story: z.string().trim().min(1).max(320),
   tone: z.enum(["triumph", "chaos", "hilarious_demise"]).default("chaos"),
+  flaggedUnsafe: z.boolean().optional().default(false),
+  safetyReason: z.string().trim().max(200).optional(),
 });
 
 export const deathByAiBatchJudgeSchema = z.object({
@@ -80,5 +82,10 @@ export function parseDeathByAiVerdict(raw: unknown): DeathByAiVerdict | null {
           : "Outsmarted by the Algorithm",
     story: obj.story,
     tone,
+    flaggedUnsafe: obj.flaggedUnsafe === true,
+    safetyReason:
+      typeof obj.safetyReason === "string" && obj.safetyReason.trim()
+        ? obj.safetyReason.trim()
+        : undefined,
   };
 }

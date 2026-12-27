@@ -4,9 +4,12 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { db } from "@/db";
 import { partyEntries, partyGames, partyRounds, players } from "@/db/schema";
+import { safeParseJsonObject } from "@/app/api/admin/_lib/helpers";
 import { requirePlayerAuth } from "@/lib/auth/player-auth";
+import { checkPartyTextSafety, sanitizeDisplayText } from "@/lib/party/content-safety";
 import { jsonError, jsonOk } from "@/lib/utils/http";
 import { deathByAiPayloadSchema } from "@/modules/party-games/death-by-ai/schema";
+import { humanOrAiPayloadSchema } from "@/modules/party-games/human-or-ai/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +20,21 @@ const partySubmitRequestSchema = z.object({
 });
 
 const votePayloadSchema = z.object({
-  entryId: z.string().min(1, "Select an entry to vote for"),
+  entryId: z.string().min(1, "Select an option to vote for"),
 });
+
+function getStringArray(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+}
+
+function getVotesMap(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
 
 export async function POST(request: NextRequest) {
   const auth = await requirePlayerAuth(request);
@@ -67,6 +83,8 @@ export async function POST(request: NextRequest) {
     .set({ inWaitingRoom: true, lastSeenAt: now })
     .where(eq(players.id, player.id));
 
+  const gameSlug = roundRow.game.gameSlug;
+
   if (action === "submit") {
     if (roundRow.round.phase !== "submitting") {
       return jsonError(
@@ -76,13 +94,49 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const planParsed = deathByAiPayloadSchema.safeParse(payload);
-    if (!planParsed.success) {
-      return jsonError(
-        "INVALID_PLAN",
-        planParsed.error.issues[0]?.message ?? "Enter a survival plan (2-160 chars)",
-        400
-      );
+    let cleanPayload: Record<string, unknown>;
+    if (gameSlug === "human_or_ai") {
+      const textParsed = humanOrAiPayloadSchema.safeParse(payload);
+      if (!textParsed.success) {
+        return jsonError(
+          "INVALID_RESPONSE",
+          textParsed.error.issues[0]?.message ?? "Enter your answer (2-140 chars)",
+          400
+        );
+      }
+      const safety = checkPartyTextSafety(textParsed.data.responseText);
+      if (!safety.allowed) {
+        return jsonError(
+          "INAPPROPRIATE_CONTENT",
+          safety.reason ??
+            "Keep it PG and parent-friendly for the big screen! Please rewrite your answer.",
+          400
+        );
+      }
+      cleanPayload = {
+        responseText: sanitizeDisplayText(textParsed.data.responseText),
+      };
+    } else {
+      const planParsed = deathByAiPayloadSchema.safeParse(payload);
+      if (!planParsed.success) {
+        return jsonError(
+          "INVALID_PLAN",
+          planParsed.error.issues[0]?.message ?? "Enter a survival plan (2-160 chars)",
+          400
+        );
+      }
+      const safety = checkPartyTextSafety(planParsed.data.survivalPlan);
+      if (!safety.allowed) {
+        return jsonError(
+          "INAPPROPRIATE_CONTENT",
+          safety.reason ??
+            "Keep it PG and parent-friendly for the big screen! Please rewrite your answer.",
+          400
+        );
+      }
+      cleanPayload = {
+        survivalPlan: sanitizeDisplayText(planParsed.data.survivalPlan),
+      };
     }
 
     const existing = await db
@@ -102,7 +156,7 @@ export async function POST(request: NextRequest) {
       await db
         .update(partyEntries)
         .set({
-          payloadJson: JSON.stringify(planParsed.data),
+          payloadJson: JSON.stringify(cleanPayload),
         })
         .where(eq(partyEntries.id, entryId));
     } else {
@@ -111,7 +165,7 @@ export async function POST(request: NextRequest) {
         id: entryId,
         partyRoundId,
         playerId: player.id,
-        payloadJson: JSON.stringify(planParsed.data),
+        payloadJson: JSON.stringify(cleanPayload),
         verdictJson: "{}",
         votedForEntryId: null,
         voteCount: 0,
@@ -122,11 +176,11 @@ export async function POST(request: NextRequest) {
     return jsonOk({
       entryId,
       partyRoundId,
-      payload: planParsed.data,
+      payload: cleanPayload,
     });
   }
 
-  // action === "vote"
+  // action === "vote" — open to ALL waiting-room players (spectators & parents included).
   if (roundRow.round.phase !== "voting") {
     return jsonError(
       "VOTING_CLOSED",
@@ -137,55 +191,153 @@ export async function POST(request: NextRequest) {
 
   const voteParsed = votePayloadSchema.safeParse(payload);
   if (!voteParsed.success) {
-    return jsonError("INVALID_VOTE", "Select a valid entry to vote for", 400);
+    return jsonError("INVALID_VOTE", "Select a valid option to vote for", 400);
   }
 
-  const targetEntryId = voteParsed.data.entryId;
+  const targetId = voteParsed.data.entryId;
 
+  if (gameSlug === "human_or_ai") {
+    const result = await db.transaction(async (tx) => {
+      const [freshRound] = await tx
+        .select()
+        .from(partyRounds)
+        .where(eq(partyRounds.id, partyRoundId))
+        .limit(1);
+      if (!freshRound || freshRound.phase !== "voting") {
+        return { ok: false as const, code: "VOTING_CLOSED", message: "Voting has closed", status: 409 };
+      }
+
+      const resultsObj = safeParseJsonObject(freshRound.resultsJson);
+      if (resultsObj.lineupPublishedToTv !== true) {
+        return {
+          ok: false as const,
+          code: "VOTING_CLOSED",
+          message: "Waiting for host to publish the lineup",
+          status: 409,
+        };
+      }
+
+      const lineup = Array.isArray(resultsObj.lineup)
+        ? (resultsObj.lineup as Array<Record<string, unknown>>)
+        : [];
+      const targetCard = lineup.find((c) => String(c.cardId ?? "") === targetId);
+      if (!targetCard) {
+        return { ok: false as const, code: "CARD_NOT_FOUND", message: "Card not found", status: 400 };
+      }
+
+      if (lineup.length > 1 && targetCard.playerId === player.id) {
+        return {
+          ok: false as const,
+          code: "SELF_VOTE_DISALLOWED",
+          message: "Pick another card to accuse as the AI Impostor",
+          status: 400,
+        };
+      }
+
+      const votesByPlayerId = getVotesMap(resultsObj.votesByPlayerId);
+      votesByPlayerId[player.id] = targetId;
+
+      const counts = new Map<string, number>();
+      for (const votedCardId of Object.values(votesByPlayerId)) {
+        counts.set(votedCardId, (counts.get(votedCardId) ?? 0) + 1);
+      }
+
+      const updatedLineup = lineup.map((c) => ({
+        ...c,
+        voteCount: counts.get(String(c.cardId ?? "")) ?? 0,
+      }));
+
+      await tx
+        .update(partyRounds)
+        .set({
+          resultsJson: JSON.stringify({
+            ...resultsObj,
+            lineup: updatedLineup,
+            votesByPlayerId,
+          }),
+          updatedAt: Date.now(),
+        })
+        .where(eq(partyRounds.id, partyRoundId));
+
+      return {
+        ok: true as const,
+        votedForEntryId: targetId,
+        voteCount: counts.get(targetId) ?? 0,
+      };
+    });
+
+    if (!result.ok) {
+      return jsonError(result.code, result.message, result.status);
+    }
+
+    return jsonOk({
+      partyRoundId,
+      votedForEntryId: result.votedForEntryId,
+      voteCount: result.voteCount,
+    });
+  }
+
+  // Death by AI voting (open to spectators as well).
   const result = await db.transaction(async (tx) => {
+    const [freshRound] = await tx
+      .select()
+      .from(partyRounds)
+      .where(eq(partyRounds.id, partyRoundId))
+      .limit(1);
+    if (!freshRound || freshRound.phase !== "voting") {
+      return { ok: false as const, code: "VOTING_CLOSED", message: "Voting has closed", status: 409 };
+    }
+
+    const resultsObj = safeParseJsonObject(freshRound.resultsJson);
+    const hiddenSet = new Set(getStringArray(resultsObj.hiddenEntryIds));
+
     const allEntries = await tx
       .select()
       .from(partyEntries)
       .where(eq(partyEntries.partyRoundId, partyRoundId));
 
-    const targetEntry = allEntries.find((e) => e.id === targetEntryId);
+    for (const e of allEntries) {
+      const vObj = safeParseJsonObject(e.verdictJson);
+      if (vObj.hiddenByHost === true || (vObj.flaggedUnsafe === true && vObj.hiddenByHost !== false)) {
+        hiddenSet.add(e.id);
+      }
+    }
+
+    const visibleEntries = allEntries.filter((e) => !hiddenSet.has(e.id));
+    const targetEntry = visibleEntries.find((e) => e.id === targetId);
     if (!targetEntry) {
-      return { ok: false as const, code: "ENTRY_NOT_FOUND", message: "Entry not found" };
+      return { ok: false as const, code: "ENTRY_NOT_FOUND", message: "Entry not found or hidden", status: 400 };
     }
 
-    const voterEntry = allEntries.find((e) => e.playerId === player.id);
-    if (!voterEntry) {
-      return {
-        ok: false as const,
-        code: "NO_ENTRY_TO_VOTE",
-        message: "Submit a survival plan in this round to cast a vote",
-      };
-    }
-
-    if (allEntries.length > 1 && targetEntry.playerId === player.id) {
+    if (visibleEntries.length > 1 && targetEntry.playerId === player.id) {
       return {
         ok: false as const,
         code: "SELF_VOTE_DISALLOWED",
         message: "Pick another explorer's survival story to vote for",
+        status: 400,
       };
     }
 
-    await tx
-      .update(partyEntries)
-      .set({ votedForEntryId: targetEntryId })
-      .where(eq(partyEntries.id, voterEntry.id));
+    const votesByPlayerId = getVotesMap(resultsObj.votesByPlayerId);
+    votesByPlayerId[player.id] = targetId;
 
     const counts = new Map<string, number>();
-    for (const entry of allEntries) {
-      const votedFor =
-        entry.id === voterEntry.id ? targetEntryId : entry.votedForEntryId;
-      if (votedFor) {
-        counts.set(votedFor, (counts.get(votedFor) ?? 0) + 1);
+    for (const votedId of Object.values(votesByPlayerId)) {
+      if (!hiddenSet.has(votedId)) {
+        counts.set(votedId, (counts.get(votedId) ?? 0) + 1);
       }
     }
 
+    const voterEntry = allEntries.find((e) => e.playerId === player.id);
+    if (voterEntry) {
+      await tx
+        .update(partyEntries)
+        .set({ votedForEntryId: targetId })
+        .where(eq(partyEntries.id, voterEntry.id));
+    }
+
     for (const entry of allEntries) {
-      const nextCount = counts.get(entry.id) ?? 0;
+      const nextCount = hiddenSet.has(entry.id) ? 0 : (counts.get(entry.id) ?? 0);
       if (nextCount !== entry.voteCount) {
         await tx
           .update(partyEntries)
@@ -194,15 +346,26 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await tx
+      .update(partyRounds)
+      .set({
+        resultsJson: JSON.stringify({
+          ...resultsObj,
+          votesByPlayerId,
+        }),
+        updatedAt: Date.now(),
+      })
+      .where(eq(partyRounds.id, partyRoundId));
+
     return {
       ok: true as const,
-      votedForEntryId: targetEntryId,
-      voteCount: counts.get(targetEntryId) ?? 0,
+      votedForEntryId: targetId,
+      voteCount: counts.get(targetId) ?? 0,
     };
   });
 
   if (!result.ok) {
-    return jsonError(result.code, result.message, 400);
+    return jsonError(result.code, result.message, result.status);
   }
 
   return jsonOk({

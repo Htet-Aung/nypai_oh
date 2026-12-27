@@ -10,48 +10,33 @@ import {
   type PartyRoundRow,
 } from "@/db/schema";
 import { safeParseJsonObject } from "@/app/api/admin/_lib/helpers";
-import { judgeDeathByAiRound } from "@/lib/ai/party-judge";
+import {
+  generateDeathByAiScenario,
+  judgeDeathByAiRound,
+} from "@/lib/ai/party-judge";
 import { pickNextDeathByAiPrompt } from "@/modules/party-games/death-by-ai/prompts";
 import {
   parseDeathByAiPayload,
   parseDeathByAiPrompt,
   parseDeathByAiVerdict,
 } from "@/modules/party-games/death-by-ai/schema";
-import { partyGameConfigSchema, type PartyGameConfig } from "@/types/party-game";
-
-export interface PartyGameServerEngine {
-  slug: string;
-  startGame(params: {
-    sessionId: string;
-    config?: Partial<PartyGameConfig>;
-    customPrompt?: string | null;
-    promptId?: string | null;
-  }): Promise<{ gameId: string; roundId: string }>;
-  advanceRound(params: {
-    partyGameId: string;
-  }): Promise<{
-    previousPhase: string;
-    nextPhase: string;
-    roundId: string;
-    winnerEntryId?: string | null;
-    usedFallback?: boolean;
-  }>;
-  spotlightEntry(params: {
-    partyGameId: string;
-    entryId: string | null;
-  }): Promise<{ roundId: string; spotlightEntryId: string | null }>;
-  nextRound(params: {
-    partyGameId: string;
-    customPrompt?: string | null;
-    promptId?: string | null;
-  }): Promise<{ roundId: string; roundNumber: number }>;
-  endGame(params: { partyGameId: string }): Promise<void>;
-}
+import type { PartyGameServerEngine } from "@/modules/party-games/server-engines";
+import {
+  partyGameConfigSchema,
+  type PartyGameConfig,
+  type PartyLeaderboardEntryDTO,
+} from "@/types/party-game";
 
 function parseConfig(raw: string): PartyGameConfig {
   const obj = safeParseJsonObject(raw);
   const parsed = partyGameConfigSchema.safeParse(obj);
   return parsed.success ? parsed.data : partyGameConfigSchema.parse({});
+}
+
+function getHiddenIds(resultsObj: Record<string, unknown>): string[] {
+  return Array.isArray(resultsObj.hiddenEntryIds)
+    ? resultsObj.hiddenEntryIds.filter((x): x is string => typeof x === "string")
+    : [];
 }
 
 async function getActiveGameAndRound(partyGameId: string): Promise<{
@@ -84,6 +69,124 @@ async function getActiveGameAndRound(partyGameId: string): Promise<{
   }
 
   return { game, round };
+}
+
+async function computeDeathByAiLeaderboard(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  partyGameId: string,
+  latestRoundId: string,
+  latestWinnerEntryId: string | null,
+  latestHiddenSet: Set<string>
+): Promise<PartyLeaderboardEntryDTO[]> {
+  const allRounds = await tx
+    .select()
+    .from(partyRounds)
+    .where(eq(partyRounds.partyGameId, partyGameId))
+    .orderBy(asc(partyRounds.roundNumber));
+
+  const roundIds = allRounds.map((r) => r.id);
+  const allEntries =
+    roundIds.length > 0
+      ? await tx
+          .select()
+          .from(partyEntries)
+          .where(inArray(partyEntries.partyRoundId, roundIds))
+          .orderBy(asc(partyEntries.createdAt))
+      : [];
+
+  const entriesByRound = new Map<string, typeof allEntries>();
+  const playerIdsSet = new Set<string>();
+  for (const e of allEntries) {
+    playerIdsSet.add(e.playerId);
+    const list = entriesByRound.get(e.partyRoundId) ?? [];
+    list.push(e);
+    entriesByRound.set(e.partyRoundId, list);
+  }
+
+  const playerIds = Array.from(playerIdsSet);
+  const playerRows =
+    playerIds.length > 0
+      ? await tx
+          .select({
+            id: players.id,
+            playerCode: players.playerCode,
+            nickname: players.nickname,
+          })
+          .from(players)
+          .where(inArray(players.id, playerIds))
+      : [];
+  const playerMap = new Map(playerRows.map((p) => [p.id, p]));
+
+  const stats = new Map<
+    string,
+    { points: number; survivedCount: number; currentStreak: number }
+  >();
+
+  for (const r of allRounds) {
+    const rObj = safeParseJsonObject(r.resultsJson);
+    const hiddenSet =
+      r.id === latestRoundId ? latestHiddenSet : new Set(getHiddenIds(rObj));
+    const winnerEntryId =
+      r.id === latestRoundId
+        ? latestWinnerEntryId
+        : typeof rObj.winnerEntryId === "string"
+          ? rObj.winnerEntryId
+          : null;
+
+    const rEntries = entriesByRound.get(r.id) ?? [];
+    for (const entry of rEntries) {
+      const verdictObj = safeParseJsonObject(entry.verdictJson);
+      const isHidden =
+        hiddenSet.has(entry.id) ||
+        verdictObj.hiddenByHost === true ||
+        (verdictObj.flaggedUnsafe === true && verdictObj.hiddenByHost !== false);
+      const verdict = parseDeathByAiVerdict(verdictObj);
+
+      const cur = stats.get(entry.playerId) ?? {
+        points: 0,
+        survivedCount: 0,
+        currentStreak: 0,
+      };
+
+      if (!isHidden && verdict?.survived) {
+        cur.survivedCount += 1;
+        cur.currentStreak += 1;
+        cur.points += 100;
+        if (cur.currentStreak > 1) {
+          cur.points += 25;
+        }
+      } else {
+        cur.currentStreak = 0;
+      }
+
+      if (!isHidden && winnerEntryId && entry.id === winnerEntryId) {
+        cur.points += 50;
+      }
+
+      stats.set(entry.playerId, cur);
+    }
+  }
+
+  return Array.from(stats.entries())
+    .map(([playerId, s]) => {
+      const p = playerMap.get(playerId);
+      return {
+        playerId,
+        playerCode: p?.playerCode ?? "????",
+        nickname: p?.nickname ?? "Explorer",
+        points: s.points,
+        survivedCount: s.survivedCount,
+        currentStreak: s.currentStreak,
+      };
+    })
+    .sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if ((b.survivedCount ?? 0) !== (a.survivedCount ?? 0)) {
+        return (b.survivedCount ?? 0) - (a.survivedCount ?? 0);
+      }
+      return a.nickname.localeCompare(b.nickname);
+    })
+    .slice(0, 10);
 }
 
 export const deathByAiEngine: PartyGameServerEngine = {
@@ -123,6 +226,9 @@ export const deathByAiEngine: PartyGameServerEngine = {
           verdicts: [],
           spotlightEntryId: null,
           winnerEntryId: null,
+          safeScreenActive: false,
+          hiddenEntryIds: [],
+          votesByPlayerId: {},
         }),
         phaseEndsAt: null,
         createdAt: now,
@@ -137,6 +243,7 @@ export const deathByAiEngine: PartyGameServerEngine = {
     const { game, round } = await getActiveGameAndRound(partyGameId);
     const config = parseConfig(game.configJson);
     const now = Date.now();
+    const currentResults = safeParseJsonObject(round.resultsJson);
 
     if (round.phase === "prompting") {
       await db
@@ -204,16 +311,32 @@ export const deathByAiEngine: PartyGameServerEngine = {
       });
 
       const verdictByEntryId = new Map(judged.verdicts.map((v) => [v.entryId, v]));
-      const firstSpotlightId = judged.verdicts[0]?.entryId ?? null;
+      const hiddenEntryIds = new Set(getHiddenIds(currentResults));
+      for (const v of judged.verdicts) {
+        if (v.flaggedUnsafe) {
+          hiddenEntryIds.add(v.entryId);
+        }
+      }
+      const firstVisible = rawEntries.find((e) => !hiddenEntryIds.has(e.id));
       const doneAt = Date.now();
 
       await db.transaction(async (tx) => {
         for (const entry of rawEntries) {
+          const prevVerdictObj = safeParseJsonObject(entry.verdictJson);
           const verdict = verdictByEntryId.get(entry.id);
           if (verdict) {
+            const hiddenByHost = prevVerdictObj.hiddenByHost === true;
+            if (hiddenByHost) {
+              hiddenEntryIds.add(entry.id);
+            }
             await tx
               .update(partyEntries)
-              .set({ verdictJson: JSON.stringify(verdict) })
+              .set({
+                verdictJson: JSON.stringify({
+                  ...verdict,
+                  hiddenByHost,
+                }),
+              })
               .where(eq(partyEntries.id, entry.id));
           }
         }
@@ -224,9 +347,13 @@ export const deathByAiEngine: PartyGameServerEngine = {
             phase: "reveal",
             phaseEndsAt: null,
             resultsJson: JSON.stringify({
+              ...currentResults,
               verdicts: judged.verdicts,
-              spotlightEntryId: firstSpotlightId,
+              hiddenEntryIds: Array.from(hiddenEntryIds),
+              spotlightEntryId: firstVisible?.id ?? null,
               winnerEntryId: null,
+              safeScreenActive: false,
+              votesByPlayerId: {},
             }),
             updatedAt: doneAt,
           })
@@ -266,8 +393,47 @@ export const deathByAiEngine: PartyGameServerEngine = {
           .where(eq(partyEntries.partyRoundId, round.id))
           .orderBy(asc(partyEntries.createdAt));
 
-        const sorted = [...rawEntries].sort((a, b) => {
-          if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+        const hiddenSet = new Set(getHiddenIds(currentResults));
+        for (const e of rawEntries) {
+          const vObj = safeParseJsonObject(e.verdictJson);
+          if (vObj.hiddenByHost === true) hiddenSet.add(e.id);
+        }
+
+        const votesByPlayerRaw = currentResults.votesByPlayerId;
+        const voteCounts = new Map<string, number>();
+        if (
+          votesByPlayerRaw &&
+          typeof votesByPlayerRaw === "object" &&
+          !Array.isArray(votesByPlayerRaw)
+        ) {
+          for (const target of Object.values(votesByPlayerRaw as Record<string, unknown>)) {
+            if (typeof target === "string" && !hiddenSet.has(target)) {
+              voteCounts.set(target, (voteCounts.get(target) ?? 0) + 1);
+            }
+          }
+        } else {
+          for (const e of rawEntries) {
+            if (!hiddenSet.has(e.id)) {
+              voteCounts.set(e.id, e.voteCount);
+            }
+          }
+        }
+
+        for (const e of rawEntries) {
+          const count = hiddenSet.has(e.id) ? 0 : (voteCounts.get(e.id) ?? 0);
+          if (count !== e.voteCount) {
+            await tx
+              .update(partyEntries)
+              .set({ voteCount: count })
+              .where(eq(partyEntries.id, e.id));
+          }
+        }
+
+        const visibleEntries = rawEntries.filter((e) => !hiddenSet.has(e.id));
+        const sorted = [...visibleEntries].sort((a, b) => {
+          const cA = voteCounts.get(a.id) ?? 0;
+          const cB = voteCounts.get(b.id) ?? 0;
+          if (cB !== cA) return cB - cA;
           const vA = parseDeathByAiVerdict(safeParseJsonObject(a.verdictJson));
           const vB = parseDeathByAiVerdict(safeParseJsonObject(b.verdictJson));
           const sA = vA?.survived ? 1 : 0;
@@ -277,7 +443,13 @@ export const deathByAiEngine: PartyGameServerEngine = {
         });
 
         const winner = sorted[0] ?? null;
-        const currentResults = safeParseJsonObject(round.resultsJson);
+        const leaderboard = await computeDeathByAiLeaderboard(
+          tx,
+          game.id,
+          round.id,
+          winner?.id ?? null,
+          hiddenSet
+        );
 
         await tx
           .update(partyRounds)
@@ -286,8 +458,10 @@ export const deathByAiEngine: PartyGameServerEngine = {
             phaseEndsAt: null,
             resultsJson: JSON.stringify({
               ...currentResults,
+              hiddenEntryIds: Array.from(hiddenSet),
               winnerEntryId: winner?.id ?? null,
               spotlightEntryId: winner?.id ?? currentResults.spotlightEntryId ?? null,
+              leaderboard,
             }),
             updatedAt: now,
           })
@@ -342,6 +516,96 @@ export const deathByAiEngine: PartyGameServerEngine = {
     return { roundId: round.id, spotlightEntryId: entryId };
   },
 
+  async moderateEntry({ partyGameId, entryId, hidden }) {
+    const { round } = await getActiveGameAndRound(partyGameId);
+    const now = Date.now();
+
+    await db.transaction(async (tx) => {
+      const [entry] = await tx
+        .select()
+        .from(partyEntries)
+        .where(
+          and(eq(partyEntries.id, entryId), eq(partyEntries.partyRoundId, round.id))
+        )
+        .limit(1);
+
+      if (!entry) {
+        throw new Error("Entry not found in active round");
+      }
+
+      const prevVerdict = safeParseJsonObject(entry.verdictJson);
+      await tx
+        .update(partyEntries)
+        .set({
+          verdictJson: JSON.stringify({
+            ...prevVerdict,
+            hiddenByHost: hidden,
+          }),
+        })
+        .where(eq(partyEntries.id, entry.id));
+
+      const currentResults = safeParseJsonObject(round.resultsJson);
+      const hiddenSet = new Set(getHiddenIds(currentResults));
+      if (hidden) {
+        hiddenSet.add(entryId);
+      } else {
+        hiddenSet.delete(entryId);
+      }
+
+      let nextSpotlight =
+        typeof currentResults.spotlightEntryId === "string"
+          ? currentResults.spotlightEntryId
+          : null;
+
+      if (hidden && nextSpotlight === entryId) {
+        const allEntries = await tx
+          .select({ id: partyEntries.id })
+          .from(partyEntries)
+          .where(eq(partyEntries.partyRoundId, round.id))
+          .orderBy(asc(partyEntries.createdAt));
+        const nextVisible = allEntries.find((e) => !hiddenSet.has(e.id));
+        nextSpotlight = nextVisible?.id ?? null;
+      }
+
+      await tx
+        .update(partyRounds)
+        .set({
+          resultsJson: JSON.stringify({
+            ...currentResults,
+            hiddenEntryIds: Array.from(hiddenSet),
+            spotlightEntryId: nextSpotlight,
+          }),
+          updatedAt: now,
+        })
+        .where(eq(partyRounds.id, round.id));
+    });
+  },
+
+  async toggleSafeScreen({ partyGameId, active }) {
+    const { round } = await getActiveGameAndRound(partyGameId);
+    const currentResults = safeParseJsonObject(round.resultsJson);
+
+    await db
+      .update(partyRounds)
+      .set({
+        resultsJson: JSON.stringify({
+          ...currentResults,
+          safeScreenActive: active,
+        }),
+        updatedAt: Date.now(),
+      })
+      .where(eq(partyRounds.id, round.id));
+  },
+
+  async generateLivePrompt({ theme, usedPromptIds }) {
+    const generated = await generateDeathByAiScenario({ theme, usedPromptIds });
+    return {
+      promptId: generated.id,
+      customPrompt: generated.scenario,
+      prompt: generated,
+    };
+  },
+
   async nextRound({ partyGameId, customPrompt, promptId }) {
     const { game } = await getActiveGameAndRound(partyGameId);
     const existingRounds = await db
@@ -377,6 +641,9 @@ export const deathByAiEngine: PartyGameServerEngine = {
           verdicts: [],
           spotlightEntryId: null,
           winnerEntryId: null,
+          safeScreenActive: false,
+          hiddenEntryIds: [],
+          votesByPlayerId: {},
         }),
         phaseEndsAt: null,
         createdAt: now,

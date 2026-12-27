@@ -68,7 +68,7 @@ export async function GET(
 
   const [telemetry, partyState] = await Promise.all([
     computeSessionStats(targetSession.id),
-    buildActivePartyGameForSession(targetSession.id),
+    buildActivePartyGameForSession(targetSession.id, db, { viewer: "public" }),
   ]);
 
   const payload: ProjectorStateDTO & { defaultPublicUrl: string } = {

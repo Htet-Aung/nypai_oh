@@ -305,6 +305,7 @@ export async function gradeOpenTextWithExplainability(
         system_instruction: systemInstruction,
         generation_config: {
           temperature: 0.1,
+          thinking_level: "low",
           max_output_tokens: 1000,
         },
         response_format: {

@@ -10,7 +10,8 @@ import { usePartyState } from "@/hooks/use-party-state";
 import { getPartyGameDefinition } from "@/modules/party-games/registry";
 
 export function PartyPhoneShell() {
-  const { state, loading, errorCode, errorMessage, serverNow, refresh, submitPlan, submitVote } = usePartyState();
+  const { state, loading, errorCode, errorMessage, serverNow, refresh, submitPlan, submitVote } =
+    usePartyState();
 
   if (loading && !state) {
     return <CenterState icon="flame" title="Entering the party arena…" loading />;
@@ -32,9 +33,10 @@ export function PartyPhoneShell() {
     );
   }
 
-  const { session, player, waitingCount, activeGame, entries, myEntry } = state;
+  const { session, player, waitingCount, activeGame, entries, myEntry, myVotedTargetId } = state;
   const gameDef = activeGame ? getPartyGameDefinition(activeGame.gameSlug) : null;
   const PhoneView = gameDef?.PhoneView ?? null;
+  const safeScreenActive = activeGame?.currentRound?.results.safeScreenActive === true;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-[max(env(safe-area-inset-bottom),28px)] pt-[max(env(safe-area-inset-top),12px)]">
@@ -49,7 +51,9 @@ export function PartyPhoneShell() {
           <span className="dq-num">#{player.playerCode}</span>
         </QuestLink>
         <div className="min-w-0 flex-1 px-1">
-          <p className="truncate font-display text-base font-semibold leading-tight text-ink">{player.nickname}</p>
+          <p className="truncate font-display text-base font-semibold leading-tight text-ink">
+            {player.nickname}
+          </p>
           <p className="truncate text-[11px] font-bold text-ink-muted">{session.name}</p>
         </div>
         <span className="pill shrink-0">
@@ -68,13 +72,26 @@ export function PartyPhoneShell() {
       </header>
 
       <div className="flex-1">
-        {activeGame && PhoneView ? (
+        {safeScreenActive ? (
+          <section className="clay flex flex-col items-center p-6 text-center">
+            <div className="dq-float">
+              <ClayIcon name="shield" size={88} />
+            </div>
+            <h1 className="mt-3 font-display text-2xl font-bold text-ink">
+              Quick Stage Pause
+            </h1>
+            <p className="mt-2 text-sm font-semibold text-ink-soft">
+              The host is resetting the screen — we will be right back in a moment!
+            </p>
+          </section>
+        ) : activeGame && PhoneView ? (
           <PhoneView
             game={activeGame}
             myEntry={myEntry}
             entries={entries}
             waitingCount={waitingCount}
             serverNow={serverNow}
+            myVotedTargetId={myVotedTargetId ?? null}
             onSubmitPlan={submitPlan}
             onVote={submitVote}
           />
@@ -83,15 +100,19 @@ export function PartyPhoneShell() {
             <div className="dq-drop relative" style={rise(1)}>
               <div aria-hidden="true" className="absolute inset-0 rounded-full bg-coral/30 blur-3xl" />
               <div className="dq-float relative" style={{ "--fd": "4s", "--r": "4deg" } as CSSProperties}>
-                <ClayIcon name="skull" size={128} />
+                <ClayIcon name="robot" size={128} />
               </div>
             </div>
             <h1 className="dq-rise mt-2 text-[32px] font-bold leading-tight text-ink" style={rise(2)}>
               Party arena
             </h1>
-            <p className="dq-rise mt-2 max-w-[19rem] text-[15px] font-semibold leading-relaxed text-ink-soft" style={rise(3)}>
-              When the host starts <strong className="text-coral">Death by AI</strong> on the big screen, your
-              controller pops up here by itself.
+            <p
+              className="dq-rise mt-2 max-w-[19rem] text-[15px] font-semibold leading-relaxed text-ink-soft"
+              style={rise(3)}
+            >
+              When the host starts <strong className="text-coral">Death by AI</strong> or{" "}
+              <strong className="text-sky">Human or AI?</strong> on the big screen, your controller
+              pops up here automatically.
             </p>
 
             <div className="clay-inset dq-rise mt-6 flex w-full items-center gap-3 px-4 py-3" style={rise(4)}>
@@ -108,7 +129,7 @@ export function PartyPhoneShell() {
             <div className="dq-rise mt-3 flex w-full items-start gap-2 px-1 text-left" style={rise(5)}>
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" aria-hidden="true" />
               <p className="text-xs font-semibold text-ink-muted">
-                Party games never lower your quest score or use up your AI hints.
+                All waiting-room games are family-friendly, never lower your quest score, and never use up AI hints.
               </p>
             </div>
 

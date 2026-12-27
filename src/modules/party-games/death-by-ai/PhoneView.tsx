@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { CheckCircle2, Clock, Loader2, Send, ThumbsUp } from "lucide-react";
+import { CheckCircle2, Clock, Eye, Loader2, Send, ShieldCheck, ThumbsUp, Trophy } from "lucide-react";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { Confetti, Notice, rise } from "@/components/quest/QuestUi";
 import {
@@ -23,6 +23,7 @@ export function DeathByAiPhoneView({
   myEntry,
   entries,
   serverNow,
+  myVotedTargetId,
   onSubmitPlan,
   onVote,
 }: PartyPhoneProps) {
@@ -43,12 +44,26 @@ export function DeathByAiPhoneView({
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [tickNow, setTickNow] = useState(serverNow);
+  const [seenSpotlights, setSeenSpotlights] = useState<string[]>([]);
 
   useEffect(() => {
     setDraftPlan(existingPlan);
     setFeedbackMsg(null);
     setErrorMsg(null);
   }, [round?.id, existingPlan]);
+
+  useEffect(() => {
+    setSeenSpotlights([]);
+  }, [round?.id]);
+
+  const spotlightId = round?.results.spotlightEntryId ?? null;
+  useEffect(() => {
+    if (round?.phase === "reveal" && spotlightId) {
+      setSeenSpotlights((prev) =>
+        prev.includes(spotlightId) ? prev : [...prev, spotlightId]
+      );
+    }
+  }, [round?.phase, spotlightId]);
 
   useEffect(() => {
     setTickNow(serverNow);
@@ -66,7 +81,9 @@ export function DeathByAiPhoneView({
           <ClayIcon name="flame" size={84} />
         </div>
         <h2 className="mt-2 text-2xl font-semibold text-ink">{game.title}</h2>
-        <p className="mt-1 text-sm font-semibold text-ink-soft">Hang tight, the host is starting the next round.</p>
+        <p className="mt-1 text-sm font-semibold text-ink-soft">
+          Hang tight, the host is starting the next round.
+        </p>
       </section>
     );
   }
@@ -74,9 +91,24 @@ export function DeathByAiPhoneView({
   const remainingMs =
     round.phaseEndsAt != null ? Math.max(0, round.phaseEndsAt - tickNow) : null;
   const myVerdict = parseDeathByAiVerdict(myEntry?.verdict);
+  const myEntryHidden =
+    myEntry?.moderation?.hiddenByHost === true ||
+    (myEntry?.moderation?.flaggedUnsafe === true &&
+      myEntry?.moderation?.hiddenByHost !== false);
+  const spotlightEntry = spotlightId
+    ? entries.find((e) => e.id === spotlightId) ?? null
+    : null;
+  const canShowMyVerdict =
+    Boolean(myEntry) &&
+    Boolean(myVerdict) &&
+    !myEntryHidden &&
+    (!spotlightId || spotlightId === myEntry?.id || seenSpotlights.includes(myEntry?.id ?? ""));
+
   const winnerEntry = round.results.winnerEntryId
     ? entries.find((e) => e.id === round.results.winnerEntryId) ?? null
     : null;
+  const topStandings = (round.results.leaderboard ?? []).slice(0, 3);
+  const activeVoteId = myVotedTargetId ?? myEntry?.votedForEntryId ?? null;
 
   async function handlePlanSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -116,7 +148,6 @@ export function DeathByAiPhoneView({
 
   return (
     <div className="space-y-4">
-      {/* Crisis card */}
       <section key={round.id} className="clay dq-drop relative overflow-hidden p-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-coral/25 blur-2xl" />
         <div className="relative flex items-center justify-between gap-2">
@@ -159,17 +190,15 @@ export function DeathByAiPhoneView({
         </Notice>
       ) : null}
 
-      {/* PROMPTING */}
       {round.phase === "prompting" ? (
         <section className="clay-inset dq-rise p-5 text-center" style={rise(1)}>
           <p className="font-display text-xl font-semibold text-ink">Read the crisis on the big screen!</p>
           <p className="mt-1 text-sm font-semibold text-ink-soft">
-            Typing opens in a moment. Think of your wildest way to survive.
+            Typing opens in a moment. Think of your wildest PG way to survive.
           </p>
         </section>
       ) : null}
 
-      {/* SUBMITTING */}
       {round.phase === "submitting" ? (
         <form onSubmit={handlePlanSubmit} className="clay dq-rise space-y-3 p-5" style={rise(1)}>
           <div className="flex items-center justify-between">
@@ -191,18 +220,26 @@ export function DeathByAiPhoneView({
             className="clay-field resize-none text-[16px] font-semibold leading-relaxed"
           />
 
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-mint" aria-hidden="true" />
+            Keep it PG — parents &amp; lecturers are watching the big screen!
+          </p>
+
           <button
             type="submit"
             disabled={submitting || draftPlan.trim().length < 2}
             className="btn3d btn3d-coral btn-shine w-full text-lg"
           >
-            {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+            {submitting ? (
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-5 w-5" aria-hidden="true" />
+            )}
             {myEntry ? "Update my plan" : "Lock in my plan"}
           </button>
         </form>
       ) : null}
 
-      {/* JUDGING */}
       {round.phase === "judging" ? (
         <section className="clay dq-rise flex flex-col items-center p-6 text-center" style={rise(1)}>
           <div className="dq-float" style={{ "--fd": "1.6s", "--r": "8deg" } as CSSProperties}>
@@ -218,12 +255,22 @@ export function DeathByAiPhoneView({
         </section>
       ) : null}
 
-      {/* REVEAL */}
       {round.phase === "reveal" ? (
-        myVerdict ? (
+        myEntryHidden ? (
+          <section className="clay-inset p-5 text-center">
+            <p className="font-display text-lg font-bold text-ink">Your entry stayed off the big screen</p>
+            <p className="mt-1 text-sm font-semibold text-ink-soft">
+              Keep it PG next round so everyone can enjoy your story! You can still vote when voting opens.
+            </p>
+          </section>
+        ) : canShowMyVerdict && myVerdict ? (
           <section
             className={`clay relative overflow-visible p-5 pt-14 text-center ${myVerdict.survived ? "glow-mint" : ""}`}
-            style={myVerdict.survived ? undefined : { boxShadow: "0 0 0 2px #ff5d7d, 0 0 40px rgba(255,93,125,0.45)" }}
+            style={
+              myVerdict.survived
+                ? undefined
+                : { boxShadow: "0 0 0 2px #ff5d7d, 0 0 40px rgba(255,93,125,0.45)" }
+            }
           >
             {myVerdict.survived ? <Confetti count={28} /> : null}
             <div className="dq-drop absolute -top-10 left-1/2 -translate-x-1/2">
@@ -241,19 +288,29 @@ export function DeathByAiPhoneView({
             <p className="mt-1.5 text-sm font-semibold leading-relaxed text-ink-soft">{myVerdict.story}</p>
           </section>
         ) : (
-          <section className="clay-inset p-5 text-center text-sm font-bold text-ink-soft">
-            Watch the big screen as the AI reveals who survived!
+          <section className="clay dq-rise flex flex-col items-center p-6 text-center" style={rise(1)}>
+            <Eye className="h-10 w-10 text-gold" aria-hidden="true" />
+            <h3 className="mt-3 font-display text-xl font-semibold text-ink">
+              Eyes on the big screen!
+            </h3>
+            {spotlightEntry ? (
+              <p className="mt-1 text-sm font-bold text-gold">
+                Now revealing: #{spotlightEntry.playerCode} {spotlightEntry.nickname}
+              </p>
+            ) : null}
+            <p className="mt-2 text-xs font-semibold text-ink-muted">
+              No spoilers on phones until your turn hits the stage!
+            </p>
           </section>
         )
       ) : null}
 
-      {/* VOTING */}
       {round.phase === "voting" ? (
         <section className="space-y-3">
           <div className="px-1">
             <h3 className="font-display text-xl font-semibold text-ink">Vote for the funniest!</h3>
             <p className="mt-0.5 text-xs font-bold text-ink-muted">
-              {myEntry ? "Tap a player to vote. You can change your vote." : "Send a plan next round to unlock voting."}
+              Everyone in the room can vote. Tap a player — you can change your vote anytime.
             </p>
           </div>
 
@@ -262,13 +319,13 @@ export function DeathByAiPhoneView({
               const verdict = parseDeathByAiVerdict(entry.verdict);
               const isMine = myEntry?.id === entry.id;
               const disabledSelf = isMine && entries.length > 1;
-              const isSelected = myEntry?.votedForEntryId === entry.id;
+              const isSelected = activeVoteId === entry.id;
 
               return (
                 <button
                   key={entry.id}
                   type="button"
-                  disabled={!myEntry || disabledSelf || votingId !== null}
+                  disabled={disabledSelf || votingId !== null}
                   onClick={() => void handleVoteClick(entry.id)}
                   aria-pressed={isSelected}
                   className={`clay-tile dq-rise flex min-h-16 w-full items-center gap-3 px-3 py-3 text-left transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -286,7 +343,9 @@ export function DeathByAiPhoneView({
                       <span className="dq-num ml-1.5 text-xs text-ink-muted">#{entry.playerCode}</span>
                     </span>
                     {verdict ? (
-                      <span className="block truncate text-xs font-semibold text-ink-soft">{verdict.headline}</span>
+                      <span className="block truncate text-xs font-semibold text-ink-soft">
+                        {verdict.headline}
+                      </span>
                     ) : null}
                   </span>
                   <span
@@ -308,27 +367,49 @@ export function DeathByAiPhoneView({
         </section>
       ) : null}
 
-      {/* RESULTS */}
       {round.phase === "results" ? (
-        <section className="clay glow-gold relative overflow-visible p-5 pt-14 text-center">
-          <Confetti count={30} />
-          <div className="dq-drop absolute -top-10 left-1/2 -translate-x-1/2">
-            <ClayIcon name="crown" size={92} />
-          </div>
-          <h3 className="text-2xl font-bold text-ink">
-            {winnerEntry ? `${winnerEntry.nickname} wins!` : "Round over!"}
-          </h3>
-          {winnerEntry ? (
-            <p className="mt-1 text-sm font-bold text-gold">
-              <span className="dq-num">#{winnerEntry.playerCode}</span> · {winnerEntry.voteCount} vote
-              {winnerEntry.voteCount === 1 ? "" : "s"}
-              {game.config.bonusPointsEnabled ? ` · +${game.config.bonusPointsPerWin} bonus points` : ""}
+        <div className="space-y-4">
+          <section className="clay glow-gold relative overflow-visible p-5 pt-14 text-center">
+            <Confetti count={30} />
+            <div className="dq-drop absolute -top-10 left-1/2 -translate-x-1/2">
+              <ClayIcon name="crown" size={92} />
+            </div>
+            <h3 className="text-2xl font-bold text-ink">
+              {winnerEntry ? `${winnerEntry.nickname} wins!` : "Round over!"}
+            </h3>
+            {winnerEntry ? (
+              <p className="mt-1 text-sm font-bold text-gold">
+                <span className="dq-num">#{winnerEntry.playerCode}</span> · {winnerEntry.voteCount} vote
+                {winnerEntry.voteCount === 1 ? "" : "s"}
+                {game.config.bonusPointsEnabled ? ` · +${game.config.bonusPointsPerWin} bonus points` : ""}
+              </p>
+            ) : null}
+            <p className="mt-3 text-xs font-semibold text-ink-muted">
+              Wait for the host to start round {round.roundNumber + 1}, or check your Prize Pass anytime.
             </p>
+          </section>
+
+          {topStandings.length > 0 ? (
+            <section className="clay-inset space-y-2 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-gold">
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+                Top Survivors
+              </p>
+              {topStandings.map((row, idx) => (
+                <div
+                  key={row.playerId}
+                  className="flex items-center justify-between text-sm font-bold text-ink"
+                >
+                  <span className="truncate">
+                    <span className="dq-num mr-1.5 text-gold">#{idx + 1}</span>
+                    {row.nickname}
+                  </span>
+                  <span className="dq-num shrink-0 text-mint">{row.points} pts</span>
+                </div>
+              ))}
+            </section>
           ) : null}
-          <p className="mt-3 text-xs font-semibold text-ink-muted">
-            Wait for the host to start round {round.roundNumber + 1}, or check your Prize Pass anytime.
-          </p>
-        </section>
+        </div>
       ) : null}
     </div>
   );

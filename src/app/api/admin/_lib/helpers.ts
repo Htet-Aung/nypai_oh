@@ -693,15 +693,39 @@ function parsePartyGameConfig(raw: string): PartyGameConfig {
 
 const PARTY_GAME_TITLES: Record<string, string> = {
   death_by_ai: "Death by AI: SIT Party Arena Edition",
+  human_or_ai: "Human or AI? (Turing Bluff)",
 };
+
+export interface BuildActivePartyGameOptions {
+  viewer?: "admin" | "public";
+  viewerPlayerId?: string | null;
+}
+
+function getStringArrayFromUnknown(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+}
+
+function getVotesMapFromUnknown(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
 
 export async function buildActivePartyGameForSession(
   sessionId: string,
-  executor: DbExecutor = db
+  executor: DbExecutor = db,
+  options: BuildActivePartyGameOptions = {}
 ): Promise<{
   activePartyGame: ActivePartyGameSummaryDTO | null;
   partyEntries: PartyEntryDTO[];
+  myVotedTargetId: string | null;
 }> {
+  const viewer = options.viewer ?? "admin";
+  const viewerPlayerId = options.viewerPlayerId ?? null;
+
   const [gameRow] = await executor
     .select()
     .from(partyGames)
@@ -710,7 +734,7 @@ export async function buildActivePartyGameForSession(
     .limit(1);
 
   if (!gameRow) {
-    return { activePartyGame: null, partyEntries: [] };
+    return { activePartyGame: null, partyEntries: [], myVotedTargetId: null };
   }
 
   const rounds = await executor
@@ -724,6 +748,7 @@ export async function buildActivePartyGameForSession(
 
   let entries: PartyEntryDTO[] = [];
   let currentRound: PartyRoundDTO | null = null;
+  let myVotedTargetId: string | null = null;
 
   if (currentRoundRow) {
     const rawEntries = await executor
@@ -746,33 +771,85 @@ export async function buildActivePartyGameForSession(
         : [];
     const playerMap = new Map(entryPlayers.map((p) => [p.id, p]));
 
-    entries = rawEntries.map((e) => {
+    const resultsObj = safeParseJsonObject(currentRoundRow.resultsJson);
+    const hiddenSet = new Set(getStringArrayFromUnknown(resultsObj.hiddenEntryIds));
+    const votesByPlayerId = getVotesMapFromUnknown(resultsObj.votesByPlayerId);
+
+    if (viewerPlayerId) {
+      myVotedTargetId = votesByPlayerId[viewerPlayerId] ?? null;
+    }
+
+    const mappedAll: PartyEntryDTO[] = rawEntries.map((e) => {
       const p = playerMap.get(e.playerId);
       const verdictObj = safeParseJsonObject(e.verdictJson);
+      const flaggedUnsafe = verdictObj.flaggedUnsafe === true;
+      const hiddenByHost = verdictObj.hiddenByHost === true;
+      const safetyReason =
+        typeof verdictObj.safetyReason === "string" && verdictObj.safetyReason.trim()
+          ? verdictObj.safetyReason.trim()
+          : undefined;
+      const isHidden =
+        hiddenSet.has(e.id) || hiddenByHost || (flaggedUnsafe && verdictObj.hiddenByHost !== false);
+      if (isHidden) {
+        hiddenSet.add(e.id);
+      }
+
+      if (viewerPlayerId && e.playerId === viewerPlayerId && !myVotedTargetId && e.votedForEntryId) {
+        myVotedTargetId = e.votedForEntryId;
+      }
+
+      const rawPayload = safeParseJsonObject(e.payloadJson);
+      const isPublicHiddenIdentity =
+        viewer === "public" &&
+        gameRow.gameSlug === "human_or_ai" &&
+        currentRoundRow.phase !== "results" &&
+        e.playerId !== viewerPlayerId;
+
       return {
         id: e.id,
         partyRoundId: e.partyRoundId,
         playerId: e.playerId,
         playerCode: p?.playerCode ?? "????",
         nickname: p?.nickname ?? "Explorer",
-        payload: safeParseJsonObject(e.payloadJson),
-        verdict: Object.keys(verdictObj).length > 0 ? verdictObj : null,
+        payload: isPublicHiddenIdentity ? { submitted: true } : rawPayload,
+        verdict:
+          isPublicHiddenIdentity || Object.keys(verdictObj).length === 0
+            ? null
+            : verdictObj,
         votedForEntryId: e.votedForEntryId,
         voteCount: e.voteCount,
         createdAt: e.createdAt,
+        moderation: {
+          flaggedUnsafe,
+          safetyReason,
+          hiddenByHost: hiddenByHost || hiddenSet.has(e.id),
+        },
       };
     });
 
-    const resultsObj = safeParseJsonObject(currentRoundRow.resultsJson);
-    const totalVoteCount = entries.reduce((sum, e) => sum + (e.votedForEntryId ? 1 : 0), 0);
+    entries =
+      viewer === "public"
+        ? mappedAll.filter((e) => !hiddenSet.has(e.id))
+        : mappedAll;
 
-    currentRound = {
-      id: currentRoundRow.id,
-      partyGameId: currentRoundRow.partyGameId,
-      roundNumber: currentRoundRow.roundNumber,
-      phase: currentRoundRow.phase,
-      prompt: safeParseJsonObject(currentRoundRow.promptJson),
-      results: {
+    const totalVoteCount =
+      Object.keys(votesByPlayerId).length > 0
+        ? Object.keys(votesByPlayerId).length
+        : entries.reduce((sum, e) => sum + (e.votedForEntryId ? 1 : 0), 0);
+
+    const safeScreenActive = resultsObj.safeScreenActive === true;
+    const lineupPublishedToTv = resultsObj.lineupPublishedToTv === true;
+    const rawLineup = Array.isArray(resultsObj.lineup)
+      ? (resultsObj.lineup as Array<Record<string, unknown>>)
+      : [];
+    const leaderboard = Array.isArray(resultsObj.leaderboard)
+      ? (resultsObj.leaderboard as PartyRoundDTO["results"]["leaderboard"])
+      : undefined;
+
+    let roundResults: PartyRoundDTO["results"];
+
+    if (viewer === "admin") {
+      roundResults = {
         verdicts: Array.isArray(resultsObj.verdicts)
           ? (resultsObj.verdicts as DeathByAiVerdict[])
           : undefined,
@@ -782,7 +859,118 @@ export async function buildActivePartyGameForSession(
             : null,
         winnerEntryId:
           typeof resultsObj.winnerEntryId === "string" ? resultsObj.winnerEntryId : null,
-      },
+        safeScreenActive,
+        hiddenEntryIds: Array.from(hiddenSet),
+        leaderboard,
+        lineupPublishedToTv,
+        lineup: rawLineup.map((card) => ({
+          cardId: String(card.cardId ?? ""),
+          slotLabel: String(card.slotLabel ?? ""),
+          text: String(card.text ?? ""),
+          voteCount: typeof card.voteCount === "number" ? card.voteCount : 0,
+          isAi: card.isAi === true,
+          entryId: typeof card.entryId === "string" ? card.entryId : null,
+          playerId: typeof card.playerId === "string" ? card.playerId : null,
+          playerCode: typeof card.playerCode === "string" ? card.playerCode : null,
+          nickname: typeof card.nickname === "string" ? card.nickname : null,
+        })),
+        aiCardId: typeof resultsObj.aiCardId === "string" ? resultsObj.aiCardId : null,
+        fooledPercent:
+          typeof resultsObj.fooledPercent === "number" ? resultsObj.fooledPercent : null,
+        detectivePlayerIds: getStringArrayFromUnknown(resultsObj.detectivePlayerIds),
+        topBlufferCardId:
+          typeof resultsObj.topBlufferCardId === "string"
+            ? resultsObj.topBlufferCardId
+            : null,
+      };
+    } else if (gameRow.gameSlug === "human_or_ai") {
+      const isResultsPhase = currentRoundRow.phase === "results";
+      const shouldShowLineup =
+        isResultsPhase ||
+        currentRoundRow.phase === "voting" ||
+        (currentRoundRow.phase === "reveal" && lineupPublishedToTv);
+
+      const sanitizedLineup = shouldShowLineup
+        ? rawLineup.map((card) => {
+            const isMine =
+              Boolean(viewerPlayerId) &&
+              typeof card.playerId === "string" &&
+              card.playerId === viewerPlayerId;
+            if (isResultsPhase) {
+              return {
+                cardId: String(card.cardId ?? ""),
+                slotLabel: String(card.slotLabel ?? ""),
+                text: String(card.text ?? ""),
+                voteCount: typeof card.voteCount === "number" ? card.voteCount : 0,
+                isMine,
+                isAi: card.isAi === true,
+                entryId: typeof card.entryId === "string" ? card.entryId : null,
+                playerCode: typeof card.playerCode === "string" ? card.playerCode : null,
+                nickname: typeof card.nickname === "string" ? card.nickname : null,
+              };
+            }
+            return {
+              cardId: String(card.cardId ?? ""),
+              slotLabel: String(card.slotLabel ?? ""),
+              text: String(card.text ?? ""),
+              voteCount: typeof card.voteCount === "number" ? card.voteCount : 0,
+              isMine,
+            };
+          })
+        : [];
+
+      roundResults = {
+        safeScreenActive,
+        lineupPublishedToTv,
+        lineup: sanitizedLineup,
+        myVotedTargetId,
+        ...(isResultsPhase
+          ? {
+              aiCardId:
+                typeof resultsObj.aiCardId === "string" ? resultsObj.aiCardId : null,
+              fooledPercent:
+                typeof resultsObj.fooledPercent === "number"
+                  ? resultsObj.fooledPercent
+                  : null,
+              detectivePlayerIds: getStringArrayFromUnknown(resultsObj.detectivePlayerIds),
+              topBlufferCardId:
+                typeof resultsObj.topBlufferCardId === "string"
+                  ? resultsObj.topBlufferCardId
+                  : null,
+              leaderboard,
+            }
+          : {}),
+      };
+    } else {
+      const publicVerdicts = Array.isArray(resultsObj.verdicts)
+        ? (resultsObj.verdicts as DeathByAiVerdict[]).filter(
+            (v) => !hiddenSet.has(v.entryId) && v.flaggedUnsafe !== true
+          )
+        : undefined;
+      const rawSpotlight =
+        typeof resultsObj.spotlightEntryId === "string"
+          ? resultsObj.spotlightEntryId
+          : null;
+      const rawWinner =
+        typeof resultsObj.winnerEntryId === "string" ? resultsObj.winnerEntryId : null;
+      roundResults = {
+        verdicts: publicVerdicts,
+        spotlightEntryId:
+          rawSpotlight && !hiddenSet.has(rawSpotlight) ? rawSpotlight : null,
+        winnerEntryId: rawWinner && !hiddenSet.has(rawWinner) ? rawWinner : null,
+        safeScreenActive,
+        leaderboard,
+        myVotedTargetId,
+      };
+    }
+
+    currentRound = {
+      id: currentRoundRow.id,
+      partyGameId: currentRoundRow.partyGameId,
+      roundNumber: currentRoundRow.roundNumber,
+      phase: currentRoundRow.phase,
+      prompt: safeParseJsonObject(currentRoundRow.promptJson),
+      results: roundResults,
       phaseEndsAt: currentRoundRow.phaseEndsAt,
       submissionCount: entries.length,
       totalVoteCount,
@@ -801,6 +989,7 @@ export async function buildActivePartyGameForSession(
       currentRound,
     },
     partyEntries: entries,
+    myVotedTargetId,
   };
 }
 

@@ -20,16 +20,30 @@ export const dynamic = "force-dynamic";
 
 const adminPartyActionSchema = z.object({
   sessionId: z.string().min(1),
-  action: z.enum(["start", "advance", "spotlight", "next_round", "end"]),
+  action: z.enum([
+    "start",
+    "advance",
+    "spotlight",
+    "next_round",
+    "end",
+    "moderate",
+    "publish_lineup",
+    "toggle_safe_screen",
+    "generate_prompt",
+  ]),
   gameSlug: z.string().default("death_by_ai"),
   partyGameId: z.string().optional(),
   entryId: z.string().nullable().optional(),
+  hidden: z.boolean().optional(),
+  published: z.boolean().optional(),
+  safeScreenActive: z.boolean().optional(),
+  theme: z.string().trim().max(100).optional(),
   customPrompt: z
     .string()
     .trim()
     .max(280)
     .refine((val) => val.length === 0 || val.length >= 6, {
-      message: "Custom crisis must be at least 6 characters (or leave blank)",
+      message: "Custom prompt must be at least 6 characters (or leave blank)",
     })
     .optional(),
   promptId: z.string().max(80).optional(),
@@ -78,7 +92,7 @@ async function buildAdminPartyPayload(
         )
       )
       .orderBy(desc(players.lastSeenAt)),
-    buildActivePartyGameForSession(targetSession.id),
+    buildActivePartyGameForSession(targetSession.id, db, { viewer: "admin" }),
   ]);
 
   let usedPromptIds: string[] = [];
@@ -145,6 +159,10 @@ export async function POST(request: NextRequest) {
     gameSlug,
     partyGameId,
     entryId,
+    hidden,
+    published,
+    safeScreenActive,
+    theme,
     customPrompt,
     promptId,
     config,
@@ -160,13 +178,15 @@ export async function POST(request: NextRequest) {
     return jsonError("SESSION_NOT_FOUND", "Session not found", 404);
   }
 
-  const engine = getPartyGameServerEngine(gameSlug);
-  if (!engine) {
-    return jsonError("UNKNOWN_PARTY_GAME", `Unsupported party game: ${gameSlug}`, 400);
-  }
+  let generatedPrompt: unknown = null;
 
   try {
     if (action === "start") {
+      const engine = getPartyGameServerEngine(gameSlug);
+      if (!engine) {
+        return jsonError("UNKNOWN_PARTY_GAME", `Unsupported party game: ${gameSlug}`, 400);
+      }
+
       const started = await engine.startGame({
         sessionId,
         config,
@@ -185,45 +205,70 @@ export async function POST(request: NextRequest) {
           bonusPointsEnabled: Boolean(config?.bonusPointsEnabled),
         },
       });
+    } else if (action === "generate_prompt") {
+      const engine = getPartyGameServerEngine(gameSlug);
+      if (!engine || !engine.generateLivePrompt) {
+        return jsonError(
+          "UNSUPPORTED_ACTION",
+          `Live prompt generation is not supported for ${gameSlug}`,
+          400
+        );
+      }
+
+      const existing = await buildAdminPartyPayload(sessionId);
+      const gen = await engine.generateLivePrompt({
+        theme,
+        usedPromptIds: existing.usedPromptIds,
+      });
+      generatedPrompt = gen;
+      return jsonOk({
+        ...existing,
+        generatedPrompt,
+      });
     } else {
-      let targetGameId = partyGameId;
-      if (targetGameId) {
+      let targetGame: { id: string; gameSlug: string } | undefined;
+      if (partyGameId) {
         const [matched] = await db
-          .select({ id: partyGames.id })
+          .select({ id: partyGames.id, gameSlug: partyGames.gameSlug })
           .from(partyGames)
           .where(
-            and(eq(partyGames.id, targetGameId), eq(partyGames.sessionId, sessionId))
+            and(eq(partyGames.id, partyGameId), eq(partyGames.sessionId, sessionId))
           )
           .limit(1);
-        if (!matched) {
-          return jsonError(
-            "GAME_NOT_FOUND",
-            "Party game not found for this session",
-            404
-          );
-        }
+        targetGame = matched;
       } else {
         const [active] = await db
-          .select({ id: partyGames.id })
+          .select({ id: partyGames.id, gameSlug: partyGames.gameSlug })
           .from(partyGames)
           .where(and(eq(partyGames.sessionId, sessionId), eq(partyGames.status, "active")))
           .orderBy(desc(partyGames.createdAt))
           .limit(1);
-        targetGameId = active?.id;
+        targetGame = active;
       }
 
-      if (!targetGameId) {
+      if (!targetGame) {
         return jsonError("NO_ACTIVE_PARTY_GAME", "No active party game for this session", 404);
       }
 
+      // Always resolve the server engine from the persisted DB gameSlug.
+      const engine = getPartyGameServerEngine(targetGame.gameSlug);
+      if (!engine) {
+        return jsonError(
+          "UNKNOWN_PARTY_GAME",
+          `Unsupported party game: ${targetGame.gameSlug}`,
+          400
+        );
+      }
+
       if (action === "advance") {
-        const res = await engine.advanceRound({ partyGameId: targetGameId });
+        const res = await engine.advanceRound({ partyGameId: targetGame.id });
         await writeAuditLog({
           sessionId,
           actorRole: auth.session.role,
           action: "PARTY_GAME_ADVANCE",
-          targetId: targetGameId,
+          targetId: targetGame.id,
           details: {
+            gameSlug: targetGame.gameSlug,
             roundId: res.roundId,
             previousPhase: res.previousPhase,
             nextPhase: res.nextPhase,
@@ -233,12 +278,64 @@ export async function POST(request: NextRequest) {
         });
       } else if (action === "spotlight") {
         await engine.spotlightEntry({
-          partyGameId: targetGameId,
+          partyGameId: targetGame.id,
           entryId: entryId ?? null,
+        });
+      } else if (action === "moderate") {
+        if (!entryId || typeof hidden !== "boolean") {
+          return jsonError(
+            "VALIDATION_ERROR",
+            "entryId and hidden boolean are required for moderate",
+            400
+          );
+        }
+        await engine.moderateEntry({
+          partyGameId: targetGame.id,
+          entryId,
+          hidden,
+        });
+        await writeAuditLog({
+          sessionId,
+          actorRole: auth.session.role,
+          action: "PARTY_ENTRY_MODERATE",
+          targetId: entryId,
+          details: {
+            partyGameId: targetGame.id,
+            gameSlug: targetGame.gameSlug,
+            hidden,
+          },
+        });
+      } else if (action === "publish_lineup") {
+        if (!engine.publishLineup) {
+          return jsonError(
+            "UNSUPPORTED_ACTION",
+            "publish_lineup is not supported for this game",
+            400
+          );
+        }
+        await engine.publishLineup({
+          partyGameId: targetGame.id,
+          published: Boolean(published),
+        });
+      } else if (action === "toggle_safe_screen") {
+        const active = Boolean(safeScreenActive);
+        await engine.toggleSafeScreen({
+          partyGameId: targetGame.id,
+          active,
+        });
+        await writeAuditLog({
+          sessionId,
+          actorRole: auth.session.role,
+          action: "PARTY_SAFE_SCREEN",
+          targetId: targetGame.id,
+          details: {
+            gameSlug: targetGame.gameSlug,
+            active,
+          },
         });
       } else if (action === "next_round") {
         const next = await engine.nextRound({
-          partyGameId: targetGameId,
+          partyGameId: targetGame.id,
           customPrompt,
           promptId,
         });
@@ -246,21 +343,22 @@ export async function POST(request: NextRequest) {
           sessionId,
           actorRole: auth.session.role,
           action: "PARTY_GAME_ADVANCE",
-          targetId: targetGameId,
+          targetId: targetGame.id,
           details: {
+            gameSlug: targetGame.gameSlug,
             event: "next_round",
             roundId: next.roundId,
             roundNumber: next.roundNumber,
           },
         });
       } else if (action === "end") {
-        await engine.endGame({ partyGameId: targetGameId });
+        await engine.endGame({ partyGameId: targetGame.id });
         await writeAuditLog({
           sessionId,
           actorRole: auth.session.role,
           action: "PARTY_GAME_END",
-          targetId: targetGameId,
-          details: { gameSlug },
+          targetId: targetGame.id,
+          details: { gameSlug: targetGame.gameSlug },
         });
       }
     }

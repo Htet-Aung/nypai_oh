@@ -92,7 +92,8 @@ export async function requestAntiSpoilerHint(
         system_instruction: systemInstruction,
         generation_config: {
           temperature: 0.3,
-          max_output_tokens: 250,
+          thinking_level: "low",
+          max_output_tokens: 800,
         },
         ...(previousInteractionId
           ? { previous_interaction_id: previousInteractionId }
