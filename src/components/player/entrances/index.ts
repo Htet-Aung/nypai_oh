@@ -1,182 +1,285 @@
+import { ACTS } from "@/components/player/crew/acts";
+import { ANIMAL_SIZE, campPicture, getAnimal, type AnimalName } from "@/components/player/crew/crew";
+import { setArrival, takeOver, wakeUp } from "@/components/player/crew/actors";
+import type { Body } from "@/components/player/crew/body";
+import { loadPack, loadShared, openAll } from "@/components/player/crew/sprites";
+import { BOX, MID } from "@/components/player/crew/stage";
 import { keepBackdrop } from "@/components/player/entrances/backdrop";
-import { BIT, cloud } from "@/components/player/entrances/cloud";
-import { coins } from "@/components/player/entrances/coins";
-import { compass, getPaper } from "@/components/player/entrances/compass";
 import { getFilm, prepareFilm, type Film } from "@/components/player/entrances/film";
-import { H, HOME, MODEL_BOX, preparePuffs, view, W, type Cast, type Draw } from "@/components/player/entrances/kit";
-import { preparePixels, takePixels } from "@/components/player/entrances/pixels";
-import { robot } from "@/components/player/entrances/robot";
+import { prepareFire } from "@/components/player/entrances/burn";
+import { idea } from "@/components/player/entrances/idea";
+import { between, clamp, follow, H, setShadow, smooth, W, type Leg, type Performer, type Scene, type Show, type Spot, type Zoom } from "@/components/player/entrances/kit";
+import { launch } from "@/components/player/entrances/launch";
+import { pit } from "@/components/player/entrances/pit";
 import { rumbleAtTap, rumbleBetween } from "@/components/player/entrances/rumble";
-import { getShake, rocket, TREMBLE } from "@/components/player/entrances/rocket";
-import { shield } from "@/components/player/entrances/shield";
-import { getRestingMiddle, setEntrance } from "@/components/quest/camp-flight";
-import { CAMP_VIEW, createCampModel, passOnCampModel } from "@/components/quest/camp-model";
+import { trail } from "@/components/player/entrances/trail";
+import { vault } from "@/components/player/entrances/vault";
+import { wool } from "@/components/player/entrances/wool";
+import { setEntrance } from "@/components/quest/camp-flight";
 import { stopVibrating } from "@/components/quest/vibrate";
 import type { ClayIconName } from "@/components/quest/ClayIcons";
 
 /*
- * The big entrances of the camps. The question opens right at the tap, but out of sight: the map stays in view (see
- * backdrop.ts) while the first picture of the entrance fades in over it and the icon flies to its place. Those run by
- * themselves, so they stay smooth while the phone is busy with the page. Everything else starts once the question is
- * there. It only comes into view when the entrance opens up onto it.
+ * The big entrances of the camps. The animal does its act right on the map: nothing is put behind it. What comes out of
+ * the act covers the whole screen for a moment, and then clears up to show the question, where the animal already is.
+ * It is one move from the map to the question: the act on the map just goes on after the tap (see Body), every scene has
+ * a way from any moment of it to its own first pose, and on the question page the animal goes on from its last one.
  */
 
-interface Scene {
-  draw: Draw;
-  /** Where it stands still while the question opens, and where it is over. In seconds. */
-  from: number;
-  secs: number;
-  /** Goes no further than this without the question. */
-  opens: number;
-  /** Plays along with the film of the smoke. */
-  hasFilm?: boolean;
-  /** The map can be seen until this moment. The others cover it right away. */
-  leavesMap?: number;
-  /** Tears the map apart into pixels, which need its colours. */
-  hasPixels?: boolean;
-}
-
-const SCENES: Partial<Record<ClayIconName, Scene>> = {
-  cloud: { draw: cloud, from: 0.35, secs: 3.25, opens: 1.72, hasPixels: true, leavesMap: 1.76 },
-  shield: { draw: shield, from: 0.12, secs: 3.35, opens: 1.86 },
-  robot: { draw: robot, from: 0.4, secs: 3.35, opens: 2.3 },
-  coins: { draw: coins, from: 0.06, secs: 3.55, opens: 2.55 },
-  compass: { draw: compass, from: 0.15, secs: 5.35, opens: 3.4 },
-  rocket: { draw: rocket, from: 0, secs: 5.4, opens: 2.6, hasFilm: true, leavesMap: 2.55 },
-};
-
-/** Sharp enough for the biggest size of the icon, on a screen with this many pixels to a point */
-const getModelPixels = () => (MODEL_BOX / CAMP_VIEW) * Math.min(2.25, window.devicePixelRatio || 1);
+/** Scenes know their own cast, so here it doesn't matter what is in it. */
+const make = <Cast,>(name: AnimalName, scene: Scene<Cast>) => ({
+  ...scene,
+  async start() {
+    const [cast, [shade]] = await Promise.all([scene.load(), loadPack(name).then(({ shadow }) => openAll(shadow))]);
+    setShadow(shade);
+    return {
+      draw: (g: CanvasRenderingContext2D, t: number, at: Spot, show: Show, film: Film | null) => scene.draw(g, t, cast, at, show, film),
+      /** Lets go of the big pictures. The small ones are shared. */
+      async close() {
+        shade.close();
+        const shared = new Set<unknown>(Object.values(await loadShared()));
+        for (const part of Object.values(cast as Record<string, unknown>)) {
+          if (shared.has(part)) continue;
+          for (const picture of Array.isArray(part) ? part.flat() : [part]) if (picture instanceof ImageBitmap) picture.close();
+        }
+      },
+    };
+  },
+});
+const SCENES = { fox: make("fox", idea), hedgehog: make("hedgehog", vault), squirrel: make("squirrel", pit), sheep: make("sheep", wool), bear: make("bear", trail), rabbit: make("rabbit", launch) } satisfies Record<AnimalName, unknown>;
 const FADE_MS = 140;
-/** How far it moves in on the camp */
-const ZOOM = 1.9;
-const LIFT_MS = 420;
-/** Starts by then, even if the question isn't there yet. */
-const START_LATEST_MS = 1100;
+/** The entrance is above the clouds, and the camp is below them. In this time the animal comes up through them. */
+const EMERGE_MS = 300;
+/** It notices the tap: it ducks a little and comes up again, on top of whatever it is doing. */
+const NOTICE_MS = 340;
+const notice = (since: number) => {
+  const k = Math.min(1, since / NOTICE_MS);
+  return 0.09 * Math.sin(k * Math.PI * 2) * (1 - k);
+};
+/** Its frames are opened this long before they show. */
+const AHEAD_MS = 420;
+const AHEAD_STEP_MS = 40;
+/** Without the question or the pictures by then, the question just opens. */
+const LOAD_LATEST_MS = 2500;
 /** A film that has not moved by now never will. */
 const FILM_LATEST_MS = 1500;
-/** Without a film by then, the question just opens. */
-const LOAD_LATEST_MS = 2500;
-const LOAD_CHECK_MS = 100;
-const TREMBLE_MS = 3500;
-const TREMBLE_STEP_MS = 34;
-/** Over well before the rocket can start */
-const GLIDE_MS = 280;
-const DARK_AFTER_MS = 260;
 /** A slow frame doesn't skip a part of the scene. */
 const LONGEST_FRAME_MS = 50;
-const MELT_MS = 160;
+const LONGEST_JUMP_MS = 200;
+/** This far apart, a film and a drawing that don't have to fit exactly close in on each other, by this part of it every frame. */
+const LOOSE_MS = 150;
+const CATCH_UP = 0.06;
 const SKIP_MS = 240;
 const SETTLED_MS = 700;
 /** Canvas pixels to a pixel of the screen. Goes down a step whenever a few frames in a row are too slow. */
-const RATIOS = [2.5, 1.8, 1.3];
+const RATIOS = [2.25, 1.7, 1.25];
 const TRIAL = { frames: 8, ms: 21 };
 
 /** Plays the entrance of a camp. False if it has none, or can't be drawn here, so the simple one can play. */
 export function playEntrance(original: HTMLElement, icon: ClayIconName): boolean {
-  const scene = SCENES[icon];
+  const name = getAnimal(icon);
   let [width, height] = [window.innerWidth, window.innerHeight];
   // They are made for an upright screen.
-  if (!scene || width > height * 0.85) return false;
-  const model = createCampModel(icon, getModelPixels());
-  if (!model) return false;
+  if (!name || width > height * 0.85) return false;
+  const scene = SCENES[name];
   const canvas = document.createElement("canvas");
-  const g = canvas.getContext("2d")!;
+  const g = canvas.getContext("2d");
+  if (!g) return false;
   const layer = document.createElement("div");
   layer.className = "dq-flight dq-entrance";
   layer.setAttribute("aria-hidden", "true");
-  canvas.className = "dq-entrance-scene";
-  layer.append(canvas, model.canvas);
-  Object.assign(model.canvas.style, { width: `${MODEL_BOX}px`, height: `${MODEL_BOX}px`, transformOrigin: "0 0" });
+  layer.append(canvas);
+
+  let cast: Awaited<ReturnType<typeof scene.start>> | null = null;
+  let isBroken = false;
+  scene.start().then(
+    (ready) => {
+      cast = ready;
+      if (isOver) void cast.close();
+    },
+    () => (isBroken = true)
+  );
+  const pace = scene.film?.pace;
+  const paceBack = pace?.map(([at, second]): [number, number] => [second, at]);
   let film: Film | null = null;
   /** False while the film is still loading */
   const loadFilm = () => {
-    if (!scene.hasFilm || film) return true;
-    film = getFilm();
+    if (!scene.film || film) return true;
+    film = getFilm(scene.film.name);
     if (!film) {
-      void prepareFilm();
+      void prepareFilm(scene.film.name);
       return false;
     }
-    canvas.after(film.canvas);
     film.rewind();
     film.unlock();
     return true;
   };
   loadFilm();
 
-  let [unit, left, top] = [1, 0, 0];
-  let ratio = 0;
-  const toStage = (x: number, y: number, size: number): [x: number, y: number, size: number] => [(x - left) / unit, (y - top) / unit, size / unit];
+  const root = document.querySelector(".dq") ?? document.body;
   const rect = original.getBoundingClientRect();
-  const cast: Cast = { model };
+  const from = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  let [unit, left, top] = [1, 0, 0];
+  /** Where the animal is */
+  const spot: Spot = { x: 0, y: 0, size: ANIMAL_SIZE };
+  let ratio = 0;
+  let pixels = 1;
   /** Fits the scene to the screen, which changes when the address bar of a phone comes or goes. */
   const fit = () => {
     if (layer.isConnected) [width, height] = [layer.clientWidth, layer.clientHeight];
     unit = Math.max(width / W, height / H);
     [left, top] = [(width - W * unit) / 2, (height - H * unit) / 2];
-    view.toStage = new DOMMatrix().translate(left, top).scale(unit).inverse();
-    view.ratio = Math.min(RATIOS[ratio], window.devicePixelRatio || 1);
-    canvas.width = Math.round(width * view.ratio);
-    canvas.height = Math.round(height * view.ratio);
+    pixels = Math.min(RATIOS[ratio], window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * pixels);
+    canvas.height = Math.round(height * pixels);
+    Object.assign(spot, { x: (from.x - left) / unit, y: (from.y - top) / unit, size: rect.width / unit });
   };
   let isResized = false;
   const onResize = () => (isResized = true);
   window.addEventListener("resize", onResize);
-  const root = document.querySelector(".dq") ?? document.body;
+  // Back to the map with the button of the browser
+  const onLeave = () => finish(SKIP_MS);
+  window.addEventListener("popstate", onLeave);
+
   let backdrop: ReturnType<typeof keepBackdrop> = null;
   let stage: HTMLElement | null = null;
-  let place: HTMLElement | null = null;
   let isReady = false;
   let isSkipped = false;
   let isOver = false;
   let isStarted = false;
+  let isOpen = false;
+  let isFilmOn = false;
+  let filmFrom = 0;
   let frame = 0;
   let frames = 0;
   let slow = 0;
-  let last = performance.now();
+  let last = 0;
   let t = scene.from;
-  let clock = 0;
+  /** The time of the scene when it began */
+  let starts = scene.from;
+  /** The animal goes on with its act from the moment of the tap. */
+  let body: Body | null = null;
+  let bodyFrom = 0;
+  let route: Leg[] = [];
+  const tappedAt = performance.now();
+  const sinceTap = () => performance.now() - tappedAt;
+  let shaking = 0;
+  /** The question is not there yet when the scene opens up onto it. */
+  let isHolding = false;
 
-  /** Moves the page that can be seen under the drawing: the map at first, and then the question. */
-  const movePage = (to: DOMMatrix | null) => {
-    const current = backdrop?.page ?? document.querySelector<HTMLElement>(".dq-stage");
-    if (stage && (stage !== current || !to)) {
-      const page = stage;
-      for (const name of ["transform", "transform-origin", "animation"]) page.style.removeProperty(name);
-      // Letting go of its layer repaints the whole page, so that waits until everything stands still.
-      window.setTimeout(() => page.style.removeProperty("will-change"), SETTLED_MS);
-      stage = null;
+  /** Shakes the question page along with the drawing. */
+  const movePage = (x: number, y: number) => {
+    const isMoved = x !== 0 || y !== 0;
+    if (!stage && isMoved) {
+      stage = document.querySelector<HTMLElement>(".dq-stage");
+      if (stage) Object.assign(stage.style, { animation: "none", willChange: "transform" });
     }
-    if (!current || !to) return;
-    if (!stage) {
-      stage = current;
-      const { x, y } = getRestingMiddle(stage);
-      // Measured from the corner of the screen
-      Object.assign(stage.style, { transformOrigin: `${stage.offsetWidth / 2 - x}px ${stage.offsetHeight / 2 - y}px`, animation: "none", willChange: "transform" });
+    if (!stage) return;
+    if (isMoved) {
+      stage.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+      return;
     }
-    stage.style.transform = `matrix(${[to.a, to.b, to.c, to.d, to.e, to.f].map((v) => v.toFixed(5)).join()})`;
+    const page = stage;
+    stage = null;
+    for (const property of ["transform", "animation"]) page.style.removeProperty(property);
+    // Letting go of its layer repaints the whole page, so that waits until everything stands still.
+    window.setTimeout(() => page.style.removeProperty("will-change"), SETTLED_MS);
   };
 
-  /** Looked up in every frame, because the page can still move while it opens. */
-  const findHome = (icon: HTMLElement) => {
-    const { x, y } = getRestingMiddle(icon);
-    const [homeX, homeY, size] = toStage(x, y, icon.offsetWidth);
-    Object.assign(HOME, { x: homeX, y: homeY, size });
+  /** Where the page with the map begins, before the camera moves in on it or the ground shakes */
+  let mapAt: { x: number; y: number } | null = null;
+  let mapZoom: Zoom | null = null;
+  const moveMap = (shakeX: number, shakeY: number) => {
+    if (!backdrop || !(mapAt || mapZoom || shakeX || shakeY)) return;
+    const { page } = backdrop;
+    if (!mapAt) {
+      const { left: x, top: y } = page.getBoundingClientRect();
+      mapAt = { x, y };
+      Object.assign(page.style, { animation: "none", transformOrigin: "0 0", willChange: "transform" });
+    }
+    const { from: at, to, scale } = mapZoom ?? { from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, scale: 1 };
+    // The signs would only be in the way (see quest-theme.css).
+    if (scale > 1.06) page.dataset.closingIn = "";
+    const [x, y] = [left + to.x * unit - mapAt.x - scale * (left + at.x * unit - mapAt.x), top + to.y * unit - mapAt.y - scale * (top + at.y * unit - mapAt.y)];
+    page.style.transform = `translate(${(x + shakeX).toFixed(2)}px, ${(y + shakeY).toFixed(2)}px) scale(${scale.toFixed(4)})`;
   };
 
   const dropMap = () => {
+    delete backdrop?.page.dataset.closingIn;
+    if (mapAt && backdrop) for (const property of ["transform", "animation", "will-change"]) backdrop.page.style.removeProperty(property);
+    mapAt = null;
     backdrop?.drop();
     backdrop = null;
   };
 
-  /** Everything under the layer that moves by itself: fires, floating icons, fireflies. Drawing those costs a phone a lot. */
+  /** The drawing covers everything, so the question can take the place of the map behind it. */
+  const openUp = () => {
+    isOpen = true;
+    dropMap();
+    document.documentElement.dataset.dqCards = "";
+    if (scene.arrives === undefined) document.documentElement.dataset.dqHome = "";
+    // The page stands still from the first moment that it can be seen: nothing on it may still be on its way.
+    const page = document.querySelector<HTMLElement>(".dq-stage");
+    for (const animation of page?.getAnimations({ subtree: true }) ?? []) {
+      const { effect } = animation;
+      const target = effect instanceof KeyframeEffect ? effect.target : null;
+      if (effect && (target === page || target?.classList.contains("dq-rise")) && Number.isFinite(effect.getComputedTiming().endTime)) animation.finish();
+    }
+    wake();
+  };
+
+  /** Where the animal belongs on the question page. This first one is only for a page that shows no animal. */
+  let camp: Spot = { x: W / 2, y: 200, size: ANIMAL_SIZE };
+  /** The window that the map is seen through */
+  const view = original.closest(".dq-forest-box")?.getBoundingClientRect();
+  let waited = 0;
+  const performer: Performer = {
+    from: 0,
+    starts,
+    momentAt: (at) => follow(performer.from, route, at - starts),
+    act: (at, place, look = {}) => void body?.draw(performer.momentAt(at), place, { ...look, nudge: { ...look.nudge, squash: (look.nudge?.squash ?? 0) + notice(waited + at - starts) } }),
+    shadow: (up, place, down) => body?.shadow(up, place, down),
+    sharpen: (clips) => body?.sharpen(clips),
+  };
+  const show: Show = {
+    body: performer,
+    shake: (by) => (shaking = Math.max(shaking, by)),
+    floor: () => (height - top) / unit,
+    zoomMap: (zoom) => (mapZoom = zoom),
+    camp() {
+      // Measured from the page, which may be shaking
+      const page = document.querySelector<HTMLElement>(".dq-stage");
+      const icon = page?.querySelector("[data-booth-icon]")?.getBoundingClientRect();
+      if (page && icon) {
+        const corner = page.getBoundingClientRect();
+        camp = { x: (icon.left - corner.left + icon.width / 2 - left) / unit, y: (icon.top - corner.top - window.scrollY + icon.height / 2 - top) / unit, size: icon.width / unit };
+      }
+      return camp;
+    },
+    onMap(paint) {
+      g.save();
+      if (view) {
+        g.beginPath();
+        g.rect((view.left - left) / unit, (view.top - top) / unit, view.width / unit, view.height / unit);
+        g.clip();
+      }
+      paint();
+      g.restore();
+    },
+  };
+
+  /** What moves by itself on the question page. Nobody sees that until the scene opens up. The map in front of it goes on. */
   let asleep: Animation[] = [];
   const quiet = () => {
     asleep = root.getAnimations({ subtree: true }).filter(({ effect, playState }) => {
       const target = effect instanceof KeyframeEffect ? effect.target : null;
-      return playState === "running" && target !== backdrop?.page && !layer.contains(target);
+      return playState === "running" && !backdrop?.page.contains(target) && !layer.contains(target);
     });
     asleep.forEach((animation) => animation.pause());
+  };
+  const wake = () => {
+    for (const animation of asleep) if (animation.playState === "paused") animation.play();
+    asleep = [];
   };
 
   const finish = (ms: number) => {
@@ -184,64 +287,118 @@ export function playEntrance(original: HTMLElement, icon: ClayIconName): boolean
     isOver = true;
     window.cancelAnimationFrame(frame);
     window.removeEventListener("resize", onResize);
+    window.removeEventListener("popstate", onLeave);
     setEntrance(null);
     film?.pause();
     // The last bit of a scene that played to its end may ring out.
-    if (t < scene.secs) stopVibrating();
+    if (t < scene.ms) stopVibrating();
     if (backdrop?.isHeld()) {
       // The map is still there, so it fades away together with the layer.
       backdrop.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: "forwards" }).onfinish = dropMap;
     } else {
       dropMap();
-      movePage(null);
+      movePage(0, 0);
       original.style.visibility = "";
     }
-    // The icon on the page starts from rest, which is how the one up here ends.
-    place?.getAnimations({ subtree: true }).forEach((animation) => (animation.currentTime = 0));
     delete document.documentElement.dataset.dqFlight;
-    asleep.forEach((animation) => {
-      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
-      if (target?.isConnected && !target.closest(".dq-backdrop")) animation.play();
-    });
+    delete document.documentElement.dataset.dqCards;
+    delete document.documentElement.dataset.dqHome;
+    setArrival(null);
+    body?.release();
+    wake();
     layer.style.pointerEvents = "none";
-    layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: "forwards" }).onfinish = () => {
+    const clear = () => {
       layer.remove();
       film?.rewind();
-      model.canvas.removeAttribute("style");
-      // The question page goes on with it (see CampFigure).
-      if (document.querySelector("[data-booth-icon]")) passOnCampModel(icon, model);
-      else model.dispose();
+      void cast?.close();
     };
+    if (ms) layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: "forwards" }).onfinish = clear;
+    else clear();
+  };
+
+  /** Draws something on the stage, shaken by this much. */
+  const paint = (drawing: () => void, shakeX = 0, shakeY = 0) => {
+    const scale = pixels * unit;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(scale, 0, 0, scale, (left + shakeX * unit) * pixels, (top + shakeY * unit) * pixels);
+    drawing();
+  };
+
+  /** For a moment the animal is in both places, in the very same pose, so the clouds in front of it fade away. */
+  let isEmerging = true;
+  const emerge = () => {
+    if (!isEmerging) return;
+    const shown = body?.isEchoed ? smooth(clamp(sinceTap() / EMERGE_MS)) : 1;
+    canvas.style.opacity = shown < 1 ? shown.toFixed(3) : "";
+    if (body) Object.assign(body, { isEchoed: false, shown });
+    if (shown < 1) return;
+    isEmerging = false;
+    if (body) body.echo = null;
+    original.style.visibility = "hidden";
+  };
+
+  /** The animal while the entrance is still loading. It just goes on. */
+  const wait = () => {
+    if (isResized) fit();
+    isResized = false;
+    paint(() => {
+      const since = sinceTap();
+      const moment = since - bodyFrom + (body?.from ?? 0);
+      const isDrawn = body?.draw(moment, spot, { nudge: { squash: notice(since) } });
+      for (let ahead = AHEAD_STEP_MS; ahead <= AHEAD_MS; ahead += AHEAD_STEP_MS) body?.prepare(moment + ahead);
+      if (isDrawn) return;
+      // Its picture stands in for it until its frames are open.
+      const still = original.querySelector("img");
+      const size = spot.size / ANIMAL_SIZE;
+      if (still?.complete && still.naturalWidth) g.drawImage(still, spot.x - MID.x * size, spot.y - MID.y * size, BOX.width * size, BOX.height * size);
+    });
+    emerge();
   };
 
   const draw = () => {
+    if (!cast) return;
     if (isResized) fit();
     isResized = false;
-    if (place) findHome(place);
-    view.page = null;
-    view.hasModel = false;
-    const scale = view.ratio * unit;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalAlpha = 1;
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    g.setTransform(scale, 0, 0, scale, left * view.ratio, top * view.ratio);
-    scene.draw(g, cast, t, clock);
-    model.canvas.style.visibility = view.hasModel ? "" : "hidden";
-    if (film) {
-      const [x, y] = getShake(t);
-      film.place(unit, left, top, x * 0.5, y * 0.5);
-    }
-    movePage(view.page);
+    shaking = shaking < 0.2 ? 0 : shaking * 0.86;
+    const [shakeX, shakeY] = [shaking * Math.sin(t * 0.11), shaking * Math.cos(t * 0.137)];
+    const { draw: drawScene } = cast;
+    paint(() => drawScene(g, t, spot, show, isFilmOn ? film : null), shakeX, shakeY);
+    if (!isOpen) for (const ahead of [AHEAD_MS / 4, AHEAD_MS / 2, AHEAD_MS]) body?.prepare(performer.momentAt(t + ahead));
+    emerge();
+    if (isOpen) movePage(shakeX * unit, shakeY * unit);
+    else moveMap(shakeX * unit, shakeY * unit);
   };
 
-  const tappedAt = performance.now();
-  let startedAt = 0;
-  let isWaiting = false;
+  /** The film sets the pace once it plays, so the drawing always fits it. False if it will never play. */
+  const followFilm = (now: number, passed: number): boolean => {
+    if (!film || !pace || !paceBack || t < pace[0][0]) return true;
+    const speed = ((between(pace, t + 20) - between(pace, t)) / 20) * 1000;
+    if (!isFilmOn) {
+      isFilmOn = true;
+      filmFrom = now;
+      film.play(speed, between(pace, t));
+    }
+    if (film.isBroken()) return false;
+    const second = film.show();
+    // It is over, and the rest of the scene goes on without it.
+    if (second === null || t >= pace[pace.length - 1][0]) return true;
+    if (!film.isShowing() && now - filmFrom > FILM_LATEST_MS) return false;
+    film.setSpeed(speed);
+    const start = t - passed;
+    const at = between(paceBack, second);
+    if (scene.film?.isLoose && Math.abs(at - t) < LOOSE_MS) {
+      t = Math.max(start, t + (at - t) * CATCH_UP);
+      return true;
+    }
+    t = Math.max(start, Math.min(at, start + LONGEST_JUMP_MS));
+    return true;
+  };
+
   const step = (now: number) => {
-    const passed = now - last;
+    const passed = Math.min(LONGEST_FRAME_MS, Math.max(0, now - last));
     last = now;
-    // One long wait says nothing about the drawing.
-    slow += Math.min(LONGEST_FRAME_MS, passed);
+    slow += passed;
     if (++frames === TRIAL.frames) {
       if (slow / frames > TRIAL.ms && ratio < RATIOS.length - 1) {
         ratio++;
@@ -249,48 +406,58 @@ export function playEntrance(original: HTMLElement, icon: ClayIconName): boolean
       }
       frames = slow = 0;
     }
-    const seconds = Math.min(LONGEST_FRAME_MS, Math.max(0, passed)) / 1000;
-    clock += seconds;
-    const next = film?.show() ?? null;
-    const before = t;
-    if (film && next !== null) {
-      // The film sets the pace, so the rocket always sits right on its flame.
-      if (!isReady && t >= scene.opens && !isWaiting) {
-        isWaiting = true;
-        film.pause();
-      }
-      if (film.isBroken() || (next < 0.21 && now - startedAt > FILM_LATEST_MS)) {
+    const start = t;
+    if (!isReady && t + passed >= scene.opens) {
+      if (!isHolding) film?.pause();
+      isHolding = true;
+    } else {
+      if (isHolding) film?.resume();
+      isHolding = false;
+      t += passed;
+      if (!followFilm(now, passed)) {
         finish(SKIP_MS);
         return;
       }
-      t = Math.max(t, Math.min(next, t + 0.2));
-    } else t = Math.min(t + seconds, isReady ? scene.secs : Math.max(t, scene.opens));
-    rumbleBetween(icon, before, t);
-    if (isReady && scene.leavesMap && t >= scene.leavesMap) dropMap();
+    }
+    rumbleBetween(name, start, t);
+    if (isReady && t >= scene.opens && !isOpen) openUp();
+    if (isOpen && scene.arrives !== undefined && t >= scene.arrives) document.documentElement.dataset.dqHome = "";
     draw();
-    if (t >= scene.secs) finish(MELT_MS);
+    if (t >= scene.ms) finish(0);
     else frame = window.requestAnimationFrame(step);
+  };
+
+  /** The scene takes over from what the animal is doing at this moment. */
+  const begin = () => {
+    if (!body) return;
+    waited = sinceTap();
+    performer.from = body.from + waited - bodyFrom;
+    const { ms } = ACTS[name];
+    performer.from %= ms;
+    route = scene.route?.(performer.from) ?? [];
+    const lead = route.reduce((sum, leg) => sum + leg.ms, 0);
+    starts = performer.starts = t = scene.begins?.(performer.from) ?? scene.from - lead;
+    for (let ahead = 0; ahead <= lead + AHEAD_MS; ahead += AHEAD_STEP_MS) body.prepare(performer.momentAt(t + ahead));
+    setArrival(scene.home ?? performer.momentAt(scene.arrives ?? scene.opens));
   };
 
   const start = () => {
     if (isStarted || isOver) return;
-    if (!loadFilm()) {
-      if (performance.now() - tappedAt > LOAD_LATEST_MS) finish(SKIP_MS);
-      else window.setTimeout(start, LOAD_CHECK_MS);
+    waited = sinceTap();
+    wait();
+    if (isReady && (isBroken || (waited > LOAD_LATEST_MS && !(cast && loadFilm())))) {
+      finish(SKIP_MS);
+      return;
+    }
+    if (!body || !cast || !loadFilm()) {
+      frame = window.requestAnimationFrame(start);
       return;
     }
     isStarted = true;
-    if (scene.hasPixels && backdrop) cast.colors = takePixels(backdrop.page, original, { size: BIT * unit, cols: Math.ceil(W / BIT), rows: Math.ceil(H / BIT), left, top }) ?? undefined;
-    if (!scene.leavesMap) dropMap();
-    film?.play();
-    // The page has just been put together. Give it a moment to appear.
-    frame = window.requestAnimationFrame(() => {
-      frame = window.requestAnimationFrame((now) => {
-        last = startedAt = now;
-        backdrop?.page.getAnimations().forEach((animation) => animation.cancel());
-        step(now);
-      });
-    });
+    begin();
+    last = performance.now();
+    draw();
+    frame = window.requestAnimationFrame(step);
   };
 
   // A tap goes straight to the question, as soon as it is there.
@@ -302,61 +469,48 @@ export function playEntrance(original: HTMLElement, icon: ClayIconName): boolean
   root.append(layer);
   fit();
   backdrop = keepBackdrop();
-  draw();
-  if (backdrop) {
-    const { page } = backdrop;
-    if (scene.hasFilm) {
-      // Trembles right from the tap until the rocket is ready, while it glides to the size at which the scene starts.
-      // All in one animation that runs by itself, so it stays smooth while the phone is busy.
-      const { a: size, e: toX, f: toY } = new DOMMatrix(page.style.transform);
-      const count = Math.ceil(TREMBLE_MS / TREMBLE_STEP_MS);
-      const frames = Array.from({ length: count + 1 }, (_, i) => {
-        const glide = (1 - Math.cos(Math.PI * Math.min(1, (i * TREMBLE_STEP_MS) / GLIDE_MS))) / 2;
-        const far = i === 0 ? 0 : TREMBLE * unit;
-        return { transform: `translate(${(toX * glide + Math.sin(i * 2.4) * far).toFixed(2)}px, ${(toY * glide + Math.cos(i * 2.9) * far).toFixed(2)}px) scale(${(1 + (size - 1) * glide).toFixed(4)})` };
-      });
-      page.animate(frames, { duration: count * TREMBLE_STEP_MS, fill: "forwards" });
-    } else if (!scene.leavesMap) {
-      const at = page.getBoundingClientRect();
-      page.style.transformOrigin = `${rect.left + rect.width / 2 - at.left}px ${rect.top + rect.height / 2 - at.top}px`;
-      page.animate([{ transform: "none" }, { transform: `scale(${ZOOM})` }], { duration: LIFT_MS, easing: "ease-in-out", fill: "forwards" });
-    }
+  // The entrance draws the animal from here on, in the same frame that hides the one on the map.
+  body = takeOver(original, g);
+  if (!body) {
+    wakeUp(name, g).then(
+      (awake) => {
+        body = awake;
+        bodyFrom = sinceTap();
+      },
+      () => (isBroken = true)
+    );
   }
-  rumbleAtTap(icon);
-  // The rocket shakes the map first, and then it gets dark.
-  canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LIFT_MS, delay: scene.hasFilm ? DARK_AFTER_MS : 0, easing: "ease-in-out", fill: "backwards" });
-  if (view.hasModel) {
-    original.style.visibility = "hidden";
-    // From its place on the map to where the entrance begins
-    const size = (rect.width * CAMP_VIEW) / 64;
-    const from = `matrix(${size / MODEL_BOX},0,0,${size / MODEL_BOX},${rect.left + (rect.width - size) / 2},${rect.top + (rect.height - size) / 2})`;
-    model.canvas.animate([{ transform: from }, { transform: model.canvas.style.transform }], { duration: LIFT_MS, easing: "cubic-bezier(0.3, 0.8, 0.3, 1)" });
-  }
-  // Hides the icon and holds back the cards of the question page until this is over (see quest-theme.css).
+  start();
+  rumbleAtTap();
+  // Hides the animal and holds back the cards of the question page until this is over (see quest-theme.css).
   document.documentElement.dataset.dqFlight = "";
-  window.setTimeout(start, START_LATEST_MS);
   setEntrance({
     whenCovered: (go) => window.setTimeout(go, FADE_MS),
     open() {
       if (isReady) return;
       isReady = true;
-      place = document.querySelector<HTMLElement>("[data-booth-icon]");
-      if (isSkipped || !place) {
+      if (isSkipped) {
         finish(SKIP_MS);
         return;
       }
       quiet();
-      if (isWaiting) film?.resume();
-      window.setTimeout(start, Math.max(0, tappedAt + LIFT_MS - performance.now()));
     },
   });
   return true;
 }
 
-/** Draws the big old map and loads the smoke and the steam ahead of time. */
-export function prepareEntrances() {
-  getPaper();
-  preparePuffs();
-  void prepareFilm();
-  preparePixels();
+/** Loads what the entrances of these camps need, one after another, so a tap doesn't have to wait. */
+export async function prepareEntrances(icons: ClayIconName[], isOver: () => boolean) {
+  await loadShared();
+  for (const icon of icons) {
+    const name = getAnimal(icon);
+    if (!name || isOver()) continue;
+    // The fox uses the same frames as on the map.
+    await loadPack(name === "fox" ? name : `${name}-act`);
+    new Image().src = campPicture(name);
+    if (name === "bear") await prepareFire();
+    if (name === "sheep") await loadPack("shorn");
+    const { film } = SCENES[name];
+    if (film) await prepareFilm(film.name);
+  }
 }

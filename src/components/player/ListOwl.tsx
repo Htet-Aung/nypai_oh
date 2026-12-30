@@ -3,20 +3,22 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Point } from "@/components/player/forest-trail";
 import { getListPathX, LIST_TOP } from "@/components/player/ListGround";
-import { hop, leaveFootprints } from "@/components/player/owl-walk";
-import { ClayIcon } from "@/components/quest/ClayIcons";
+import { setTrip } from "@/components/player/crew/actors";
+import { CrewAnimal } from "@/components/player/crew/CrewAnimal";
+import { isOpening, onOpening } from "@/components/quest/camp-flight";
+import { holdUntilCalm, planFlight } from "@/components/player/owl-flight";
 
-/* The owl in the list of camps. It walks down the path to the next stop, like on the map. */
+/* The owl in the list of camps. It flies to the next stop, like on the map. */
 
-const SIZE = 34;
+const SIZE = 44;
+/** Next to the owl on the map */
+const SCALE = SIZE / 80;
 /** Where it stands next to a camp, in the row */
 const STAND: Point = { x: 31, y: 67 };
 /** The cabin stands lower in its row than a camp. */
 const CABIN_DROP = 31;
-/** Pixels in a millisecond */
-const SPEED = 0.13;
-const LONGEST_MS = 3800;
-const START_MS = 700;
+/** The same as on the map: the page has zoomed out, and there is time to tap the next camp. */
+const START_MS = 1700;
 /** Where the owl sits in the window while the list follows it */
 const IN_VIEW = 0.42;
 
@@ -39,10 +41,11 @@ export function ListOwl({
 }) {
   const owlRef = useRef<HTMLDivElement | null>(null);
   const bobRef = useRef<HTMLDivElement | null>(null);
-  const printsRef = useRef<HTMLDivElement | null>(null);
-  // Nobody sees it walk while the map is open.
+  // Nobody sees it fly while the map is open.
   const [firstRow] = useState(isShown ? startRow : homeRow);
   const rowRef = useRef(firstRow);
+  /** Where it was interrupted on its way */
+  const spotRef = useRef<Point | null>(null);
 
   // Opens the list where the owl is.
   useLayoutEffect(() => {
@@ -51,70 +54,42 @@ export function ListOwl({
   }, [firstRow, rowHeight]);
 
   useLayoutEffect(() => {
-    const [owl, bob, prints] = [owlRef.current, bobRef.current, printsRef.current];
+    const [owl, bob] = [owlRef.current, bobRef.current];
     // The window that scrolls, and the forest in it
     const [box, world] = [owl?.closest<HTMLElement>(".dq-forest-box"), owl?.closest<HTMLElement>(".dq-forest")];
-    if (!box || !world || !owl || !bob || !prints) return;
+    if (!box || !world || !owl || !bob || isOpening()) return;
 
-    /** It keeps beside the camps, and takes the path between them. */
-    const spotAt = (row: number): Point => {
-      const beside = (1 + Math.cos(row * 2 * Math.PI)) / 2;
-      const pathX = getListPathX(row);
-      return {
-        x: pathX + (STAND.x - pathX) * beside,
-        y: LIST_TOP + row * rowHeight + STAND.y + CABIN_DROP * Math.max(0, row - campCount + 1),
-      };
-    };
-    const place = (row: number) => {
-      const { x, y } = spotAt(row);
-      return `translate3d(${(x - SIZE / 2).toFixed(2)}px, ${(y - SIZE / 2).toFixed(2)}px, 0)`;
-    };
+    /** Where it stands beside a camp */
+    const standAt = (row: number): Point => ({ x: STAND.x, y: LIST_TOP + row * rowHeight + STAND.y + CABIN_DROP * Math.max(0, row - campCount + 1) });
+    const place = ({ x, y }: Point) => `translate3d(${(x - SIZE / 2).toFixed(2)}px, ${(y - SIZE / 2).toFixed(2)}px, 0)`;
     const isStill = !isShown || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (isStill) rowRef.current = homeRow;
-    owl.style.transform = place(rowRef.current);
-    const from = rowRef.current;
-    if (isWaiting || from === homeRow) return;
+    if (isStill) {
+      rowRef.current = homeRow;
+      spotRef.current = null;
+    }
+    const from = spotRef.current ?? standAt(rowRef.current);
+    const to = standAt(homeRow);
+    owl.style.transform = place(from);
+    if (isWaiting || Math.hypot(to.x - from.x, to.y - from.y) < 1) return;
 
-    // How far it has come at each part of the way, so that it keeps an even pace around the bends
-    const parts = Math.ceil(Math.abs(homeRow - from) * 40);
-    const spots = Array.from({ length: parts + 1 }, (_, i) => spotAt(from + ((homeRow - from) * i) / parts));
-    const walked = [0];
-    for (let i = 1; i <= parts; i++) walked.push(walked[i - 1] + Math.hypot(spots[i].x - spots[i - 1].x, spots[i].y - spots[i - 1].y));
-    const total = walked[parts];
-    const rowAfter = (gone: number) => {
-      const i = Math.max(1, walked.findIndex((w) => w >= gone - 0.001));
-      return from + ((homeRow - from) * (i - 1 + (gone - walked[i - 1]) / (walked[i] - walked[i - 1]))) / parts;
-    };
-    // Sets off and stops gently
-    const rowAt = (t: number) => rowAfter((total * (1 - Math.cos(Math.PI * t))) / 2);
-    const timeAt = (gone: number) => Math.acos(1 - (2 * gone) / total) / Math.PI;
-
-    const duration = Math.min(LONGEST_MS, total / SPEED);
+    const flight = planFlight(from, to, { pointAt: (y) => ({ x: getListPathX(y, rowHeight), y }), start: from.y, end: to.y, scale: SCALE });
+    const { duration, spotAt } = flight;
     const timing = { delay: START_MS, duration };
-    const times = Array.from({ length: Math.ceil(duration / 40) + 1 }, (_, i, all = Math.ceil(duration / 40)) => i / all);
-    const walk = owl.animate(times.map((t) => ({ transform: place(rowAt(t)) })), { ...timing, fill: "backwards" });
-    owl.style.transform = place(homeRow);
-    const hopping = hop(bob, { ...timing, height: 5 });
-    const callOffPrints = leaveFootprints(prints, {
-      total,
-      spotAt: (gone) => {
-        const { x, y } = spotAt(rowAfter(Math.min(total, gone)));
-        return { x, y: y + SIZE * 0.45 };
-      },
-      timeAt,
-      ...timing,
-      scale: 0.6,
-    });
+    const times = Array.from({ length: 121 }, (_, i) => i / 120);
+    const move = owl.animate(times.map((t) => ({ transform: place(spotAt(t)) })), { ...timing, fill: "backwards" });
+    owl.style.transform = place(to);
+    const endTrip = setTrip(bob, { move, delay: START_MS, flight });
 
     // The forest slides along under the window, and then hands over to normal scrolling.
     const start = box.scrollTop;
     const scrollAt = (t: number) => {
-      const target = Math.min(box.scrollHeight - box.clientHeight, Math.max(0, spotAt(rowAt(t)).y - box.clientHeight * IN_VIEW));
+      const target = Math.min(box.scrollHeight - box.clientHeight, Math.max(0, spotAt(t).y - box.clientHeight * IN_VIEW));
       const blend = (1 - Math.cos(Math.PI * Math.min(1, t * 2))) / 2;
       return start + (target - start) * blend;
     };
     let camera: Animation | null = world.animate(times.map((t) => ({ transform: `translate3d(0, ${(start - scrollAt(t)).toFixed(2)}px, 0)` })), { ...timing, fill: "both" });
-    const getProgress = () => Math.min(1, Math.max(0, (Number(walk.currentTime ?? 0) - START_MS) / duration));
+    const stopHolding = holdUntilCalm([move, camera]);
+    const getProgress = () => Math.min(1, Math.max(0, (Number(move.currentTime ?? 0) - START_MS) / duration));
     const settle = (t: number) => {
       if (!camera) return;
       const top = box.scrollTop - start + scrollAt(t);
@@ -129,34 +104,41 @@ export function ListOwl({
     let isOver = false;
     const end = (t: number) => {
       isOver = true;
+      stopListening();
       settle(t);
       box.removeEventListener("pointerdown", release);
       box.removeEventListener("wheel", release);
     };
-    walk.onfinish = () => {
+    move.onfinish = () => {
+      endTrip();
       rowRef.current = homeRow;
+      spotRef.current = null;
       end(1);
     };
-    return () => {
-      if (isOver) return;
+    const stop = () => {
+      stopHolding();
       const t = getProgress();
-      rowRef.current = rowAt(t);
+      spotRef.current = spotAt(t);
       end(t);
-      walk.cancel();
-      hopping.cancel();
-      callOffPrints();
-      owl.style.transform = place(rowRef.current);
+      move.cancel();
+      endTrip();
+      owl.style.transform = place(spotAt(t));
+    };
+    // It only sets off while the player is on the list, like on the map.
+    const stopListening = onOpening(() => {
+      if (!isOver && getProgress() === 0) stop();
+    });
+    return () => {
+      // While a camp opens the list stays in view, so an owl that is in the air already flies on.
+      if (!isOver && !isOpening()) stop();
     };
   }, [rowHeight, campCount, homeRow, isShown, isWaiting]);
 
   return (
-    <>
-      <div ref={printsRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" />
-      <div ref={owlRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[5] will-change-transform">
-        <div ref={bobRef}>
-          <ClayIcon name="owl" size={SIZE} />
-        </div>
+    <div ref={owlRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[5] will-change-transform">
+      <div ref={bobRef}>
+        <CrewAnimal name="owl" size={SIZE} />
       </div>
-    </>
+    </div>
   );
 }

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getBoothView } from "@/components/player/booth-view";
 import { AiHintDrawer } from "@/components/player/AiHintDrawer";
 import { BoothCamp, BoothForest } from "@/components/player/BoothCampScene";
 import { ExplainableScoreCard } from "@/components/player/ExplainableScoreCard";
@@ -47,9 +46,6 @@ export default function QuestionDetailPage() {
     liveRemainingMs,
     refresh: refreshQuest,
   } = useQuestState();
-
-  // Zooming only makes sense when the map is what comes next.
-  const [backKind] = useState(() => (getBoothView() === "list" ? ("fade" as const) : ("back" as const)));
 
   const [detail, setDetail] = useState<PublicAssignmentDetailDTO | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(true);
@@ -179,7 +175,7 @@ export default function QuestionDetailPage() {
       showReturnInfo={false}
       showPausedBar={false}
       backHref="/play"
-      backKind={backKind}
+      backKind="back"
     />
   ) : null;
 
@@ -188,7 +184,7 @@ export default function QuestionDetailPage() {
     const booth = questState?.assignments.find((a) => a.assignmentId === assignmentId);
     if (booth) {
       return (
-        <BoothForest>
+        <BoothForest courseCode={booth.courseCode}>
           {header}
           <div role="status" aria-label="Opening the booth" className="pt-1">
             <BoothCamp courseCode={booth.courseCode} isSolved={booth.isSolved} />
@@ -205,7 +201,7 @@ export default function QuestionDetailPage() {
         icon="lock"
         title="Can't open this booth"
         actions={
-          <QuestLink href="/play" kind={backKind} className="btn3d btn3d-gold w-full">
+          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold w-full">
             Back to quest map
           </QuestLink>
         }
@@ -239,7 +235,7 @@ export default function QuestionDetailPage() {
   const theme = getBoothTheme(detail.courseCode);
 
   return (
-    <BoothForest>
+    <BoothForest courseCode={detail.courseCode}>
       {header}
       {celebrate ? <Confetti /> : null}
 
@@ -354,7 +350,7 @@ export default function QuestionDetailPage() {
         </div>
 
         {detail.isSolved ? (
-          <QuestLink href="/play" kind={backKind} className="btn3d btn3d-gold btn-shine w-full text-lg">
+          <QuestLink href="/play" kind="back" className="btn3d btn3d-gold btn-shine w-full text-lg">
             Back to quest map
           </QuestLink>
         ) : null}

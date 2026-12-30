@@ -1,8 +1,6 @@
 import type { MouseEvent } from "react";
 import { playEntrance, prepareEntrances } from "@/components/player/entrances";
-import { prepareFilm } from "@/components/player/entrances/film";
 import { isOpening } from "@/components/quest/camp-flight";
-import { CAMP_MODELS, prepareCampModel } from "@/components/quest/camp-model";
 import type { ClayIconName } from "@/components/quest/ClayIcons";
 
 /* What happens when the player taps a camp */
@@ -30,15 +28,16 @@ export function openCamp(event: MouseEvent<HTMLAnchorElement>, { icon }: { icon:
   return true;
 }
 
-const PREPARE_AFTER_MS = 1200;
-const PREPARE_EVERY_MS = 150;
+const PREPARE_AFTER_MS = 2500;
 
-/** Builds the 3D models one by one while nothing else is going on, so a tap doesn't have to wait. Returns its cleanup. */
-export function prepareCamps(): () => void {
+/** Loads the entrances while nothing else is going on, the ones of these camps first to last. Returns its cleanup. */
+export function prepareCamps(icons: ClayIconName[]): () => void {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => undefined;
-  // Takes the longest to load, so it goes first.
-  void prepareFilm();
-  const timers = CAMP_MODELS.map((icon, i) => window.setTimeout(() => prepareCampModel(icon), PREPARE_AFTER_MS + i * PREPARE_EVERY_MS));
-  timers.push(window.setTimeout(prepareEntrances, PREPARE_AFTER_MS + timers.length * PREPARE_EVERY_MS));
-  return () => timers.forEach((timer) => window.clearTimeout(timer));
+  let isOver = false;
+  // What didn't load is tried again at the tap.
+  const timer = window.setTimeout(() => void prepareEntrances(icons, () => isOver).catch(() => undefined), PREPARE_AFTER_MS);
+  return () => {
+    isOver = true;
+    window.clearTimeout(timer);
+  };
 }

@@ -1,14 +1,11 @@
-import { H, W } from "@/components/player/entrances/kit";
-import { SPARE } from "@/components/player/entrances/rocket";
+import type { FilmName } from "@/components/player/entrances/kit";
 
 /*
- * The rocket's smoke and fire. It is far too much to work out on a phone, so it was painted ahead of time and is played
- * as a film. Films can't be see-through everywhere, so each frame holds two pictures: the colours on the left, and at
- * half the size on the right how solid they are.
+ * The rocket's smoke and fire, the sheep's wool, the fox's light bulb, the hedgehog's padlock, and the
+ * squirrel's pit. They are far too much to work out on a phone, so they were painted ahead of time and are played as films. Films can't be see-through everywhere, so each frame holds two pictures: the
+ * colours on the left, and at half the size on the right how solid they are.
  */
-const FILE = "/camps/rocket-smoke.mp4";
-/** The moment of the scene at which the film starts, in seconds */
-const FROM = 0.2;
+const FILES: Record<FilmName, string> = { smoke: "/camps/rocket-smoke.mp4?2", cotton: "/forest/cotton.mp4", bulb: "/forest/bulb-clean.mp4", vault: "/forest/lock.mp4", pit: "/forest/dive.mp4?4" };
 const SIZE = { width: 800, height: 1728 };
 
 const VERTEX = "attribute vec2 p; varying vec2 at; void main() { at = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }";
@@ -28,27 +25,34 @@ export interface Film {
   canvas: HTMLCanvasElement;
   /** Allows it to play, which works best during a tap. */
   unlock: () => void;
-  play: () => void;
+  /** Starts it, at this second. 1 is its normal speed. */
+  play: (speed: number, from?: number) => void;
+  /** Whether any of it is on the canvas */
+  isShowing: () => boolean;
+  setSpeed: (speed: number) => void;
   pause: () => void;
+  /** Goes on after a pause. */
   resume: () => void;
-  /** Shows the newest frame, and returns its moment in the scene. Null once the film is over. */
+  /** Shows the newest frame, and returns how many seconds in it is. Null once the film is over. */
   show: () => number | null;
   /** It never got going, for example to save the battery. */
   isBroken: () => boolean;
   /** The phone took its drawing away. */
   isLost: () => boolean;
-  place: (unit: number, left: number, top: number, x: number, y: number) => void;
   rewind: () => void;
 }
 
-let film: Film | null = null;
-let isLoading = false;
+/** Browsers refuse to play slower or faster than this. */
+const allowed = (speed: number) => Math.min(4, Math.max(0.07, speed));
+
+const films: Partial<Record<FilmName, Film>> = {};
+const loading = new Set<FilmName>();
 
 function createFilm(video: HTMLVideoElement): Film | null {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE.width;
   canvas.height = SIZE.height;
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -97,15 +101,20 @@ function createFilm(video: HTMLVideoElement): Film | null {
         () => (isBroken = true)
       );
     },
-    play() {
+    play(speed, from = 0) {
       isPlaying = true;
-      video.currentTime = 0;
+      video.currentTime = from < 0.05 ? 0 : from;
+      video.playbackRate = allowed(speed);
       exact = null;
       video.play().catch(() => (isBroken = true));
     },
     pause() {
       isPlaying = false;
       video.pause();
+    },
+    setSpeed(speed) {
+      const next = allowed(speed);
+      if (Math.abs(video.playbackRate - next) > 0.01) video.playbackRate = next;
     },
     resume() {
       isPlaying = true;
@@ -122,14 +131,11 @@ function createFilm(video: HTMLVideoElement): Film | null {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
-      return FROM + now;
+      return now;
     },
+    isShowing: () => shown > 0,
     isBroken: () => isBroken || gl.isContextLost(),
     isLost: () => gl.isContextLost(),
-    place(unit, left, top, x, y) {
-      Object.assign(canvas.style, { width: `${(W + 2 * SPARE) * unit}px`, height: `${(H + 2 * SPARE) * unit}px` });
-      canvas.style.transform = `translate3d(${left + (x - SPARE) * unit}px, ${top + (y - SPARE) * unit}px, 0)`;
-    },
     rewind() {
       isPlaying = false;
       video.pause();
@@ -140,27 +146,31 @@ function createFilm(video: HTMLVideoElement): Film | null {
   };
 }
 
-/** Gets the film ready ahead of time, so it starts without a wait. */
-export async function prepareFilm() {
-  if (film || isLoading) return;
-  isLoading = true;
+/** Gets a film ready ahead of time, so it starts without a wait. */
+export async function prepareFilm(name: FilmName) {
+  if (getFilm(name) || loading.has(name)) return;
+  loading.add(name);
   try {
-    const answer = await fetch(FILE);
+    const answer = await fetch(FILES[name]);
     if (!answer.ok) return;
     const video = document.createElement("video");
     Object.assign(video, { muted: true, playsInline: true, preload: "auto", src: URL.createObjectURL(await answer.blob()) });
     video.setAttribute("playsinline", "");
-    video.addEventListener("loadeddata", () => (film ??= createFilm(video)), { once: true });
-    video.load();
+    await new Promise((resolve, reject) => {
+      video.addEventListener("loadeddata", resolve, { once: true });
+      video.addEventListener("error", reject, { once: true });
+      video.load();
+    });
+    films[name] = createFilm(video) ?? undefined;
   } catch {
     // The next tap tries again.
   } finally {
-    isLoading = false;
+    loading.delete(name);
   }
 }
 
 /** Null while it isn't ready */
-export function getFilm(): Film | null {
-  if (film?.isLost()) film = null;
-  return film;
+export function getFilm(name: FilmName): Film | null {
+  if (films[name]?.isLost()) delete films[name];
+  return films[name] ?? null;
 }

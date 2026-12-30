@@ -26,9 +26,9 @@ export function keepBackdrop(): Backdrop | null {
     page.classList.replace("dq-stage", "dq-backdrop");
     page.setAttribute("aria-hidden", "true");
     page.style.top = `${-scrollY}px`;
-    // The bar at the top sticks to the screen.
+    // The bar at the top was stuck to the screen. From here on it stays at that spot of the page.
     const bar = page.querySelector("header");
-    if (bar && scrollY) bar.style.transform = `translateY(${scrollY}px)`;
+    if (bar && scrollY) Object.assign(bar.style, { position: "relative", top: `${scrollY}px` });
     return child;
   };
   return {
@@ -41,7 +41,7 @@ export function keepBackdrop(): Backdrop | null {
         return;
       }
       page.getAnimations().forEach((animation) => animation.cancel());
-      page.style.removeProperty("transform-origin");
+      for (const property of ["transform-origin", "clip-path", "pointer-events", "will-change"]) page.style.removeProperty(property);
     },
   };
 }

@@ -1,47 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { preload } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import { getAnimal } from "@/components/player/crew/crew";
+import { CrewAnimal } from "@/components/player/crew/CrewAnimal";
 import { ClayIcon, type ClayIconName } from "@/components/quest/ClayIcons";
 
-/*
- * The booth's character at its camp, moving in its own way. The moving part is always a separate
- * element, so the browser slides a finished picture around instead of redrawing it.
- */
-
 const SIZE = 124;
-const COIN_VIEWS = "/camps/coin-flip.webp";
-
-function Layer({ name, layer, className = "" }: { name: ClayIconName; layer: "still" | "moving"; className?: string }) {
-  return (
-    <span className={`absolute inset-0 block ${className}`}>
-      <ClayIcon name={name} size={SIZE} layer={layer} />
-    </span>
-  );
-}
-
-/** The top coin. Its picture holds 36 views of the 3D coin through half a turn, which looks the same as the other half. */
-function TossedCoin() {
-  return (
-    <span className="dq-coin absolute inset-0 block">
-      {/* The part of the icon that the views were taken of */}
-      <span
-        className="dq-coin-views absolute block bg-[length:1800%_200%]"
-        style={{ left: "32.19%", top: "18.59%", width: "56.25%", height: "56.25%", backgroundImage: `url(${COIN_VIEWS})` }}
-      />
-    </span>
-  );
-}
-
-function Sparkle({ x, y, size, delay }: { x: number; y: number; size: number; delay: number }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className="dq-twinkle absolute"
-      style={{ left: x, top: y, width: size, height: size, "--delay": `${delay}s` } as CSSProperties}
-    >
-      <path d="M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z" fill="#fffbe0" />
-    </svg>
-  );
-}
 
 /** Whether an element is at least partly on screen, and whether all of it is. */
 export function useOnScreen<T extends Element>() {
@@ -59,49 +21,10 @@ export function useOnScreen<T extends Element>() {
   return { ref, ...state };
 }
 
-/** Moves only while isActive, so camps that are scrolled away cost nothing. */
+/** Who lives at the camp: an animal, or just the icon of a booth without one. Moves only while isActive. */
 export function CampCharacter({ name, isActive }: { name: ClayIconName; isActive: boolean }) {
-  // Ready before the camp comes into view, or its coin would be missing at first
-  if (name === "coins") preload(COIN_VIEWS, { as: "image" });
-  if (!isActive) return <ClayIcon name={name} size={SIZE} />;
-  const still = <Layer name={name} layer="still" />;
-  const moving = (className: string) => <Layer name={name} layer="moving" className={className} />;
-  return (
-    <span className="relative block" style={{ width: SIZE, height: SIZE }}>
-      {name === "robot" ? (
-        <>
-          {still}
-          <span className="dq-look absolute inset-0 block">{moving("dq-blink")}</span>
-        </>
-      ) : name === "compass" ? (
-        <>
-          {still}
-          {moving("dq-needle")}
-        </>
-      ) : name === "coins" ? (
-        <>
-          {still}
-          <TossedCoin />
-          <Sparkle x={98} y={20} size={18} delay={0} />
-          <Sparkle x={14} y={52} size={14} delay={-1.6} />
-          <Sparkle x={48} y={14} size={12} delay={-3} />
-        </>
-      ) : name === "rocket" ? (
-        <>
-          <span className="dq-puff left-[44px]" />
-          <span className="dq-puff left-[58px] [animation-delay:-0.7s]" />
-          <span className="dq-hover absolute inset-0 block">
-            {moving("dq-thrust")}
-            {still}
-          </span>
-        </>
-      ) : name === "cloud" ? (
-        <span className="dq-drift absolute inset-0 block">{still}</span>
-      ) : (
-        still
-      )}
-    </span>
-  );
+  const animal = getAnimal(name);
+  return animal ? <CrewAnimal name={animal} size={SIZE} isStill={!isActive} /> : <ClayIcon name={name} size={SIZE} />;
 }
 
 /** Security camera on the light pole at the Cyber camp, sweeping from side to side. */

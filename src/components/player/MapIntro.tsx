@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { OwlEntrance } from "@/components/player/OwlEntrance";
+import { IntroOwl, type IntroStage } from "@/components/player/IntroOwl";
 import { ClayIcon } from "@/components/quest/ClayIcons";
 import { formatClockTime } from "@/components/ui/format";
 import type { QuestStateDTO } from "@/types/api";
@@ -76,17 +76,28 @@ export function MapIntro({
   const nextRef = useRef<HTMLButtonElement | null>(null);
   const owlSlotRef = useRef<HTMLSpanElement | null>(null);
   const [step, setStep] = useState(0);
-  /** The owl flies in, dives to the card as it opens, and is then part of it. */
-  const [hasGreeted] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [entrance, setEntrance] = useState<"flying" | "diving" | "done">(hasGreeted ? "flying" : "done");
-  const isFlying = entrance === "flying";
-  const openCard = useCallback(() => setEntrance("diving"), []);
-  const land = useCallback(() => setEntrance("done"), []);
+  /** The owl flies in, says hello, takes its place on the card, and flies to the map at the end. */
+  const [hasOwl] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [stage, setStage] = useState<IntroStage>(hasOwl ? "hello" : "tour");
+  const isFlying = stage === "hello";
+  const isLeaving = stage === "leaving";
+  const openCard = useCallback(() => setStage((now) => (now === "hello" ? "tour" : now)), []);
+  /** The page as it was before the tour. Short phones are scrolled down to the finish button. */
+  const scrolledRef = useRef(0);
+  const leave = () => {
+    if (!hasOwl) {
+      onClose();
+      return;
+    }
+    window.scrollTo({ top: scrolledRef.current, behavior: "instant" as ScrollBehavior });
+    onFlipCard(false);
+    setStage("leaving");
+  };
 
   const steps: { target: string; title: string; text: string; isCardFlipped?: boolean }[] = [
     {
       target: "camp",
-      title: hasGreeted ? "This is your map" : `Hi ${nickname}, I'm your guide!`,
+      title: hasOwl ? "This is your map" : `Hi ${nickname}, I'm your guide!`,
       text: "Every camp on this map is a real booth. Go to the booth, then tap its camp to answer a question. Visit them in any order.",
     },
     {
@@ -129,12 +140,11 @@ export function MapIntro({
     // A modal blocks taps on the page, but not scrolling it.
     const root = document.documentElement;
     const overflow = root.style.overflow;
-    const scrollY = window.scrollY;
+    scrolledRef.current = window.scrollY;
     root.style.overflow = "hidden";
     return () => {
       root.style.overflow = overflow;
-      // Short phones were scrolled down to the finish button.
-      window.scrollTo({ top: scrollY, behavior: "instant" as ScrollBehavior });
+      window.scrollTo({ top: scrolledRef.current, behavior: "instant" as ScrollBehavior });
     };
   }, []);
 
@@ -182,22 +192,22 @@ export function MapIntro({
       aria-describedby="map-intro-text"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        leave();
       }}
       onClickCapture={(event) => {
         // Any tap or key skips the entrance.
-        if (!isFlying) return;
+        if (!isFlying && !isLeaving) return;
         event.stopPropagation();
-        land();
+        if (isFlying) openCard();
       }}
-      className="dq-intro fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none touch-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
+      className={`dq-intro ${isLeaving ? "dq-intro-over" : ""} fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none touch-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent`}
     >
       <div ref={veilRef} aria-hidden="true" className={`dq-intro-veil ${isFlying ? "dq-intro-veil-closed" : ""}`} />
-      <div ref={cardRef} className="absolute inset-x-0 mx-auto w-full max-w-md px-4">
+      <div ref={cardRef} className="dq-intro-box absolute inset-x-0 mx-auto w-full max-w-md px-4">
         <div className={`clay p-4 ${isFlying ? "opacity-0" : "dq-intro-card"}`}>
           <div key={step} className="dq-intro-step flex items-start gap-3" aria-live="polite">
-            <span ref={owlSlotRef} className={`shrink-0 ${entrance === "done" ? "" : "invisible"}`}>
-              <ClayIcon name="owl" size={56} />
+            <span ref={owlSlotRef} className="h-16 w-16 shrink-0">
+              {hasOwl ? null : <ClayIcon name="owl" size={64} />}
             </span>
             <div className="min-w-0">
               <h2 id="map-intro-title" className="break-words text-xl font-semibold leading-tight text-ink">
@@ -216,14 +226,14 @@ export function MapIntro({
               ))}
             </span>
             {isLast ? null : (
-              <button type="button" onClick={onClose} className="btn3d btn3d-ghost px-5">
+              <button type="button" onClick={leave} className="btn3d btn3d-ghost px-5">
                 Skip
               </button>
             )}
             <button
               type="button"
               ref={nextRef}
-              onClick={() => (isLast ? onClose() : setStep(step + 1))}
+              onClick={() => (isLast ? leave() : setStep(step + 1))}
               className="btn3d btn3d-gold min-w-28 px-6"
             >
               {isLast ? "Let's go!" : "Next"}
@@ -231,7 +241,7 @@ export function MapIntro({
           </div>
         </div>
       </div>
-      {entrance === "done" ? null : <OwlEntrance nickname={nickname} slotRef={owlSlotRef} onDive={openCard} onLanded={land} />}
+      {hasOwl ? <IntroOwl nickname={nickname} stage={stage} step={step} slotRef={owlSlotRef} onGreeted={openCard} onHome={onClose} /> : null}
     </dialog>
   );
 }

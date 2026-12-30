@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { CrewAnimal } from "@/components/player/crew/CrewAnimal";
 
 /**
  * Hand-built "clay" 3D objects as inline SVG: soft radial shading, a blurred
@@ -99,9 +100,8 @@ export function Gloss({ id, cx, cy, rx, ry, rot = -25, o = 0.6 }: { id: string; 
 }
 
 /**
- * The camp icons are pictures of the 3D models in camp-model.ts, so an icon looks the same before,
- * during and after its 3D move. After changing a model, take its pictures again: facing the player,
- * cropped to the 64 units of the drawing.
+ * Pictures of the 3D camp icons, facing the player and cropped to the 64 units of the drawing.
+ * The camps themselves show animals instead (see components/player/crew).
  */
 const CAMP_PICTURES: Partial<Record<ClayIconName, { still: string; moving?: string }>> = {
   robot: { still: "/camps/robot.webp", moving: "/camps/robot-eyes.webp" },
@@ -112,6 +112,18 @@ const CAMP_PICTURES: Partial<Record<ClayIconName, { still: string; moving?: stri
   rocket: { still: "/camps/rocket.webp" },
   gem: { still: "/camps/gem.webp" },
 };
+
+/** Smaller than this the owl doesn't move, because nobody would see it. */
+const OWL_MOVES_FROM = 44;
+
+/** The guide is the same 3D owl as on the map. */
+function OwlIcon({ size, className = "", title }: { size: number; className?: string; title?: string }) {
+  return (
+    <span className={`relative block shrink-0 ${className}`} style={{ width: size, height: size }} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+      <CrewAnimal name="owl" size={size} isStill={size < OWL_MOVES_FROM} />
+    </span>
+  );
+}
 
 export function ClayIcon({
   name,
@@ -134,6 +146,7 @@ export function ClayIcon({
   const ids = { soft: id("s"), ground: id("g") };
   const u = (suffix: string) => `url(#${id(suffix)})`;
 
+  if (name === "owl") return <OwlIcon size={size} className={className} title={title} />;
   const pictures = CAMP_PICTURES[name];
   if (pictures) {
     // The cloud and the rocket float above the ground once they move.
@@ -210,29 +223,6 @@ export function ClayIcon({
           <rect x="27.5" y="27" width="9" height="11" rx="3" fill={u("b")} />
           <circle cx="32" cy="32" r="1.6" fill="#6e3612" />
           <Gloss id={ids.soft} cx={21} cy={18} rx={6} ry={2.2} rot={-20} />
-        </Frame>
-      );
-
-    case "owl":
-      return (
-        <Frame size={size} className={className} title={title} ids={ids}>
-          <defs>
-            <Body id={id("a")} shade={{ light: "#c4d0ff", base: "#5d78ff", dark: "#2536a8" }} />
-            <Body id={id("b")} shade={{ light: "#ffffff", base: "#e9eeff", dark: "#aab8e6" }} />
-            <Body id={id("c")} shade={{ light: "#fff3b0", base: "#ffc83a", dark: "#c47700" }} />
-          </defs>
-          <path d="M12.5 27 16.6 8.4Q17.4 5.6 19.6 7.4L29 15.5zM51.5 27 47.4 8.4Q46.6 5.6 44.4 7.4L35 15.5z" fill={u("a")} />
-          <ellipse cx="32" cy="34" rx="21" ry="21" fill={u("a")} />
-          <ellipse cx="32" cy="42" rx="12" ry="11" fill="#8fa3ff" opacity="0.55" />
-          <circle cx="23.5" cy="29" r="8.2" fill={u("b")} />
-          <circle cx="40.5" cy="29" r="8.2" fill={u("b")} />
-          <circle cx="24.5" cy="29.5" r="4" fill="#0b1638" />
-          <circle cx="39.5" cy="29.5" r="4" fill="#0b1638" />
-          <circle cx="25.8" cy="28" r="1.4" fill="#fff" />
-          <circle cx="40.8" cy="28" r="1.4" fill="#fff" />
-          <path d="M29 36h6l-3 5z" fill={u("c")} />
-          <path d="M22 51c3 2.5 6 3 10 3s7-.5 10-3" fill="none" stroke={u("c")} strokeWidth="3" strokeLinecap="round" />
-          <Gloss id={ids.soft} cx={22} cy={17} rx={6} ry={2.3} rot={-25} o={0.55} />
         </Frame>
       );
 

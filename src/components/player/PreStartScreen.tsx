@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { Lock, MapPin, Play } from "lucide-react";
-import { ClayIcon } from "@/components/quest/ClayIcons";
+import { GreetingOwl } from "@/components/player/GreetingOwl";
 import { Notice, RingProgress, rise } from "@/components/quest/QuestUi";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatClockTime, formatDurationMinutesLabel } from "@/components/ui/format";
@@ -49,17 +49,15 @@ export function PreStartScreen({
   return (
     <div className="relative mx-auto flex h-dvh max-w-md flex-col overflow-hidden px-4 pt-[max(env(safe-area-inset-top),12px)]">
       {/*
-        Exactly one screen: the owl and gaps shrink on short phones. Only a tiny screen that also has a
+        Exactly one screen: the owl gets all the space that is left. Only a tiny screen that also has a
         warning to show can scroll, and then just this middle part, so the button never leaves.
       */}
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col justify-evenly gap-3 overflow-y-auto [@media(max-height:619px)]:gap-2 px-4 py-1 [scrollbar-width:none]">
-        <section className="flex flex-col items-center text-center">
-          <div className={`dq-drop ${hasWarning ? "[@media(max-height:619px)]:hidden" : ""}`} style={rise(1)}>
-            <div className="dq-float [&>svg]:h-[clamp(60px,14dvh,124px)] [&>svg]:w-auto" style={{ "--fd": "4.4s", "--r": "-3deg" } as CSSProperties}>
-              <ClayIcon name="owl" size={118} />
-            </div>
-          </div>
-          <h1 className="dq-rise mt-1 line-clamp-2 text-[clamp(26px,4.4dvh,34px)] font-bold leading-tight text-ink" style={rise(2)}>
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto [@media(max-height:619px)]:gap-2 px-4 pb-1 pt-1 [scrollbar-width:none]">
+        <div className={`dq-drop flex max-h-[340px] min-h-[84px] flex-1 basis-0 justify-center ${hasWarning ? "[@media(max-height:619px)]:hidden" : ""}`} style={rise(1)}>
+          <GreetingOwl />
+        </div>
+        <section className="flex shrink-0 flex-col items-center text-center">
+          <h1 className="dq-rise line-clamp-2 text-[clamp(26px,4.4dvh,34px)] font-bold leading-tight text-ink" style={rise(2)}>
             Ready, {player.nickname}?
           </h1>
           <p className="dq-rise mt-1 max-w-[19rem] text-[15px] font-semibold text-ink-soft" style={rise(3)}>
@@ -68,7 +66,7 @@ export function PreStartScreen({
         </section>
 
         {hasWarning ? (
-          <div className="space-y-3">
+          <div className="shrink-0 space-y-3">
             {liveStartWarningLevel === "soon" ? (
               <Notice tone="warn" title={`Start soon to get the full ${session.playerDurationMinutes} minutes`}>
                 Start before <span className="dq-num font-bold">{formatClockTime(timerMeta.latestFullRunStartAt)}</span> so
@@ -98,7 +96,7 @@ export function PreStartScreen({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-[1fr_auto] gap-3">
+        <div className="grid shrink-0 grid-cols-[1fr_auto] gap-3">
           <section className="clay glow-gold dq-rise flex flex-col justify-center p-4" style={rise(4)}>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-gold-soft">Your player ID</p>
             <p className="dq-num mt-0.5 text-[clamp(36px,12.4vw,48px)] font-bold leading-none text-gold drop-shadow-[0_3px_0_rgba(120,60,0,0.6)]">
@@ -120,7 +118,7 @@ export function PreStartScreen({
           </section>
         </div>
 
-        <section className="clay dq-rise flex items-center gap-3 p-3.5" style={rise(6)}>
+        <section className="clay dq-rise flex shrink-0 items-center gap-3 p-3.5" style={rise(6)}>
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-coral/20 shadow-[inset_0_2px_6px_rgba(0,0,0,0.4)]">
             <MapPin className="h-6 w-6 text-coral" aria-hidden="true" />
           </span>
@@ -138,17 +136,10 @@ export function PreStartScreen({
             </p>
           </div>
         </section>
-
-        {hasWarning ? null : (
-          <section className="clay-inset dq-rise flex items-center gap-3 px-4 py-3 [@media(max-height:689px)]:hidden" style={rise(7)}>
-            <Lock className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
-            <p className="text-sm font-bold text-ink-soft">Booth clues stay locked until you start.</p>
-          </section>
-        )}
       </div>
 
       <div className="shrink-0 pb-[max(env(safe-area-inset-bottom),18px)] pt-3 [@media(max-height:619px)]:pt-2">
-        <div className="dq-rise relative" style={rise(8)}>
+        <div className="dq-rise relative" style={rise(7)}>
           {isBlocked ? null : (
             <span aria-hidden="true" className="dq-pulse pointer-events-none absolute inset-0 rounded-[26px]" />
           )}

@@ -44,8 +44,8 @@ function Row({
           <CampGround courseCode={assignment.courseCode} accent={theme.accent} isMirrored={false} />
           <Campfire x={196} y={122} isLit={isSolved || isNext} isActive={isNext} />
           {isNext ? <span aria-hidden="true" className="dq-spotlight" /> : null}
-          <span data-camp-character className={`absolute left-1/2 top-0 -ml-[62px] ${status === "excluded" ? "opacity-60 grayscale" : ""}`}>
-            <CampCharacter name={theme.icon} isActive={isNext} />
+          <span data-camp-character data-booth-node={assignment.assignmentId} className={`absolute left-1/2 top-0 -ml-[62px] ${status === "excluded" ? "opacity-60 grayscale" : ""}`}>
+            <CampCharacter name={theme.icon} isActive />
           </span>
         </span>
       </CampScene>

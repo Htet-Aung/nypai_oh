@@ -1,48 +1,76 @@
-import { dropAt, N } from "@/components/player/entrances/coins";
-import { LAND } from "@/components/player/entrances/rocket";
+import type { AnimalName } from "@/components/player/crew/crew";
+import { BREAKS, ENTERS, FALLS, LEAVES } from "@/components/player/entrances/pit";
+import { GONE, IGNITES, JUMPS, LANDS, LIFTS } from "@/components/player/entrances/launch";
+import { BURNS, BURNS_MS, fromMapTime, GUST, LETS_GO, RETURNS, SLAPS } from "@/components/player/entrances/trail";
+import { LOCK } from "@/components/player/entrances/vault";
+import { BURSTS, LANDS as DROPS } from "@/components/player/entrances/wool";
 import { vibrate } from "@/components/quest/vibrate";
-import type { ClayIconName } from "@/components/quest/ClayIcons";
 
 /*
  * What the entrances feel like: the phone shakes along with what happens on screen.
  */
 
-/** Bursts and breaks in milliseconds. It starts at a moment of the scene, in seconds, and replaces the one before. */
+/** Bursts and breaks in milliseconds. It starts at a moment of the scene and replaces the one before. */
 type Cue = [at: number, ...pattern: number[]];
 
 /** The same burst over and over, for about this long */
 const bursts = (ms: number, on: number, off: number) => Array.from({ length: Math.round(ms / (on + off)) }, () => [on, off]).flat();
+/** Bursts that get longer and closer together, for about this long */
+const growing = (ms: number) => {
+  const pattern: number[] = [];
+  for (let at = 0; at < ms; ) {
+    const k = at / ms;
+    const pair = [Math.round(16 + 26 * k), Math.round(84 - 66 * k)];
+    pattern.push(...pair);
+    at += pair[0] + pair[1];
+  }
+  return pattern;
+};
 /** The same burst at even moments */
 const every = (from: number, gap: number, count: number, ...pattern: number[]) => Array.from({ length: count }, (_, i): Cue => [from + i * gap, ...pattern]);
 
-const CUES: Partial<Record<ClayIconName, Cue[]>> = {
-  // A coin is tossed and paid, and then every block comes down with one heavy blow. The chain turns to gold link by link.
-  coins: [[0.1, 15], [0.5, 25], ...every(dropAt(0), dropAt(1) - dropAt(0), N, 130), ...every(2.24, 0.09, 4, 18), [2.6, ...bursts(450, 16, 34)], [3.48, 30, 40, 45]],
-  // An alarm, the doors slam shut, the lock turns, the scan passes, and the doors grind open.
-  shield: [[0.15, 70, 60, 70, 60, 70], [0.8, 240], [1.18, 15, 65, 15, 65, 15, 65, 15, 65, 35], [1.95, 25, 45, 60], [2.1, 15, 45, 15, 45, 15], [2.35, ...bursts(680, 26, 18)], [3.28, 35]],
-  // A heartbeat while the network grows, a spark for each signal that runs through it, and a dive into it.
-  robot: [[0.6, 40, 80, 25], [1.02, 40, 80, 25], ...every(1.35, 0.24, 4, 18, 28, 18, 28, 45), [2.35, 15, 65, 20, 55, 26, 44, 34, 34, 44, 24, 60, 14, 90], [3.12, 30]],
-  // The bits stream up faster and faster, the cloud bursts, and they rain down again.
-  cloud: [[0.4, ...bursts(450, 15, 60)], [0.85, ...bursts(450, 17, 38)], [1.3, ...bursts(450, 22, 20)], [1.8, 200], [2.2, ...bursts(400, 18, 32)], [2.6, ...bursts(500, 15, 70)], [3.15, 35]],
-  // The map rolls open, footsteps follow the path, two strokes draw the X, and the paper crackles as it burns.
-  compass: [
-    [0.35, ...bursts(420, 15, 20)],
-    ...every(0.95, 0.24, 8, 22),
-    [2.97, 90],
-    [3.17, 150],
-    [3.5, 15, 70, 25, 40, 15, 95, 30, 55, 15, 35, 20, 80, 35, 45, 15, 60, 25],
-    [4.3, ...bursts(300, 20, 40), ...bursts(320, 35, 20)],
-    [5.25, 35],
+const CUES: Record<AnimalName, Cue[]> = {
+  // The bulb lights up and overheats. It cracks three times and explodes, and the glass rains down.
+  fox: [[60, 25], [640, ...bursts(240, 12, 48)], [900, 45, 30, ...bursts(150, 16, 26)], [1200, 60, 25, ...bursts(110, 20, 18)], [1410, ...bursts(200, 34, 10)], [1640, 300, 40, 30, 60, 20, 80, 15, 110, 12]],
+  // The toss, the dive into the keyhole, every pin that clicks up, the steel balls that roll in, and the way out.
+  hedgehog: [
+    [LOCK.leaves, 30],
+    [LOCK.dives, ...bursts(560, 8, 34)],
+    [LOCK.enters, 60],
+    ...LOCK.pins.map((at): Cue => [at, 26, 16, 12]),
+    [LOCK.turns, ...bursts(400, 14, 22)],
+    [LOCK.opens, 110],
+    [LOCK.out, ...bursts(240, 20, 24)],
   ],
-  // The engine starts, the rocket goes by, its smoke spreads, and it lands.
-  rocket: [[0, ...bursts(650, 28, 32)], [0.65, ...bursts(1450, 62, 14)], [2.1, ...bursts(420, 34, 36), ...bursts(420, 16, 54)], [LAND[1], 80]],
+  // It pushes off and thumps into the dirt, which crumbles. The fall gets faster and faster, with a moment of nothing
+  // before the camera smashes through the bottom, and the last lumps drop.
+  squirrel: [
+    [LEAVES, 28],
+    [ENTERS, 70, 35, 30, 45, 22, 60, 16],
+    [FALLS, ...growing(BREAKS - FALLS - 90)],
+    [BREAKS, 240, 35, 60, 40, 42, 55, 32, 75, 24, 100, 18],
+  ],
+  // It holds its breath, bursts, its wool blows away, and it drops onto the question page.
+  sheep: [[900, ...bursts(430, 16, 30)], [BURSTS, 220], [1600, ...bursts(500, 15, 60)], [DROPS, 90, 60, 25]],
+  // The wind takes the map, brings it back, and slaps it onto the screen. Footsteps follow the path, two strokes draw the X, and it burns.
+  bear: [
+    [GUST, ...bursts(300, 8, 40)],
+    [LETS_GO, 35],
+    [RETURNS, ...bursts(480, 8, 36)],
+    [SLAPS, 180],
+    ...every(fromMapTime(0.95), 214, 8, 22),
+    [fromMapTime(2.97), 90],
+    [fromMapTime(3.17), 150],
+    [BURNS, ...bursts(BURNS_MS * 0.8, 9, 34)],
+  ],
+  // The rabbit jumps, its engine starts, it blasts off, its smoke spreads, and it lands.
+  rabbit: [[JUMPS, 20], [IGNITES, ...bursts(460, 28, 32)], [LIFTS, ...bursts(1300, 62, 14)], [GONE, ...bursts(420, 34, 36), ...bursts(180, 16, 54)], [LANDS, 90]],
 };
 
-/** At the tap. The rocket makes the ground tremble until it is ready. */
-export const rumbleAtTap = (icon: ClayIconName) => vibrate(icon === "rocket" ? bursts(2600, 22, 38) : [18]);
+export const rumbleAtTap = () => vibrate([18]);
 
 /** Plays what belongs to the part of the scene between two frames. */
-export function rumbleBetween(icon: ClayIconName, before: number, now: number) {
-  const cue = CUES[icon]?.findLast(([at]) => at >= before && at < now);
+export function rumbleBetween(name: AnimalName, before: number, now: number) {
+  const cue = CUES[name].findLast(([at]) => at >= before && at < now);
   if (cue) vibrate(cue.slice(1));
 }

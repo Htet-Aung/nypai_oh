@@ -24,6 +24,9 @@ const WIDE_SPOTS: Point[] = [
   { x: 1000, y: 1300 },
 ];
 
+/** A stop on the wide map: 0 is base camp. */
+export const getSpot = (stop: number): Point => WIDE_SPOTS[stop];
+
 /** The trail zigzags between these sides (% of the map width). */
 const LEFT_X = 34;
 const RIGHT_X = 66;
@@ -87,7 +90,7 @@ function getCurves(stops: Point[], i: number, width: number): Curve[] {
   ];
 }
 
-/** The path as closely spaced points, for drawing it and planning the owl's walk. */
+/** The path as closely spaced points, for drawing it and planning the owl's flight. */
 function measureTrail(stops: Point[], width: number): Trail {
   const points: Point[] = [stops[0]];
   const distances = [0];
@@ -118,12 +121,29 @@ export interface ForestPlan {
   height: number;
   /** Which side of the cabin door the path arrives on. */
   cabinSide: -1 | 1;
+  /** Which stop each booth is at, with base camp before them and the cabin after. */
+  places: number[];
+  /** On the painted map (see crew/crew.ts) */
+  isPainted: boolean;
   lake: Point | null;
   mountains: Point | null;
 }
 
-/** Everything the map needs to know about where things are, for a window this wide. */
-export function planForest(boothCount: number, windowWidth: number): ForestPlan {
+/** Where the owl waits: to the left of a stop, and a bit in front of it */
+const WAITS = { x: -104, y: 26 };
+
+/** How far the place where the owl waits is from the path, at the stop that is closest to this spot on it */
+export function waitsBeside(trail: Trail, distance: number): Point {
+  const stop = trail.stopDistances.reduce((best, at, i) => (Math.abs(at - distance) < Math.abs(trail.stopDistances[best] - distance) ? i : best), 0);
+  const path = pointOnTrail(trail, trail.stopDistances[stop]);
+  const camp = WIDE_SPOTS[stop];
+  return { x: camp.x + WAITS.x - path.x, y: camp.y + WAITS.y - path.y };
+}
+
+/** Everything the map needs to know about where things are, for a window this wide. `spots` is for the painted map. */
+export function planForest(boothCount: number, windowWidth: number, spots: number[] | null = null): ForestPlan {
+  // The path there is painted through all of its camps, whichever booths a player has and in whatever order.
+  if (spots) return { ...planForest(WIDE_SPOTS.length - 2, windowWidth), places: [0, ...spots, WIDE_SPOTS.length - 1], isPainted: true };
   const wide = isWide(boothCount);
   const width = wide ? Math.max(WIDE_WIDTH, windowWidth) : windowWidth;
   const stops = getStops(boothCount, width);
@@ -135,6 +155,8 @@ export function planForest(boothCount: number, windowWidth: number): ForestPlan 
     cabinSide: wide ? -1 : 1,
     lake: wide && boothCount === 6 ? { x: 990, y: 900 } : null,
     mountains: wide ? { x: 1000, y: 230 } : null,
+    places: stops.map((_, i) => i),
+    isPainted: false,
   };
 }
 
@@ -158,12 +180,13 @@ export function pointOnTrail({ points, distances }: Trail, distance: number): Po
   return { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction };
 }
 
-/** Positions are kept as stops (2.5 is halfway from stop 2 to 3) so they survive a change of width. */
-export function distanceToStop({ stopDistances }: Trail, distance: number): number {
-  const { index, fraction } = locate(stopDistances, distance);
-  return index + fraction;
+/** How far along the trail the closest point to a spot is */
+export function distanceNear({ points, distances }: Trail, { x, y }: Point): number {
+  const away = points.map((p) => Math.hypot(p.x - x, p.y - y));
+  return distances[away.indexOf(Math.min(...away))];
 }
 
+/** Positions are kept as stops (2.5 is halfway from stop 2 to 3) so they survive a change of width. */
 export function stopToDistance({ stopDistances }: Trail, stop: number): number {
   const index = Math.min(Math.floor(stop), stopDistances.length - 2);
   return stopDistances[index] + (stopDistances[index + 1] - stopDistances[index]) * (stop - index);

@@ -1,5 +1,7 @@
-import { CAMP_VIEW } from "@/components/quest/camp-model";
-import type { Solid } from "@/components/quest/solid";
+import type { Look } from "@/components/player/crew/body";
+import type { Shots } from "@/components/player/crew/sprites";
+import { clamp, easeOut, lerp, painted, random, smooth, TAU } from "@/components/player/crew/math";
+import type { Film } from "@/components/player/entrances/film";
 
 /*
  * Shared by the entrances. Each one is a plain function of time that draws on a see-through layer over the page.
@@ -8,200 +10,245 @@ import type { Solid } from "@/components/quest/solid";
 export const W = 390;
 export const H = 844;
 export type Pen = CanvasRenderingContext2D;
-export type Spot = [x: number, y: number, size: number];
-export interface Cast {
-  model: Solid;
-  /** The colours of the map, for the pixels it breaks into (see pixels.ts) */
-  colors?: string[];
+/** The middle of an animal and its size */
+export interface Spot {
+  x: number;
+  y: number;
+  size: number;
 }
-/** `t` waits while the question is still loading, and `clock` keeps running. In seconds. */
-export type Draw = (g: Pen, c: Cast, t: number, clock: number) => void;
-interface Pose { tip?: number; spin?: number; partSpin?: number; partRoll?: number; partUp?: number; sx?: number; sy?: number; a?: number }
 
-/** Where the icon stands on the question page. Set once that page is there. */
-export const HOME = { x: 195, y: 164, size: 124 };
-/** What index.ts and `page` tell each other */
-export const view = {
-  /** Canvas pixels in a pixel of the screen */
-  ratio: 1,
-  /** From the screen to the stage */
-  toStage: null as DOMMatrix | null,
-  /** How the page under the layer is moved in this frame */
-  page: null as DOMMatrix | null,
-  /** Whether the icon is in this frame */
-  hasModel: false,
-};
+export type Frames = ImageBitmap[];
 
-export const TAU = Math.PI * 2;
-export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-export const inOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-export const out = (t: number) => 1 - (1 - t) ** 3;
-export const into = (t: number) => t ** 3;
-export const back = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
-/** The same random numbers every time */
-export const rnd = (i: number, k = 0) => {
-  const v = Math.sin(i * 127.1 + k * 311.7 + 7.3) * 43758.5453;
-  return v - Math.floor(v);
-};
+/** What a scene can do besides drawing */
+export interface Show {
+  /** Shakes the picture, by this many units at most. The strongest one wins, and it dies down by itself. */
+  shake: (by: number) => void;
+  /** Draws something that is still on the map, so it stays inside the window that the map is seen through. */
+  onMap: (draw: () => void) => void;
+  /** The lowest part of the stage that this screen shows */
+  floor: () => number;
+  /** The camera moves in on the map: `from` on the stage is now in the middle of `to`, this many times as big. */
+  zoomMap: (zoom: Zoom) => void;
+  /** Where the animal belongs on the question page, once that is open */
+  camp: () => Spot;
+  /** The animal as it is on the map */
+  body: Performer;
+}
 
-const pictures = new Map<string, HTMLCanvasElement>();
+/** The tapped animal, which goes on with its act from the map. Times are times of the scene. */
+export interface Performer {
+  /** The moment of its act when the scene began, and the time of the scene then */
+  from: number;
+  starts: number;
+  /** The moment of its act */
+  momentAt: (t: number) => number;
+  /** Draws it, together with everything that belongs to its act. */
+  act: (t: number, at: Spot, look?: Look) => void;
+  shadow: (up: number, at: Spot, down?: number) => void;
+  /** Uses sharper frames, for when the camera comes close. */
+  sharpen: (clips: Record<string, Shots>) => void;
+}
 
-/**
- * A picture that is painted once and then reused, because phones are slow at gradients, shadows and letters.
- * It measures `w` by `h` on the stage, with `sharp` pixels to each unit.
- */
-export function picture(key: string, w: number, h: number, sharp: number, paint: (pen: Pen) => void): HTMLCanvasElement {
-  let done = pictures.get(key);
-  if (!done) {
-    done = document.createElement("canvas");
-    done.width = Math.ceil(w * sharp);
-    done.height = Math.ceil(h * sharp);
-    const pen = done.getContext("2d")!;
-    pen.scale(sharp, sharp);
-    paint(pen);
-    pictures.set(key, done);
+/** A part of its act on the way into the scene. It plays from one moment to another, also backwards, in `ms`. */
+export interface Leg {
+  from: number;
+  to: number;
+  ms: number;
+  /** How fast its act goes at the end. 1 is as fast as always. */
+  speed?: number;
+}
+
+/** The moment of its act `since` milliseconds after it began. It never changes its speed at once, and goes on as always after the last leg. */
+export function follow(now: number, legs: Leg[], since: number): number {
+  let [rest, speed, at] = [since, 1, now];
+  for (const leg of legs) {
+    const ends = leg.speed ?? 1;
+    if (rest < leg.ms) {
+      const k = rest / leg.ms;
+      return (1 + 2 * k) * (1 - k) ** 2 * leg.from + k * (1 - k) ** 2 * leg.ms * speed + k * k * (3 - 2 * k) * leg.to + k * k * (k - 1) * leg.ms * ends;
+    }
+    rest -= leg.ms;
+    [speed, at] = [ends, leg.to];
   }
-  return done;
+  return at + rest * speed;
 }
 
-export function glow(g: Pen, x: number, y: number, r: number, color: string, a: number) {
-  if (a <= 0 || r <= 0) return;
-  const light = picture("glow" + color, 2, 2, 64, (pen) => {
-    const f = pen.createRadialGradient(1, 1, 0, 1, 1, 1);
-    f.addColorStop(0, color + "ff");
-    f.addColorStop(0.35, color + "66");
-    f.addColorStop(1, color + "00");
-    pen.fillStyle = f;
-    pen.fillRect(0, 0, 2, 2);
+export interface Zoom {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  scale: number;
+}
+
+export interface Scene<Cast> {
+  /** All times are in milliseconds. This is when the animal has reached the pose that the scene goes on with. */
+  from: number;
+  ms: number;
+  /** Now the drawing covers the whole screen, and the question takes the place of the map behind it. It waits here for a slow question. */
+  opens: number;
+  /** When the animal on the question page takes over. Without this that is as soon as the page is there. */
+  arrives?: number;
+  /** The moment of its act that it goes on from there. Without this it is still in the same act. */
+  home?: number;
+  /** What it does between the tap and `from`, for any moment of its act that the tap may come at */
+  route?: (now: number) => Leg[];
+  /** The scene begins with the tap at this time, and the animal follows its route meanwhile. */
+  begins?: (now: number) => number;
+  /** Plays along with a film. `pace` maps moments of the scene to seconds of the film. */
+  film?: {
+    name: FilmName;
+    pace: [at: number, second: number][];
+    /** The drawing doesn't have to fit the film exactly, so it moves evenly even if the film doesn't. */
+    isLoose?: boolean;
+  };
+  load: () => Promise<Cast>;
+  /** `at` is where the animal is. */
+  draw: (g: Pen, t: number, cast: Cast, at: Spot, show: Show, film: Film | null) => void;
+}
+export type FilmName = "smoke" | "cotton" | "bulb" | "vault" | "pit";
+
+/** Reads a value off a line through these points. */
+export function between(points: [from: number, to: number][], at: number): number {
+  const next = points.findIndex(([from]) => from >= at);
+  if (next === 0) return points[0][1];
+  if (next < 0) return points[points.length - 1][1];
+  const [[a, from], [b, to]] = [points[next - 1], points[next]];
+  return lerp(from, to, (at - a) / (b - a));
+}
+
+interface Pose {
+  /** Squashes it onto its feet, or stretches it when below zero */
+  squash?: number;
+  lean?: number;
+}
+
+/** An animal that stands on its feet, drawn the same way as on the map and on the question page (see Stage) */
+function stand(g: Pen, picture: CanvasImageSource | undefined, { x, y, size }: Spot, { squash = 0, lean = 0 }: Pose) {
+  // Not open yet (see openLater)
+  if (!picture) return;
+  const wide = size / 0.76;
+  g.save();
+  g.translate(x, y + size * 0.38);
+  g.rotate(lean);
+  g.scale(1 + squash * 0.6, 1 - squash);
+  g.drawImage(picture, -wide / 2, -wide / 2 - size * 0.38, wide, wide);
+  g.restore();
+}
+
+/** One frame of a clip, from 0 at its start to 1 at its end */
+export const animal = (g: Pen, frames: Frames, progress: number, spot: Spot, pose: Pose = {}) => stand(g, frames[Math.round(clamp(progress) * (frames.length - 1))], spot, pose);
+
+/** One frame of a clip that goes round and round */
+export const spinning = (g: Pen, frames: Frames, turns: number, spot: Spot, pose: Pose = {}) => {
+  const { length } = frames;
+  stand(g, frames[((Math.floor(turns * length) % length) + length) % length], spot, pose);
+};
+
+export function picture(g: Pen, image: CanvasImageSource, x: number, y: number, size: number, turn = 0, alpha = 1) {
+  if (alpha <= 0 || size <= 0) return;
+  g.save();
+  g.globalAlpha = Math.min(1, alpha);
+  g.translate(x, y);
+  g.rotate(turn);
+  g.drawImage(image, -size / 2, -size / 2, size, size);
+  g.restore();
+}
+
+/** Soft light in a colour like "#ff9a3c" */
+export function light(g: Pen, x: number, y: number, r: number, color: string, alpha: number) {
+  if (alpha <= 0 || r <= 0) return;
+  const glow = painted(`light ${color}`, 128, (pen) => {
+    const fill = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fill.addColorStop(0, `${color}ff`);
+    fill.addColorStop(0.35, `${color}66`);
+    fill.addColorStop(1, `${color}00`);
+    pen.fillStyle = fill;
+    pen.fillRect(0, 0, 128, 128);
   });
   g.save();
   g.globalCompositeOperation = "lighter";
-  g.globalAlpha *= clamp(a);
-  g.drawImage(light, x - r, y - r, r * 2, r * 2);
+  g.globalAlpha = Math.min(1, alpha);
+  g.drawImage(glow, x - r, y - r, r * 2, r * 2);
   g.restore();
 }
 
-/**
- * Shows the page that is under the layer: cuts a hole over the whole stage, or over the clip that is set.
- * The page moves along with everything the pen is doing at that moment. With `isPath`, the hole is the path that
- * was just drawn, which is a lot faster than a clip with many parts.
- */
-export function page(g: Pen, scale = 1, cx = W / 2, cy = H / 2, isPath = false) {
-  if (!view.toStage) return;
-  view.page = new DOMMatrix()
-    .scale(1 / view.ratio)
-    .multiply(g.getTransform())
-    .translate(cx, cy)
-    .scale(scale)
-    .translate(-cx, -cy)
-    .multiply(view.toStage);
+/** The animal's own shadow, the same one as on the map and on the question page */
+let ownShadow: CanvasImageSource | null = null;
+export const setShadow = (picture: CanvasImageSource) => {
+  ownShadow = picture;
+};
+
+/** `alpha` goes from 0 while it is high up to 1 when it stands. `share` is less than 1 while one shadow fades into another. */
+export function shadow(g: Pen, { x, y, size }: Spot, alpha = 1, shade = ownShadow, share = 1) {
+  if (alpha * share <= 0 || !shade) return;
+  const wide = (size / 0.7) * (0.75 + 0.25 * alpha);
   g.save();
-  g.globalCompositeOperation = "destination-out";
-  g.globalAlpha = 1;
-  g.fillStyle = "#000";
-  if (isPath) g.fill();
-  else {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-  }
+  g.globalAlpha = Math.min(1, alpha) * share;
+  g.drawImage(shade, x - wide / 2, y - wide / 2, wide, wide);
   g.restore();
 }
 
-export function shade(g: Pen, color: string, a: number) {
-  if (a <= 0) return;
-  g.save();
-  g.globalAlpha = clamp(a);
-  g.fillStyle = color;
-  g.fillRect(-30, -30, W + 60, H + 60);
-  g.restore();
+interface Landing {
+  from: number;
+  lands: number;
+  /** Where it ends up */
+  home: Spot;
+  puff: Frames;
+  shake: (by: number) => void;
+  shade?: CanvasImageSource;
+  /** Its shadow while it lies on its belly, and how much of it lies */
+  lying?: { shade?: CanvasImageSource; down: number };
+  /** The campfire, from the middle of an animal of size 1, if the shadow would fall on it */
+  fire?: { x: number; y: number };
 }
 
-export const shake = (g: Pen, t: number, amount: number) => g.translate(Math.sin(t * 71) * amount, Math.cos(t * 93) * amount);
-
-export function label(g: Pen, text: string, x: number, y: number, size: number, color: string, a: number) {
-  if (a <= 0) return;
-  const [w, h] = [text.length * size * 0.8 + 32, size * 2 + 16];
-  const words = picture(["label", text, size, color].join(), w, h, 2, (pen) => {
-    pen.font = `700 ${size}px Fredoka, sans-serif`;
-    pen.textAlign = "center";
-    pen.textBaseline = "middle";
-    pen.shadowColor = "rgba(0,0,0,.55)";
-    pen.shadowBlur = 16;
-    pen.fillStyle = color;
-    pen.fillText(text, w / 2, h / 2);
+const fireHole = () =>
+  painted("fire hole", 64, (pen) => {
+    const fill = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fill.addColorStop(0.55, "#000");
+    fill.addColorStop(1, "#0000");
+    pen.fillStyle = fill;
+    pen.fillRect(0, 0, 64, 64);
   });
+
+/** An animal that drops from above the screen onto the question page. It is closer to the player up there. */
+export function landOnPage(g: Pen, t: number, { from, lands, home, puff, shake, shade, lying, fire }: Landing, draw: (at: Spot, pose: Pose) => void) {
+  const k = clamp((t - from) / (lands - from));
+  const size = home.size * lerp(1.9, 1, k);
+  const since = t - lands;
+  const down = lying?.shade ? lying.down : 0;
+  shadow(g, home, 0.15 + 0.85 * k ** 3, shade, 1 - down);
+  if (down) shadow(g, home, 0.15 + 0.85 * k ** 3, lying?.shade, down);
+  // Nothing else is drawn yet, so this only takes the shadow away.
+  if (fire) {
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    g.drawImage(fireHole(), home.x + (fire.x - 0.21) * home.size, home.y + (fire.y - 0.27) * home.size, 0.42 * home.size, 0.42 * home.size);
+    g.restore();
+  }
+  if (since >= 0 && since < 50) shake(6);
+  const dust = since / 480;
+  if (dust > 0 && dust < 1) {
+    for (let i = 0; i < 12; i++) {
+      const way = (i / 12) * TAU;
+      const far = home.size * (0.25 + 0.5 * easeOut(dust));
+      picture(g, puff[i % puff.length], home.x + Math.cos(way) * far, home.y + home.size * 0.36 + Math.sin(way) * far * 0.3, home.size * (0.2 + 0.2 * dust), way, 0.85 * (1 - dust));
+    }
+  }
+  const pose = since < 0 ? { squash: -0.1 * k, lean: 0.16 * (1 - k) } : { squash: 0.24 * Math.exp(-since / 90) * Math.cos(since * 0.026) };
+  draw({ x: home.x + 34 * (1 - k), y: lerp(-size, home.y, k ** 1.7), size }, pose);
+}
+
+/** The film goes a little past the edges, because the picture shakes. */
+const SPARE = 12;
+export function drawFilm(g: Pen, film: Film, x = 0, y = 0, alpha = 1) {
+  if (alpha <= 0) return;
   g.save();
-  g.globalAlpha *= clamp(a);
-  g.drawImage(words, x - w / 2, y - h / 2, w, h);
+  g.globalAlpha = alpha;
+  g.drawImage(film.canvas, x - SPARE, y - SPARE, W + 2 * SPARE, H + 2 * SPARE);
   g.restore();
 }
 
-/** Words on a dark plate, readable on anything */
-export function sign(g: Pen, text: string, y: number, color: string, a: number) {
-  if (a <= 0) return;
-  g.save();
-  g.globalAlpha *= clamp(a);
-  g.font = "700 25px Fredoka, sans-serif";
-  const w = g.measureText(text).width + 48;
-  g.fillStyle = "#0b1233e6";
-  g.beginPath();
-  g.roundRect(195 - w / 2, y - 27, w, 54, 18);
-  g.fill();
-  g.restore();
-  label(g, text, 195, y, 25, color, a);
-}
+/** The wool of the sheep */
+export const tuft = (g: Pen, wool: Frames, i: number, x: number, y: number, size: number, alpha: number, turn: number) => picture(g, wool[i % wool.length], x, y, size, turn, alpha);
 
-/** The size of the icon's element, before it is stretched to where it belongs */
-export const MODEL_BOX = 453;
-
-/** Shows the icon, which always lies on top of everything else. */
-export function model(g: Pen, c: Cast, x: number, y: number, size: number, p: Pose = {}) {
-  if (p.a !== undefined && p.a <= 0) return;
-  const rad = Math.PI / 180;
-  c.model.set("partSpin", (p.partSpin ?? 0) * rad);
-  c.model.set("partRoll", (p.partRoll ?? 0) * rad);
-  c.model.set("partUp", p.partUp ?? 0);
-  c.model.draw(p.tip ?? 0, p.spin ?? 0);
-  const s = (size * CAMP_VIEW) / 64;
-  // It lies over the drawing instead of being copied into it. That is sharper, and a lot less work for a phone.
-  const to = new DOMMatrix()
-    .scale(1 / view.ratio)
-    .multiply(g.getTransform())
-    .translate(x, y)
-    .scale((p.sx ?? 1) * (s / MODEL_BOX), (p.sy ?? 1) * (s / MODEL_BOX))
-    .translate(-MODEL_BOX / 2, -MODEL_BOX / 2);
-  const { style } = c.model.canvas;
-  style.transform = `matrix(${[to.a, to.b, to.c, to.d, to.e, to.f].map((v) => v.toFixed(4)).join()})`;
-  style.opacity = String(p.a ?? 1);
-  view.hasModel = true;
-}
-
-/** Brings the icon to its place on the question page. */
-export function settle(g: Pen, c: Cast, t: number, a: number, b: number, from: Spot, p: Pose = {}) {
-  const k = inOut(seg(t, a, b));
-  model(g, c, lerp(from[0], HOME.x, k), lerp(from[1], HOME.y, k), lerp(from[2], HOME.size, k), p);
-}
-
-/** Four puffs of steam next to each other, painted ahead of time like the rocket's smoke */
-const PUFFS = { file: "/camps/puffs.webp", count: 4, size: 384, spare: 1.4 };
-let puffs: HTMLImageElement | null = null;
-
-export function preparePuffs() {
-  if (puffs) return;
-  puffs = new Image();
-  puffs.src = PUFFS.file;
-  // Unpacks it now instead of in the middle of a scene
-  puffs.decode().catch(() => undefined);
-}
-
-/** A puff of steam. `kind` picks one of the pictures. */
-export function puff(g: Pen, x: number, y: number, r: number, a: number, kind = 0) {
-  if (a <= 0 || r <= 0 || !puffs?.complete || !puffs.naturalWidth) return;
-  const half = r * PUFFS.spare;
-  g.save();
-  g.globalAlpha *= clamp(a);
-  g.drawImage(puffs, (kind % PUFFS.count) * PUFFS.size, 0, PUFFS.size, PUFFS.size, x - half, y - half, half * 2, half * 2);
-  g.restore();
-}
+export { clamp, easeOut, lerp, random, smooth, TAU };

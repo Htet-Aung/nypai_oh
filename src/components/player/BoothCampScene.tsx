@@ -2,8 +2,12 @@
 
 import { memo, type ReactNode } from "react";
 import { CampGradients, CampGround, getGroundColor } from "@/components/player/CampArt";
-import { CampFigure } from "@/components/player/CampFigure";
+import { CampCharacter } from "@/components/player/CampCharacter";
 import { CAMP_EARTH, CampTint, Earth } from "@/components/player/CampFloor";
+import { ANIMAL_SIZE, ANIMAL_UP, campPicture, CREW_ORDER, FIRE, getAnimal, SHEEP_STEP, type AnimalName } from "@/components/player/crew/crew";
+import { CrewAnimal } from "@/components/player/crew/CrewAnimal";
+import { CrewFire } from "@/components/player/crew/CrewGround";
+import { getSpot } from "@/components/player/forest-trail";
 import { Campfire, TreeSymbols } from "@/components/player/ForestScenery";
 import { getBoothTheme } from "@/components/quest/ClayIcons";
 
@@ -28,7 +32,15 @@ const TreeLine = memo(function TreeLine({ side }: { side: "left" | "right" }) {
   );
 });
 
-export function BoothForest({ children }: { children: ReactNode }) {
+/** `courseCode` is the booth's, whose camp on the painted map is behind the page. */
+export function BoothForest({ courseCode, children }: { courseCode: string; children: ReactNode }) {
+  if (getAnimal(getBoothTheme(courseCode).icon)) {
+    return (
+      <div className="dq-crew-page dq-booth relative min-h-dvh">
+        <div className="relative isolate">{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="dq-forest dq-booth relative min-h-dvh">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -47,9 +59,40 @@ export function BoothForest({ children }: { children: ReactNode }) {
   );
 }
 
+/** Where the animal stands in its part of the page */
+const STANDS = { x: 113, y: 86 };
+/** The painted map reaches up behind the bar at the top. */
+const GROUND_UP = 200;
+
+/** The camp from the painted map, with its animal. The map fades into the dark further down the page. */
+function CrewCamp({ animal }: { animal: AnimalName }) {
+  const camp = getSpot(CREW_ORDER.indexOf(animal) + 1);
+  const step = animal === "sheep" ? SHEEP_STEP : { x: 0, y: 0 };
+  return (
+    <div aria-hidden="true" className="relative mx-auto h-[178px] w-[226px]">
+      <div
+        className="dq-crew-ground"
+        style={{
+          top: -GROUND_UP,
+          backgroundImage: `url(${campPicture(animal)})`,
+          // The picture has the ground from the top of this element, or from the top edge of the map.
+          backgroundPosition: `50% ${Math.max(0, GROUND_UP + STANDS.y + ANIMAL_UP - camp.y)}px`,
+        }}
+      />
+      <span data-booth-icon className="absolute block" style={{ left: STANDS.x + step.x - ANIMAL_SIZE / 2, top: STANDS.y + step.y - ANIMAL_SIZE / 2 }}>
+        <CrewAnimal name={animal === "sheep" ? "shorn" : animal} isGreeting />
+      </span>
+      {/* After the animal, whose shadow would put it out */}
+      <CrewFire x={STANDS.x + FIRE.x} y={STANDS.y + ANIMAL_UP + FIRE.y} />
+    </div>
+  );
+}
+
 /** The booth's camp from the map. The ground glows once the booth is cleared. */
 export const BoothCamp = memo(function BoothCamp({ courseCode, isSolved }: { courseCode: string; isSolved: boolean }) {
   const theme = getBoothTheme(courseCode);
+  const animal = getAnimal(theme.icon);
+  if (animal) return <CrewCamp animal={animal} />;
   return (
     <div aria-hidden="true" className="relative mx-auto h-[178px] w-[226px]">
       <svg className="absolute inset-0 h-full w-full overflow-visible">
@@ -62,7 +105,7 @@ export const BoothCamp = memo(function BoothCamp({ courseCode, isSolved }: { cou
         <CampGround courseCode={courseCode} accent={theme.accent} isMirrored={false} />
         <Campfire x={196} y={122} isLit />
         <span data-booth-icon className="absolute left-1/2 top-0 -ml-[62px]">
-          <CampFigure name={theme.icon} />
+          <CampCharacter name={theme.icon} isActive />
         </span>
       </div>
     </div>

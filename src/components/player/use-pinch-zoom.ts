@@ -13,7 +13,7 @@ interface PinchHandlers {
 
 const WHEEL_END_MS = 220;
 
-/** Two fingers, a trackpad pinch, or Ctrl and the mouse wheel. One finger keeps scrolling as usual. */
+/** Two fingers, a trackpad pinch, or Ctrl and the mouse wheel. One finger moves the map (see use-map-drag.ts). */
 export function usePinchZoom(boxRef: RefObject<HTMLElement | null>, handlers: PinchHandlers) {
   const handlersRef = useRef(handlers);
   useEffect(() => {

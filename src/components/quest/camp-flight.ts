@@ -14,6 +14,14 @@ let entrance: Entrance | null = null;
 
 export function setEntrance(next: Entrance | null) {
   entrance = next;
+  if (next) for (const listener of [...listeners]) listener();
+}
+
+const listeners = new Set<() => void>();
+/** Calls back whenever a camp begins to open. Returns a way to stop that. */
+export function onOpening(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 /** Whether a camp is opening already */
@@ -23,16 +31,6 @@ export const isOpening = () => entrance !== null;
 export function goWhenCovered(go: () => void): boolean {
   entrance?.whenCovered(go);
   return entrance !== null;
-}
-
-/** Where an element rests, whatever it is animating from. */
-export function getRestingMiddle(element: HTMLElement) {
-  let [x, y] = [element.offsetWidth / 2 - window.scrollX, element.offsetHeight / 2 - window.scrollY];
-  for (let part: HTMLElement | null = element; part; part = part.offsetParent as HTMLElement | null) {
-    x += part.offsetLeft;
-    y += part.offsetTop;
-  }
-  return { x, y };
 }
 
 /** The next page has something to show. Safe to call at any time. */

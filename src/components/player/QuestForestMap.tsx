@@ -10,7 +10,6 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
-  type RefObject,
 } from "react";
 import { getBoothStatus } from "@/components/player/BoothCard";
 import { Cabin } from "@/components/player/Cabin";
@@ -19,24 +18,35 @@ import { CampCard, getCampLabel, ReturnSign } from "@/components/player/CampCard
 import { CampCharacter, SecurityCamera, useOnScreen } from "@/components/player/CampCharacter";
 import { Campfire, ForestFloor } from "@/components/player/ForestScenery";
 import {
-  distanceToStop,
+  distanceNear,
   planForest,
   pointOnTrail,
   stopToDistance,
+  waitsBeside,
   type Point,
 } from "@/components/player/forest-trail";
 import { formatClockTime } from "@/components/ui/format";
 import { getMiddle, openCamp, prepareCamps } from "@/components/player/camp-greeting";
+import { ANIMAL_SIZE, ANIMAL_UP, getAnimal, getCrewSpots } from "@/components/player/crew/crew";
+import { setTrip } from "@/components/player/crew/actors";
+import { CrewAnimal } from "@/components/player/crew/CrewAnimal";
+import { CrewGround, CrewSky } from "@/components/player/crew/CrewGround";
+import { owlDepth } from "@/components/player/crew/depth";
+import type { View } from "@/components/player/crew/sky";
+import { useMapDrag } from "@/components/player/use-map-drag";
 import { usePinchZoom } from "@/components/player/use-pinch-zoom";
-import { hop, leaveFootprints } from "@/components/player/owl-walk";
-import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
+import { holdUntilCalm, planFlight } from "@/components/player/owl-flight";
+import { getBoothTheme, type ClayIconName } from "@/components/quest/ClayIcons";
 import { getLastBoothId, QuestLink, useQuestNav } from "@/components/quest/QuestNav";
 import { vibrateForCheer } from "@/components/quest/vibrate";
+import { isOpening, onOpening } from "@/components/quest/camp-flight";
 import type { PublicAssignmentSummaryDTO } from "@/types/api";
 
 /** Where the owl sits in the window while the camera follows it. */
 const OWL_IN_VIEW = 0.45;
 const CAMP_WIDTH = 226;
+/** From the top of a camp's link down to the middle of the camp */
+const CAMP_TOP = 118;
 const MAX_ZOOM = 1.6;
 /** Further out than this, cards make way for name tags. */
 const FAR_ZOOM = 0.72;
@@ -46,6 +56,8 @@ const SOLVED_KEY = "dq_map_solved";
 /** The camera needs this long to pull out of a booth before the owl sets off. */
 const ZOOM_OUT_MS = 800;
 const CHEER_MS = 900;
+/** The camera has caught up with the owl by then, also on a long way. */
+const CATCH_UP_MS = 1100;
 /** A breath between closing the intro or the cup upgrade and the owl's first steps. */
 const AFTER_WAIT_MS = 350;
 const GLIDE_MS = 520;
@@ -59,6 +71,7 @@ function CampSpot({
   isNext,
   isCelebrating,
   isFar,
+  isPainted,
   onVisit,
 }: {
   assignment: PublicAssignmentSummaryDTO;
@@ -68,6 +81,8 @@ function CampSpot({
   isCelebrating: boolean;
   /** Zoomed far out: a name tag instead of the card. */
   isFar: boolean;
+  /** The camp itself is part of the map already, and an animal lives there. */
+  isPainted: boolean;
   onVisit: (event: MouseEvent<HTMLAnchorElement>, href: string, courseCode: string) => void;
 }) {
   const theme = getBoothTheme(assignment.courseCode);
@@ -75,30 +90,40 @@ function CampSpot({
   const isSolved = status === "solved";
   const isLeft = index % 2 === 0;
   const { ref, isOnScreen, isFullyOnScreen } = useOnScreen<HTMLSpanElement>();
-  const className = "absolute block -translate-x-1/2";
-  const style = { left: point.x, top: point.y - 118, width: CAMP_WIDTH };
+  const animal = isPainted ? getAnimal(theme.icon) : undefined;
+  // Not moved with a transform, which would put the signs under the clouds.
+  const className = "absolute block";
+  const style = { left: point.x - CAMP_WIDTH / 2, top: point.y - CAMP_TOP, width: CAMP_WIDTH };
   const label = getCampLabel(assignment, index, isNext);
 
   const body = (
     <>
       <span ref={ref} data-booth-node={assignment.assignmentId} className="relative block h-[166px]">
-        <CampGround courseCode={assignment.courseCode} accent={theme.accent} isMirrored={!isLeft} />
-        <Campfire x={isLeft ? 196 : 30} y={122} isLit={isSolved || isNext} isActive={isOnScreen} />
-        {theme.icon === "shield" ? <SecurityCamera isMirrored={!isLeft} isActive={isOnScreen} /> : null}
+        {animal ? null : (
+          <>
+            <CampGround courseCode={assignment.courseCode} accent={theme.accent} isMirrored={!isLeft} />
+            <Campfire x={isLeft ? 196 : 30} y={122} isLit={isSolved || isNext} isActive={isOnScreen} />
+            {theme.icon === "shield" ? <SecurityCamera isMirrored={!isLeft} isActive={isOnScreen} /> : null}
+          </>
+        )}
         {isNext ? <span aria-hidden="true" className="dq-spotlight" /> : null}
         {isCelebrating ? <span aria-hidden="true" className="dq-burst" /> : null}
         <span
           data-camp-character
-          className={`absolute left-1/2 top-0 -ml-[62px] ${isCelebrating ? "dq-cheer" : isNext && isOnScreen ? "dq-float" : ""} ${
+          className={`absolute ${animal ? "" : "left-1/2 top-0 -ml-[62px]"} ${isCelebrating ? "dq-cheer" : isNext && isOnScreen && !animal ? "dq-float" : ""} ${
             status === "excluded" ? "opacity-60 grayscale" : ""
           }`}
-          style={{ "--fd": "3.4s" } as CSSProperties}
+          style={
+            animal
+              ? { left: (CAMP_WIDTH - ANIMAL_SIZE) / 2, top: CAMP_TOP - ANIMAL_UP - ANIMAL_SIZE / 2 }
+              : ({ "--fd": "3.4s" } as CSSProperties)
+          }
         >
-          <CampCharacter name={theme.icon} isActive={isOnScreen} />
+          {animal ? <CrewAnimal name={animal} /> : <CampCharacter name={theme.icon} isActive={isOnScreen} />}
         </span>
       </span>
-      <CampCard assignment={assignment} isCelebrating={isCelebrating} className={`dq-camp-card relative mx-1 ${isFullyOnScreen && !isFar ? "" : "dq-camp-card-off"}`} />
-      <span aria-hidden="true" className={`dq-camp-tag ${isFar ? "" : "dq-camp-tag-off"} ${isSolved ? "bg-mint text-[#032a1b]" : isNext ? "bg-gold text-[#3a2300]" : "bg-[#06141a] text-ink"}`}>
+      <CampCard assignment={assignment} isCelebrating={isCelebrating} className={`dq-camp-card relative z-[4] mx-1 ${isFullyOnScreen && !isFar ? "" : "dq-camp-card-off"}`} />
+      <span aria-hidden="true" className={`dq-camp-tag z-[4] ${isFar ? "" : "dq-camp-tag-off"} ${isSolved ? "bg-mint text-[#032a1b]" : isNext ? "bg-gold text-[#3a2300]" : "bg-[#06141a] text-ink"}`}>
         {theme.tagline}
       </span>
     </>
@@ -133,8 +158,8 @@ function standingSide(stop: number): -1 | 1 {
   return stop > 0 && stop % 2 === 0 ? 1 : -1;
 }
 
-/** The owl gets onto the path over this much of it. */
-const MERGE_PX = 130;
+/** At the end of the run the owl takes no longer than this to get to the cabin. */
+const LAST_FLIGHT_MS = 4200;
 
 /** Keeps a scroll position within what the window can actually show. */
 function clampScroll(box: HTMLElement, { x, y }: Point): Point {
@@ -144,51 +169,9 @@ function clampScroll(box: HTMLElement, { x, y }: Point): Point {
   };
 }
 
-/** Lets a mouse drag the map around, the way a finger already can. */
-function useMouseDrag(boxRef: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    let last: Point | null = null;
-    let moved = 0;
-    const down = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      last = { x: e.clientX, y: e.clientY };
-      moved = 0;
-    };
-    const move = (e: PointerEvent) => {
-      if (!last) return;
-      moved += Math.hypot(e.clientX - last.x, e.clientY - last.y);
-      box.scrollLeft -= e.clientX - last.x;
-      box.scrollTop -= e.clientY - last.y;
-      last = { x: e.clientX, y: e.clientY };
-    };
-    const up = () => {
-      last = null;
-    };
-    // Letting go after a drag shouldn't open the camp under the mouse.
-    const click = (e: Event) => {
-      if (moved > 6) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      moved = 0;
-    };
-    const dragStart = (e: Event) => e.preventDefault();
-    box.addEventListener("pointerdown", down);
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    box.addEventListener("click", click, true);
-    box.addEventListener("dragstart", dragStart);
-    return () => {
-      box.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      box.removeEventListener("click", click, true);
-      box.removeEventListener("dragstart", dragStart);
-    };
-  }, [boxRef]);
-}
+/** Over the animals, the clouds, the cards and the signs */
+const AIR_DEPTH = 5;
+const moveTo = ({ x, y }: Point) => `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
 
 function easeInOut(t: number): number {
   return (1 - Math.cos(Math.PI * t)) / 2;
@@ -222,7 +205,6 @@ export const QuestForestMap = memo(function QuestForestMap({
 }) {
   const nav = useQuestNav();
   const count = assignments.length;
-  const cabinStop = count + 1;
   const boxRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
   const sizerRef = useRef<HTMLDivElement | null>(null);
@@ -232,31 +214,34 @@ export const QuestForestMap = memo(function QuestForestMap({
   const [isFar, setIsFar] = useState(false);
   const owlRef = useRef<HTMLDivElement | null>(null);
   const bobRef = useRef<HTMLDivElement | null>(null);
-  const printsRef = useRef<HTMLDivElement | null>(null);
-  const stopWalkRef = useRef<() => void>(() => {});
+  const stopFlightRef = useRef<() => void>(() => {});
   const releaseCameraRef = useRef<() => void>(() => {});
-  useMouseDrag(boxRef);
+  useMapDrag(boxRef);
   const [windowWidth, setWindowWidth] = useState(358);
   const [celebratingId, setCelebratingId] = useState<string | null>(null);
   const [isDoorOpen, setIsDoorOpen] = useState(false);
 
-  const plan = useMemo(() => planForest(count, windowWidth), [count, windowWidth]);
-  const { stops, trail, width, height, cabinSide } = plan;
+  const iconKey = assignments.map((a) => getBoothTheme(a.courseCode).icon).join();
+  const plan = useMemo(() => planForest(count, windowWidth, getCrewSpots(iconKey.split(",") as ClayIconName[])), [count, windowWidth, iconKey]);
+  const { stops, trail, width, height, cabinSide, places, isPainted } = plan;
+  // Stops are counted along the path. On the painted map that isn't the order of the booths.
+  const cabinStop = places[count + 1];
   const sideAtStop = useCallback(
-    (stop: number) => (stop === cabinStop ? cabinSide : standingSide(stop)),
-    [cabinStop, cabinSide]
+    (stop: number) => (stop === cabinStop ? cabinSide : isPainted ? -1 : standingSide(stop)),
+    [cabinStop, cabinSide, isPainted]
   );
 
   // Where the player should be: the next booth, the cabin once all are cleared, or the last camp.
-  const homeStop = isFinishing || (nextIdx < 0 && isAllDone) ? cabinStop : nextIdx >= 0 ? nextIdx + 1 : count;
+  const homeStop = isFinishing || (nextIdx < 0 && isAllDone) ? cabinStop : places[nextIdx >= 0 ? nextIdx + 1 : count];
 
-  /** Where the owl is (in stops), and how far to the side of the trail it stands (-1 to 1). */
+  /** The stop where the owl is. */
   const [initialStop] = useState(() => {
     // It waits at the booth the player just left. A brand-new run sets off from base camp.
     const lastIdx = assignments.findIndex((a) => a.assignmentId === getLastBoothId());
-    return lastIdx >= 0 ? lastIdx + 1 : assignments.some((a) => a.attemptCount > 0) ? homeStop : 0;
+    return lastIdx >= 0 ? places[lastIdx + 1] : assignments.some((a) => a.attemptCount > 0) ? homeStop : 0;
   });
-  const owlAtRef = useRef({ stop: initialStop, side: sideAtStop(initialStop) as number });
+  /** `spot` is only for when it was interrupted on its way. */
+  const owlAtRef = useRef<{ stop: number; spot?: Point }>({ stop: initialStop });
 
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -352,86 +337,75 @@ export const QuestForestMap = memo(function QuestForestMap({
     },
   });
 
+  /** Where the owl stands at a stop */
   const owlSpot = useCallback(
-    (distance: number, side: number): Point => {
+    (stop: number): Point => {
+      const distance = stopToDistance(trail, stop);
+      const side = sideAtStop(stop);
       const p = pointOnTrail(trail, distance);
-      return { x: p.x + 74 * side, y: p.y + 14 * Math.abs(side) };
+      if (!isPainted) return { x: p.x + 74 * side, y: p.y + 14 * Math.abs(side) };
+      if (!side) return p;
+      const aside = waitsBeside(trail, distance);
+      return { x: p.x + aside.x * Math.abs(side), y: p.y + aside.y * Math.abs(side) };
     },
-    [trail]
+    [trail, isPainted, sideAtStop]
   );
-  const owlTransform = useCallback(
-    (distance: number, side: number) => {
-      const { x, y } = owlSpot(distance, side);
-      return `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+
+  /** The booths' animals and the owl are stacked by who is closer (see crew/depth.ts). The cabin has no animal. */
+  const camps = useMemo(() => stops.slice(0, cabinStop), [stops, cabinStop]);
+  /** Puts the owl on the ground somewhere, without flying there. */
+  const placeOwl = useCallback(
+    (owl: HTMLElement, spot: Point) => {
+      owl.style.transform = moveTo(spot);
+      owl.style.zIndex = String(isPainted ? owlDepth(spot, camps) : 2);
     },
-    [owlSpot]
+    [isPainted, camps]
   );
 
   /**
-   * Walks the owl to a stop and returns how long it takes. The whole walk (and the camera, when it
-   * follows) is handed to the browser as one animation, so it stays smooth while the page is busy.
+   * Lets the owl fly to a stop and returns how long it takes. The whole trip (and the camera, when it follows) is
+   * handed to the browser as one animation, so it stays smooth while the page is busy.
    */
-  const walkOwl = useCallback(
-    (toStop: number, options: { delay?: number; follow?: boolean; speed?: number } = {}) => {
-      stopWalkRef.current();
+  const flyOwl = useCallback(
+    (toStop: number, options: { delay?: number; follow?: boolean; longest?: number; isPatient?: boolean } = {}) => {
+      stopFlightRef.current();
       const box = boxRef.current;
       const world = worldRef.current;
       const owl = owlRef.current;
       const bob = bobRef.current;
       if (!box || !world || !owl || !bob) return 0;
 
-      const to = trail.stopDistances[toStop];
-      const toSide = sideAtStop(toStop);
-      const from = stopToDistance(trail, owlAtRef.current.stop);
-      const fromSide = owlAtRef.current.side;
-      if (Math.abs(to - from) < 1) return 0;
+      const from = owlAtRef.current.spot ?? owlSpot(owlAtRef.current.stop);
+      const to = owlSpot(toStop);
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 1) return 0;
 
-      const total = Math.abs(to - from);
       const delay = options.delay ?? 0;
-      // From beside the camp onto the path, and off it again at the other end
-      const merge = Math.min(MERGE_PX, total / 2);
-      const sideAfter = (gone: number) => fromSide * easeInOut(Math.max(0, 1 - gone / merge)) + toSide * easeInOut(Math.max(0, 1 - (total - gone) / merge));
-      // How far the owl itself has come at each part of the path. It moves sideways too, so that is further than the
-      // path is long, and going by the path alone would make it rush at the camps.
-      const parts = Math.max(20, Math.ceil(total / 5));
-      const walked = [0];
-      for (let i = 1; i <= parts; i++) {
-        const [a, b] = [i - 1, i].map((n) => owlSpot(from + ((to - from) * n) / parts, sideAfter((total * n) / parts)));
-        walked.push(walked[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
-      }
-      const length = walked[parts];
-      const goneAt = (t: number) => {
-        const target = length * easeInOut(t);
-        const i = Math.max(1, walked.findIndex((w) => w >= target - 0.001));
-        return (total * (i - 1 + Math.min(1, (target - walked[i - 1]) / (walked[i] - walked[i - 1] || 1)))) / parts;
-      };
-      /** The other way round: when it gets there, from 0 to 1 */
-      const timeAt = (gone: number) => {
-        const n = (gone / total) * parts;
-        const i = Math.min(parts - 1, Math.floor(n));
-        return Math.acos(1 - (2 * (walked[i] + (walked[i + 1] - walked[i]) * (n - i))) / length) / Math.PI;
-      };
-      const duration = Math.min(4200, Math.max(520, length / (options.speed ?? 0.24)));
-      const distanceAt = (t: number) => from + Math.sign(to - from) * goneAt(t);
-      const sideAt = (t: number) => sideAfter(goneAt(t));
-      const steps = Math.max(24, Math.ceil(duration / 40));
-      const times = Array.from({ length: steps + 1 }, (_, i) => i / steps);
-
-      const walk = owl.animate(
-        times.map((t) => ({ transform: owlTransform(distanceAt(t), sideAt(t)) })),
+      const { spot, stop } = owlAtRef.current;
+      const flight = planFlight(from, to, {
+        pointAt: (distance) => pointOnTrail(trail, distance),
+        start: spot ? distanceNear(trail, spot) : stopToDistance(trail, stop),
+        end: stopToDistance(trail, toStop),
+        longest: options.longest,
+      });
+      const { duration, spotAt } = flight;
+      const times = Array.from({ length: 121 }, (_, i) => i / 120);
+      const move = owl.animate(
+        times.map((t) => ({ transform: moveTo(spotAt(t)) })),
         { delay, duration, fill: "backwards" }
       );
-      owl.style.transform = owlTransform(to, toSide);
-      const callOffPrints = printsRef.current ? leaveFootprints(printsRef.current, { total, spotAt: (gone) => pointOnTrail(trail, from + Math.sign(to - from) * gone), timeAt, delay, duration }) : null;
-      const bobbing = hop(bob, { delay, duration });
+      // Over the camps, their cards and the clouds while it is in the air. On its own, so the flight itself stays with
+      // the graphics chip.
+      const lift = owl.animate([{ zIndex: AIR_DEPTH }, { zIndex: AIR_DEPTH }], { delay, duration });
+      placeOwl(owl, to);
+      const endTrip = setTrip(bob, { move, delay, flight });
 
       // The camera slides the forest under the window, then hands over to normal scrolling.
       const zoom = zoomRef.current;
       const start = { x: box.scrollLeft, y: box.scrollTop };
       const scrollAt = (t: number): Point => {
-        const p = pointOnTrail(trail, distanceAt(t));
+        const p = spotAt(t);
         const target = clampScroll(box, { x: p.x * zoom - box.clientWidth / 2, y: p.y * zoom - box.clientHeight * OWL_IN_VIEW });
-        const blend = easeInOut(Math.min(1, t * 2));
+        const blend = easeInOut(Math.min(1, t / Math.min(0.6, CATCH_UP_MS / duration)));
         return { x: start.x + (target.x - start.x) * blend, y: start.y + (target.y - start.y) * blend };
       };
       let camera = options.follow
@@ -443,6 +417,7 @@ export const QuestForestMap = memo(function QuestForestMap({
             { delay, duration, fill: "both" }
           )
         : null;
+      const stopHolding = options.isPatient ? holdUntilCalm([move, lift, camera]) : () => undefined;
       /** Swaps the camera animation for the same position in normal scrolling. */
       const settleCamera = (t: number) => {
         if (!camera) return;
@@ -453,11 +428,16 @@ export const QuestForestMap = memo(function QuestForestMap({
         box.scrollLeft = next.x;
         box.scrollTop = next.y;
       };
-      const progress = () => Math.min(1, Math.max(0, (Number(walk.currentTime ?? 0) - delay) / duration));
+      const progress = () => Math.min(1, Math.max(0, (Number(move.currentTime ?? 0) - delay) / duration));
       /** A touch hands the map back to the player exactly where the camera is. */
       const releaseCamera = () => settleCamera(progress());
       releaseCameraRef.current = releaseCamera;
+      // It only sets off while the player is on the map. The next time they come back, it starts from the camp they left.
+      const stopListening = onOpening(() => {
+        if (progress() === 0) stopFlightRef.current();
+      });
       const cleanUp = () => {
+        stopListening();
         releaseCamera();
         box.removeEventListener("pointerdown", releaseCamera);
         box.removeEventListener("wheel", releaseCamera);
@@ -466,27 +446,29 @@ export const QuestForestMap = memo(function QuestForestMap({
       box.addEventListener("wheel", releaseCamera, { passive: true });
 
       let isOver = false;
-      walk.onfinish = () => {
+      move.onfinish = () => {
         isOver = true;
-        owlAtRef.current = { stop: toStop, side: toSide };
+        endTrip();
+        owlAtRef.current = { stop: toStop };
         // currentTime is cleared once finished, so settle on the final frame directly.
         settleCamera(1);
         cleanUp();
       };
-      stopWalkRef.current = () => {
+      stopFlightRef.current = () => {
         if (isOver) return;
         isOver = true;
-        const t = progress();
-        owlAtRef.current = { stop: distanceToStop(trail, distanceAt(t)), side: sideAt(t) };
+        stopHolding();
+        const spot = spotAt(progress());
+        owlAtRef.current = { stop: owlAtRef.current.stop, spot };
         cleanUp();
-        walk.cancel();
-        bobbing.cancel();
-        callOffPrints?.();
-        owl.style.transform = owlTransform(distanceAt(t), sideAt(t));
+        endTrip();
+        move.cancel();
+        lift.cancel();
+        placeOwl(owl, spot);
       };
       return duration;
     },
-    [trail, owlSpot, owlTransform, sideAtStop]
+    [owlSpot, placeOwl, trail]
   );
 
   // Open the map where the owl is.
@@ -502,20 +484,23 @@ export const QuestForestMap = memo(function QuestForestMap({
   // Head for where the player should be: onward after clearing a booth, or back from a detour.
   useLayoutEffect(() => {
     const owl = owlRef.current;
-    if (!owl || isFinishing) return;
+    if (!owl || isFinishing || isOpening()) return;
     if (isWaiting) {
       hasWaitedRef.current = true;
-      owl.style.transform = owlTransform(stopToDistance(trail, owlAtRef.current.stop), owlAtRef.current.side);
+      placeOwl(owl, owlAtRef.current.spot ?? owlSpot(owlAtRef.current.stop));
       return;
     }
-    if (prefersReducedMotion()) owlAtRef.current = { stop: homeStop, side: sideAtStop(homeStop) };
-    owl.style.transform = owlTransform(stopToDistance(trail, owlAtRef.current.stop), owlAtRef.current.side);
-    walkOwl(homeStop, { delay: hasWaitedRef.current ? AFTER_WAIT_MS : ZOOM_OUT_MS + CHEER_MS, follow: true });
+    if (prefersReducedMotion()) owlAtRef.current = { stop: homeStop };
+    placeOwl(owl, owlAtRef.current.spot ?? owlSpot(owlAtRef.current.stop));
+    flyOwl(homeStop, { delay: hasWaitedRef.current ? AFTER_WAIT_MS : ZOOM_OUT_MS + CHEER_MS, follow: true, isPatient: true });
     hasWaitedRef.current = false;
-    return () => stopWalkRef.current();
-  }, [homeStop, sideAtStop, isFinishing, isWaiting, trail, owlTransform, walkOwl]);
+    // While a camp opens the map stays in view, so an owl that is in the air already flies on.
+    return () => {
+      if (!isOpening()) stopFlightRef.current();
+    };
+  }, [homeStop, isFinishing, isWaiting, owlSpot, placeOwl, flyOwl]);
 
-  // The end of the run: the owl walks to the cabin and in through the door.
+  // The end of the run: the owl flies to the cabin and in through the door.
   useEffect(() => {
     if (!isFinishing) return;
     if (prefersReducedMotion()) {
@@ -524,7 +509,7 @@ export const QuestForestMap = memo(function QuestForestMap({
     }
     boxRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
     if (zoomRef.current !== 1) glideTo(pointOnTrail(trail, stopToDistance(trail, owlAtRef.current.stop)), 1);
-    const doorAt = 450 + walkOwl(cabinStop, { delay: 450, follow: true, speed: 0.3 });
+    const doorAt = 450 + flyOwl(cabinStop, { delay: 450, follow: true, longest: LAST_FLIGHT_MS });
     const openDoor = window.setTimeout(() => setIsDoorOpen(true), doorAt - 250);
     const goInside = window.setTimeout(() => {
       const owl = owlRef.current;
@@ -545,9 +530,11 @@ export const QuestForestMap = memo(function QuestForestMap({
       window.clearTimeout(goInside);
       window.clearTimeout(leave);
     };
-  }, [isFinishing, cabinStop, stops, trail, walkOwl, glideTo, onArrive]);
+  }, [isFinishing, cabinStop, stops, trail, flyOwl, glideTo, onArrive]);
 
-  useEffect(prepareCamps, []);
+  // The next booth is the most likely one to be opened.
+  const openKey = [...assignments.slice(Math.max(0, nextIdx)), ...assignments.slice(0, Math.max(0, nextIdx))].map((a) => getBoothTheme(a.courseCode).icon).join();
+  useEffect(() => prepareCamps(openKey.split(",") as ClayIconName[]), [openKey]);
 
   const handleVisit = (event: MouseEvent<HTMLAnchorElement>, href: string, courseCode: string) => {
     if (openCamp(event, getBoothTheme(courseCode))) nav(href, "dive", { origin: getMiddle(event.currentTarget) });
@@ -574,17 +561,37 @@ export const QuestForestMap = memo(function QuestForestMap({
     return () => window.clearTimeout(timer);
   }, [celebratingId]);
 
+  /** The part of the map that is in the window, for the clouds */
+  const getViewRef = useRef<() => View | null>(() => null);
+  useEffect(() => {
+    getViewRef.current = () => {
+      const box = boxRef.current;
+      const world = worldRef.current;
+      if (!box || !world) return null;
+      // Measured, because the camera moves the map without scrolling it.
+      const [frame, map] = [box.getBoundingClientRect(), world.getBoundingClientRect()];
+      const zoom = map.width / world.offsetWidth || 1;
+      return { x: (frame.left - map.left) / zoom, y: (frame.top - map.top) / zoom, width: frame.width / zoom, height: frame.height / zoom, zoom };
+    };
+  }, []);
+
   const groundKey = assignments.map((a) => getGroundColor(a.courseCode)).join();
   const walkedKey = `1${assignments.map((a) => (a.isSolved || a.isExcludedByRescue ? 1 : 0)).join("")}${isAllDone ? 1 : 0}`;
 
   return (
     <div className="absolute inset-0 rounded-[28px]" onClick={isFinishing ? onArrive : undefined}>
-      <div ref={boxRef} className="dq-forest-box absolute inset-0 cursor-grab select-none touch-pan-x touch-pan-y overflow-auto overscroll-contain rounded-[28px] active:cursor-grabbing">
+      <div ref={boxRef} className="dq-forest-box absolute inset-0 cursor-grab select-none touch-none overflow-auto overscroll-contain rounded-[28px] active:cursor-grabbing">
         <div ref={sizerRef} className="relative overflow-hidden">
           <div ref={scalerRef} className="absolute left-0 top-0 origin-top-left" style={{ width, height }}>
-            <div ref={worldRef} className={`dq-forest relative overflow-hidden ${isFinishing ? "pointer-events-none" : ""}`} style={{ width, height }}>
-              <ForestFloor count={count} windowWidth={windowWidth} walkedKey={walkedKey} groundKey={groundKey} />
-              <Campfire x={stops[0].x} y={stops[0].y + 20} isLit />
+            <div ref={worldRef} className={`dq-forest relative isolate overflow-hidden ${isFinishing ? "pointer-events-none" : ""}`} style={{ width, height }}>
+              {isPainted ? (
+                <CrewGround spots={stops} taken={places.join()} />
+              ) : (
+                <>
+                  <ForestFloor count={count} windowWidth={windowWidth} walkedKey={walkedKey} groundKey={groundKey} />
+                  <Campfire x={stops[0].x} y={stops[0].y + 20} isLit />
+                </>
+              )}
 
               {/* What the intro lights up: base camp with the owl */}
               <div
@@ -594,9 +601,7 @@ export const QuestForestMap = memo(function QuestForestMap({
                 style={{ left: stops[0].x, top: stops[0].y - 108 }}
               />
 
-              <div ref={printsRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" />
-
-              {FIREFLIES.map((f, i) => (
+              {(isPainted ? [] : FIREFLIES).map((f, i) => (
                 <span
                   key={i}
                   aria-hidden="true"
@@ -610,28 +615,31 @@ export const QuestForestMap = memo(function QuestForestMap({
                   key={assignment.assignmentId}
                   assignment={assignment}
                   index={i}
-                  point={stops[i + 1]}
+                  point={stops[places[i + 1]]}
                   isNext={i === nextIdx}
                   isCelebrating={assignment.assignmentId === celebratingId}
                   isFar={isFar}
+                  isPainted={isPainted}
                   onVisit={handleVisit}
                 />
               ))}
 
-              <div className="absolute -translate-x-1/2" style={{ left: stops[cabinStop].x, top: stops[cabinStop].y - 180 }}>
-                <Cabin isDoorOpen={isDoorOpen} />
-              </div>
+              {isPainted ? null : (
+                <div className="absolute -translate-x-1/2" style={{ left: stops[cabinStop].x, top: stops[cabinStop].y - 180 }}>
+                  <Cabin isDoorOpen={isDoorOpen} />
+                </div>
+              )}
+              {isPainted ? <CrewSky getViewRef={getViewRef} /> : null}
               <div
-                className="absolute -translate-x-1/2"
+                className="absolute z-[4] -translate-x-1/2"
                 style={{ left: width === windowWidth ? "50%" : stops[cabinStop].x, top: stops[cabinStop].y + 62 }}
               >
                 <ReturnSign location={returnRoomLocation} backBy={formatClockTime(returnByAt)} className="w-max max-w-[290px] px-6" />
               </div>
 
-              <div ref={owlRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 will-change-transform">
-                <span className="absolute -left-5 -top-[3px] h-[9px] w-10 rounded-full bg-black/35" />
-                <div ref={bobRef} className="absolute -left-[30px] -top-[54px] origin-bottom will-change-transform">
-                  <ClayIcon name="owl" size={60} />
+              <div ref={owlRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[2] will-change-transform">
+                <div ref={bobRef} data-map-owl className="absolute -left-10 -top-[70px]">
+                  <CrewAnimal name="owl" />
                 </div>
               </div>
             </div>

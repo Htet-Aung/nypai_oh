@@ -4,8 +4,10 @@ import { useCallback, useDeferredValue, useEffect, useRef, useState } from "reac
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flag, List, Map as MapIcon, RefreshCw, Trophy } from "lucide-react";
+import { GlassRim } from "@/components/player/GlassRim";
 import { getBoothView, rememberBoothView, type BoothView } from "@/components/player/booth-view";
 import { isBoothPlayable } from "@/components/player/BoothCard";
+import { CardWarmUp } from "@/components/player/CardWarmUp";
 import { CupUpgrade, useCupUpgrade } from "@/components/player/CupUpgrade";
 import { MapIntro, useMapIntro } from "@/components/player/MapIntro";
 import { NoticeFlipCard } from "@/components/player/NoticeFlipCard";
@@ -174,6 +176,7 @@ export default function PlayHubPage() {
   return (
     // The map takes up the space that is left, which puts the finish button at the very bottom.
     <div className="flex min-h-dvh flex-col">
+      <CardWarmUp />
       <StickyTimerBar
         runStatus={player.runStatus}
         remainingMs={liveRemainingMs}
@@ -223,7 +226,7 @@ export default function PlayHubPage() {
               <SegmentedToggle label="Booth layout" options={VIEW_OPTIONS} value={boothView} onChange={chooseView} />
             </div>
 
-            <div className="relative min-h-[340px] flex-1">
+            <div className="relative isolate min-h-[340px] flex-1">
               {hasView("map") ? (
                 <div {...viewProps("map")}>
                   <QuestForestMap
@@ -251,6 +254,7 @@ export default function PlayHubPage() {
                   />
                 </div>
               ) : null}
+              <GlassRim />
             </div>
           </section>
 

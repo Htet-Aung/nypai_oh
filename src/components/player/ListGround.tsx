@@ -22,9 +22,6 @@ const YARD_IN_ROW = 196;
 /** How far the path goes to the side */
 const SWING = 24;
 
-/** Where the path is between the camps, across the list. Whole numbers are the rows of the camps. */
-export const getListPathX = (row: number) => SCENE_WIDTH / 2 - Math.sin(row * Math.PI) * SWING * SCALE;
-
 /** The path down the list, swinging from side to side between camps. */
 function getListTrail(campCount: number, rowHeight: number, hasYard: boolean): Trail {
   const step = rowHeight / SCALE;
@@ -39,6 +36,10 @@ function getListTrail(campCount: number, rowHeight: number, hasYard: boolean): T
     stopDistances: [...Array.from({ length: campCount }, (_, i) => (i + 1) * step), distances[distances.length - 1]],
   };
 }
+
+/** Where the path is at this height of the list */
+export const getListPathX = (y: number, rowHeight: number) =>
+  (MIDDLE_X + Math.sin(((y - (LIST_TOP + getDrop(rowHeight)) - CAMP_IN_ROW * SCALE) / rowHeight + 1) * Math.PI) * SWING) * SCALE;
 
 /** One piece of ground for the whole list, layered the same way as the map's forest floor. */
 export const ListGround = memo(function ListGround({
