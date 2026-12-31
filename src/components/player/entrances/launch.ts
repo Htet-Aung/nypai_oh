@@ -1,4 +1,5 @@
 import { JUMPS as HOPS, REST } from "@/components/player/crew/acts";
+import { ANIMAL_SIZE } from "@/components/player/crew/crew";
 import { clamp, easeOut, part, random, TAU } from "@/components/player/crew/math";
 import { loadPack, loadShared, openAll, openLater } from "@/components/player/crew/sprites";
 import { animal, between, drawFilm, H, landOnPage, lerp, light, picture, shadow, spinning, W, type Frames, type Leg, type Pen, type Scene, type Spot } from "@/components/player/entrances/kit";
@@ -8,8 +9,8 @@ import { animal, between, drawFilm, H, landOnPage, lerp, light, picture, shadow,
 /** It is down in a crouch, and off it goes. */
 export const JUMPS = 710;
 /** Its leap ends below the screen. Its engines start as it drops out of sight. */
-const DOWN = 1470;
-export const IGNITES = 1350;
+const DOWN = 1650;
+export const IGNITES = 1530;
 /** Moments of the flight: it lifts off and leaves the screen, and then its smoke clears. */
 const FILM = { lifts: 0.65, shows: 1.1, gone: 2.1 };
 /** It comes back into view, and leaves over the top. */
@@ -27,12 +28,14 @@ const RETURNS = OPENS + 230;
 export const LANDS = RETURNS + 560;
 const STANDS = LANDS + 330;
 
-/** How big it is right in front of the player, however far the map is zoomed out */
-const CLOSE = 440;
-/** It has that size after this part of its leap. */
-const COMES = 0.42;
-/** It hops off the ground only this far, or up to here if its camp is so low that the player would miss it. */
-const HOP = { by: 18, to: 600 };
+/** How big it is right in front of the player */
+const CLOSE = 460;
+/** On a map that is zoomed out it starts out small, so there it comes even closer and jumps higher. Otherwise it is only big once it is gone. */
+const FAR = 0.4;
+/** How high it jumps, in the size it has halfway. Up to here at least, or the player would miss it at a camp far down. */
+const HOP = { by: 0.55, to: 640 };
+/** It comes down at least this far to the side. */
+const ACROSS = 90;
 const FLIES = 215;
 /** The parts of its jump in the frames of "jump": down, through the air, and landing */
 const JUMP = { off: 0.34, top: 0.5, down: 0.66, lands: 0.85, stands: 0.96 };
@@ -127,30 +130,34 @@ export const launch: Scene<{ jump: Frames; leap: Frames; burn: Frames; spin: Fra
 
     const floor = show.floor();
     const leap = () => {
-      // Out of the map at the player and down past the bottom of the screen, in one fall. The wind gets hold of its ears.
+      // One arc out of the map, over the player and down past the bottom of the screen. It gets bigger by the same factor
+      // all the time, so it grows slowly at first and fast at the end, like anything that flies at you.
       const k = (t - JUMPS) / (DOWN - JUMPS);
-      const near = easeOut(seg(k, 0, COMES));
-      const size = lerp(home.size, CLOSE, near) * (1 + 0.1 * k);
-      const rise = Math.max(HOP.by, home.y - HOP.to);
-      const drop = floor + CLOSE * 0.6 - home.y;
+      const more = Math.max(1, ANIMAL_SIZE / home.size) ** FAR;
+      const close = CLOSE * more;
+      const rise = Math.max(HOP.by * Math.sqrt(home.size * close) * more, home.y - HOP.to);
+      const drop = floor + close * 0.6 - home.y;
       // The speed that takes it just that high
       const speed = 2 * (rise + Math.sqrt(rise * (rise + drop)));
+      const way = home.x < W / 2 ? 1 : -1;
+      const across = way * Math.max(ACROSS, Math.abs(W / 2 - home.x));
       const at: Spot = {
-        x: lerp(home.x, W / 2 - 6, near),
-        y: home.y - speed * k + (speed + drop) * k * k,
-        size,
+        x: home.x + across * k,
+        y: home.y + ((speed + drop) * k - speed) * k,
+        size: home.size * (close / home.size) ** k,
       };
-      show.onMap(() => shadow(g, home, 1 - part(k, 0, 0.2)));
+      show.onMap(() => shadow(g, home, 1 - part(k, 0, 0.35)));
       const dust = (t - JUMPS) / 420;
       for (let i = 0; i < 9 && dust < 1; i++) {
-        const way = (i / 9) * TAU;
+        const turn = (i / 9) * TAU;
         const far = home.size * (0.2 + 0.5 * easeOut(dust));
-        picture(g, cast.puff[i % cast.puff.length], home.x + Math.cos(way) * far, home.y + home.size * 0.36 + Math.sin(way) * far * 0.3, home.size * (0.2 + 0.2 * dust), way, 0.85 * (1 - dust));
+        picture(g, cast.puff[i % cast.puff.length], home.x + Math.cos(turn) * far, home.y + home.size * 0.36 + Math.sin(turn) * far * 0.3, home.size * (0.2 + 0.2 * dust), turn, 0.85 * (1 - dust));
       }
-      gusts(g, k, at, near);
+      // The wind gets hold of its ears on the way down.
+      gusts(g, k, at, part(k, 0.45, 0.85));
       // Until the frames are open, those of its jump on the map stand in.
       const [frames, pose] = cast.leap.length ? [cast.leap, k] : [cast.jump, lerp(JUMP.off, JUMP.down, k)];
-      animal(g, frames, pose, at, { squash: 0.08 * (1 - part(k, 0, 0.1)) - 0.1 * part(k, 0.1, 0.5), lean: 0.06 * near });
+      animal(g, frames, pose, at, { squash: 0.08 * (1 - part(k, 0, 0.1)) - 0.1 * part(k, 0.1, 0.5), lean: way * 0.2 * k });
     };
     if (t < IGNITES) {
       leap();

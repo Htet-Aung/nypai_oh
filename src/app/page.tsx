@@ -213,7 +213,7 @@ function JoinPageContent() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-10 pt-[max(env(safe-area-inset-top),20px)]">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-2.5 pb-10 pt-[max(env(safe-area-inset-top),20px)]">
       <section className="relative flex flex-col items-center pt-4 text-center">
         <div
           aria-hidden="true"

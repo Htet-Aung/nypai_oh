@@ -192,9 +192,9 @@ export default function PlayHubPage() {
         showPausedBar={false}
       />
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-2.5">
         {/* Lit band that fades into the dark header above and the dark panel below */}
-        <div className="-mx-4 bg-[linear-gradient(180deg,#091028_0%,#1c3382_30%,#2442a0_50%,#1c3382_70%,#091028_100%)] px-4 py-2">
+        <div className="-mx-2.5 bg-[linear-gradient(180deg,#091028_0%,#1c3382_30%,#2442a0_50%,#1c3382_70%,#091028_100%)] px-2.5 py-2">
           <div data-intro="prize" className="dq-rise" style={rise(1)}>
             <NoticeFlipCard
               notices={notices}
@@ -211,10 +211,10 @@ export default function PlayHubPage() {
         </div>
 
         {/* Same colour as the header, down to the bottom edge of the screen */}
-        <div className="-mx-4 flex flex-1 flex-col gap-4 bg-[#091028] px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-2">
+        <div className="-mx-2.5 flex flex-1 flex-col gap-4 bg-[#091028] px-2.5 pb-[max(env(safe-area-inset-bottom),16px)] pt-2">
           <section className="flex flex-1 flex-col gap-3">
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 pl-1">
+              <div className="min-w-0 flex-1 pl-2.5">
                 <h2 className="flex items-baseline gap-2 whitespace-nowrap text-[27px] font-bold leading-none text-ink">
                   Quest map
                   <span className="dq-num text-[23px] text-gold" aria-label={`${progress.solvedTotalCount} of ${progress.totalActiveBooths} booths cleared`}>
@@ -226,7 +226,8 @@ export default function PlayHubPage() {
               <SegmentedToggle label="Booth layout" options={VIEW_OPTIONS} value={boothView} onChange={chooseView} />
             </div>
 
-            <div className="relative isolate min-h-[340px] flex-1">
+            {/* The glass around the map is 6px wide, which makes it as wide as everything else. */}
+            <div className="relative isolate mx-1.5 min-h-[340px] flex-1">
               {hasView("map") ? (
                 <div {...viewProps("map")}>
                   <QuestForestMap

@@ -309,7 +309,7 @@ export function ExplainableScoreCard({
           }}
           className="dq-sheet m-0 mt-auto max-h-none w-full max-w-none overflow-visible bg-transparent p-0 text-ink backdrop:bg-night-950/70 backdrop:backdrop-blur-sm"
         >
-          <div className="mx-auto w-full max-w-md px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-12">
+          <div className="mx-auto w-full max-w-md px-2.5 pb-[max(env(safe-area-inset-bottom),12px)] pt-12">
             <div className="clay relative px-5 pb-5 pt-12">
               <div className="dq-float absolute -top-11 left-1/2 -translate-x-1/2">
                 <ClayIcon name="shield" size={84} />

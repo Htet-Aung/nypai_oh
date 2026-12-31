@@ -39,7 +39,7 @@ export function PartyPhoneShell() {
   const safeScreenActive = activeGame?.currentRound?.results.safeScreenActive === true;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-[max(env(safe-area-inset-bottom),28px)] pt-[max(env(safe-area-inset-top),12px)]">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-2.5 pb-[max(env(safe-area-inset-bottom),28px)] pt-[max(env(safe-area-inset-top),12px)]">
       <header className="glass dq-rise mb-4 flex items-center gap-2 rounded-[26px] p-2" style={rise(0)}>
         <QuestLink
           href="/play/summary"

@@ -47,12 +47,12 @@ export function PreStartScreen({
   };
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-md flex-col overflow-hidden px-4 pt-[max(env(safe-area-inset-top),12px)]">
+    <div className="relative mx-auto flex h-dvh max-w-md flex-col overflow-hidden px-2.5 pt-[max(env(safe-area-inset-top),12px)]">
       {/*
         Exactly one screen: the owl gets all the space that is left. Only a tiny screen that also has a
         warning to show can scroll, and then just this middle part, so the button never leaves.
       */}
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto [@media(max-height:619px)]:gap-2 px-4 pb-1 pt-1 [scrollbar-width:none]">
+      <div className="-mx-2.5 flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto [@media(max-height:619px)]:gap-2 px-2.5 pb-1 pt-1 [scrollbar-width:none]">
         <div className={`dq-drop flex max-h-[340px] min-h-[84px] flex-1 basis-0 justify-center ${hasWarning ? "[@media(max-height:619px)]:hidden" : ""}`} style={rise(1)}>
           <GreetingOwl />
         </div>

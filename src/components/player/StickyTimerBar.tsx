@@ -67,8 +67,8 @@ export function StickyTimerBar({
   const ringValue = allocatedMs > 0 ? remainingMs / allocatedMs : 0;
 
   return (
-    <header className="sticky top-0 z-30 bg-[#091028] px-3 pb-2.5 pt-[max(env(safe-area-inset-top),10px)]">
-      <div className="mx-auto max-w-md">
+    <header className="sticky top-0 z-30 bg-[#091028] pb-2.5 pt-[max(env(safe-area-inset-top),10px)]">
+      <div className="mx-auto max-w-md px-2.5">
         {/* With a title, equal side columns keep it in the exact middle. */}
         <div className={`glass items-center gap-2 rounded-[26px] p-2 ${title ? "grid grid-cols-[1fr_auto_1fr]" : "flex"}`}>
           {backHref ? (

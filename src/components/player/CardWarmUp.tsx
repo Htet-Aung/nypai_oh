@@ -26,7 +26,7 @@ export function CardWarmUp() {
   if (!isShown) return null;
   return (
     <div aria-hidden="true" className="dq-crew-page pointer-events-none !fixed inset-0 z-[57] overflow-hidden opacity-[0.011]">
-      <div className="mx-auto max-w-md space-y-4 px-4 pt-40">
+      <div className="mx-auto max-w-md space-y-4 px-2.5 pt-40">
         <div className="dq-rise flex justify-center">
           <span className="pill">
             <ClayIcon name="star" size={16} />

@@ -72,7 +72,7 @@ export default function SummaryPage() {
   const celebrate = !canStillPlay && scoreBreakdown.solvedTotalCount > 0;
 
   return (
-    <main className="mx-auto max-w-md space-y-5 px-4 pb-[max(env(safe-area-inset-bottom),32px)] pt-[max(env(safe-area-inset-top),16px)]">
+    <main className="mx-auto max-w-md space-y-5 px-2.5 pb-[max(env(safe-area-inset-bottom),32px)] pt-[max(env(safe-area-inset-top),16px)]">
       {celebrate ? <Confetti count={40} /> : null}
 
       <section className="relative flex flex-col items-center pt-2 text-center">

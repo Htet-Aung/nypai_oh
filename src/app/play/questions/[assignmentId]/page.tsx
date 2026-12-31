@@ -239,7 +239,7 @@ export default function QuestionDetailPage() {
       {header}
       {celebrate ? <Confetti /> : null}
 
-      <main className="mx-auto max-w-md space-y-4 px-4 pb-[max(env(safe-area-inset-bottom),28px)] pt-1">
+      <main className="mx-auto max-w-md space-y-4 px-2.5 pb-[max(env(safe-area-inset-bottom),28px)] pt-1">
         <section className="text-center">
           <BoothCamp courseCode={detail.courseCode} isSolved={detail.isSolved} />
           <div className="dq-rise mt-2 flex flex-wrap items-center justify-center gap-1.5" style={rise(1)}>

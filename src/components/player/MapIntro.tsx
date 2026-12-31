@@ -203,7 +203,7 @@ export function MapIntro({
       className={`dq-intro ${isLeaving ? "dq-intro-over" : ""} fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none touch-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent`}
     >
       <div ref={veilRef} aria-hidden="true" className={`dq-intro-veil ${isFlying ? "dq-intro-veil-closed" : ""}`} />
-      <div ref={cardRef} className="dq-intro-box absolute inset-x-0 mx-auto w-full max-w-md px-4">
+      <div ref={cardRef} className="dq-intro-box absolute inset-x-0 mx-auto w-full max-w-md px-2.5">
         <div className={`clay p-4 ${isFlying ? "opacity-0" : "dq-intro-card"}`}>
           <div key={step} className="dq-intro-step flex items-start gap-3" aria-live="polite">
             <span ref={owlSlotRef} className="h-16 w-16 shrink-0">
