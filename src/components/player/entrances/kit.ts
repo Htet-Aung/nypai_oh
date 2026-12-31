@@ -216,9 +216,13 @@ export function landOnPage(g: Pen, t: number, { from, lands, home, puff, shake, 
   const size = home.size * lerp(1.9, 1, k);
   const since = t - lands;
   const down = lying?.shade ? lying.down : 0;
+  // It lies on the ground, so it goes behind the smoke that is already drawn.
+  g.save();
+  g.globalCompositeOperation = "destination-over";
   shadow(g, home, 0.15 + 0.85 * k ** 3, shade, 1 - down);
   if (down) shadow(g, home, 0.15 + 0.85 * k ** 3, lying?.shade, down);
-  // Nothing else is drawn yet, so this only takes the shadow away.
+  g.restore();
+  // Only the sheep has this, and nothing else is drawn yet then, so it only takes the shadow away.
   if (fire) {
     g.save();
     g.globalCompositeOperation = "destination-out";

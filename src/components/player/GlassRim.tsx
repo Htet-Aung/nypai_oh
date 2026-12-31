@@ -24,32 +24,27 @@ const LOOKS_MS = 10;
 const SMALL = 0.36;
 /** How far apart the copies are that blur the glass, in pixels of the screen. So it is as blurry at every zoom. */
 const BLURS = [2.4, 4.6];
-/** The list isn't on the painted map, so it borrows a piece of forest from there. */
-const LIST_FOREST = { x: 800, y: 560, speed: 0.12 };
-/** What makes it matte. The forest of the list is darker. */
-const TINT = { map: "rgba(226, 238, 248, 0.06)", list: "rgba(10, 58, 52, 0.62)" };
+/** What makes it matte (also in .dq-list-glass) */
+const TINT = "rgba(226, 238, 248, 0.06)";
 
 interface View {
   x: number;
   y: number;
   width: number;
   height: number;
-  tint: string;
-  /** The map itself, unless the list is open */
-  forest: HTMLElement | null;
+  /** The map itself */
+  forest: HTMLElement;
 }
 
-/** The part of the painted map behind the window that is open */
+/** The part of the painted map that shows in its window. Null while the list is open, which has its own glass. */
 function getView(frame: HTMLElement): View | null {
   const box = frame.parentElement?.querySelector<HTMLElement>(".dq-view:not(.dq-view-off) .dq-forest-box");
   const forest = box?.querySelector<HTMLElement>(".dq-forest");
-  if (!box || !forest) return null;
+  if (!box || !forest || forest.offsetWidth < box.offsetWidth * 1.5) return null;
   // Measured, because the camera moves the map without scrolling it.
   const [seen, all] = [box.getBoundingClientRect(), forest.getBoundingClientRect()];
-  const isMap = forest.offsetWidth > box.offsetWidth * 1.5;
   const zoom = all.width / forest.offsetWidth || 1;
-  const view = { x: (seen.left - all.left) / zoom, y: (seen.top - all.top) / zoom, width: seen.width / zoom, height: seen.height / zoom, tint: isMap ? TINT.map : TINT.list, forest: isMap ? forest : null };
-  return isMap ? view : { ...view, x: LIST_FOREST.x, y: LIST_FOREST.y + view.y * LIST_FOREST.speed };
+  return { x: (seen.left - all.left) / zoom, y: (seen.top - all.top) / zoom, width: seen.width / zoom, height: seen.height / zoom, forest };
 }
 
 /** Keeps the drawing to a band along the edge. The middle is clear anyway, and leaving it out saves the phone a lot of work. */
@@ -115,7 +110,7 @@ function paint(g: CanvasRenderingContext2D, spare: CanvasRenderingContext2D, map
     g.clearRect(0, 0, wide, high);
     g.drawImage(spare.canvas, 0, 0);
   }
-  g.fillStyle = view.tint;
+  g.fillStyle = TINT;
   g.fillRect(0, 0, wide, high);
   g.globalCompositeOperation = "destination-out";
   g.drawImage(clear, 0, 0);
@@ -202,8 +197,8 @@ function createClearing({ width, height, wide, high }: Size): HTMLCanvasElement 
   return clear;
 }
 
-/** Goes on top of the map, in the same box. */
-export function GlassRim() {
+/** Goes on top of the map, in the same box, and fades along with it. */
+export function GlassRim({ isShown }: { isShown: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
@@ -274,8 +269,8 @@ export function GlassRim() {
           const view = getView(frame);
           if (!view?.width || !view.height) return;
           if (width <= 2 * WIDE || height <= 2 * WIDE) return;
-          const key = view.tint + [view.x, view.y, view.width, width, height].map((v) => v.toFixed(1)).join();
-          if (key === last && !(hasMoved && view.forest)) return;
+          const key = [view.x, view.y, view.width, width, height].map((v) => v.toFixed(1)).join();
+          if (key === last && !hasMoved) return;
           last = key;
           hasMoved = false;
           const size: Size = { width, height, wide: Math.round(width * SHARP), high: Math.round(height * SHARP) };
@@ -286,19 +281,17 @@ export function GlassRim() {
             clear = createClearing(size);
             watchWipes();
           }
-          if (view.forest) {
-            // Only what the glass shows, and a bit more
-            const band = ((BAND + 8) * view.width * SMALL) / (width - 2 * WIDE);
-            const seen = [view.x * SMALL - 2, view.y * SMALL - 2, view.width * SMALL + 4, view.height * SMALL + 4] as const;
-            scenePen.save();
-            clipToEdge(scenePen, seen, band, band);
-            scenePen.drawImage(map, 0, 0);
-            addAnimals(scenePen, view, view.forest);
-            scenePen.drawImage(sky, 0, 0);
-            addCards(scenePen, view, view.forest);
-            scenePen.restore();
-          }
-          paint(g, sparePen, view.forest ? scene : map, clear, view, size);
+          // Only what the glass shows, and a bit more
+          const band = ((BAND + 8) * view.width * SMALL) / (width - 2 * WIDE);
+          const seen = [view.x * SMALL - 2, view.y * SMALL - 2, view.width * SMALL + 4, view.height * SMALL + 4] as const;
+          scenePen.save();
+          clipToEdge(scenePen, seen, band, band);
+          scenePen.drawImage(map, 0, 0);
+          addAnimals(scenePen, view, view.forest);
+          scenePen.drawImage(sky, 0, 0);
+          addCards(scenePen, view, view.forest);
+          scenePen.restore();
+          paint(g, sparePen, scene, clear, view, size);
           if (!isLost()) canvas.style.visibility = "";
         };
         run();
@@ -315,7 +308,7 @@ export function GlassRim() {
     };
   }, []);
   return (
-    <div ref={ref} aria-hidden="true" className="dq-glass">
+    <div ref={ref} aria-hidden="true" className={`dq-glass ${isShown ? "" : "dq-glass-off"}`}>
       <canvas ref={canvasRef} />
     </div>
   );

@@ -93,32 +93,36 @@ export const QuestTrailList = memo(function QuestTrailList({
   const [lastRow] = useState(() => assignments.findIndex((a) => a.assignmentId === getLastBoothId()));
 
   return (
-    <div className="absolute inset-0 rounded-[28px]">
-      <div className="dq-forest-box absolute inset-0 overflow-y-auto overflow-x-hidden rounded-[28px]">
-        <div className="dq-forest relative min-h-full overflow-hidden" style={{ paddingTop: LIST_TOP, paddingBottom: 22 }}>
-          <ListGround solvedKey={solvedKey} groundKey={groundKey} rowHeight={ROW_HEIGHT} hasYard />
-          <ol className="relative">
-            {assignments.map((assignment, i) => (
-              <Row key={assignment.assignmentId} assignment={assignment} index={i} isNext={i === nextIdx} />
-            ))}
-            <li className="relative flex items-center gap-1 pr-3" style={{ height: ROW_HEIGHT + 6 }}>
-              <CampScene width={240} rowHeight={ROW_HEIGHT}>
-                <Cabin isDoorOpen={isAllDone} />
-              </CampScene>
-              <ReturnSign location={returnRoomLocation} backBy={formatClockTime(returnByAt)} className="min-w-0 flex-1 px-2" />
-            </li>
-          </ol>
-          <ListOwl
-            rowHeight={ROW_HEIGHT}
-            campCount={assignments.length}
-            startRow={lastRow >= 0 ? lastRow : homeRow}
-            homeRow={homeRow}
-            isShown={isShown}
-            isWaiting={isWaiting}
-          />
+    // As large as the glass, so what is behind its edge is the list itself.
+    <div className="absolute -inset-1.5">
+      <div className="dq-forest-box absolute inset-0 overflow-y-auto overflow-x-hidden rounded-[34px]">
+        <div className="dq-forest relative min-h-full overflow-hidden p-1.5">
+          <div className="relative" style={{ paddingTop: LIST_TOP, paddingBottom: 22 }}>
+            <ListGround solvedKey={solvedKey} groundKey={groundKey} rowHeight={ROW_HEIGHT} hasYard />
+            <ol className="relative">
+              {assignments.map((assignment, i) => (
+                <Row key={assignment.assignmentId} assignment={assignment} index={i} isNext={i === nextIdx} />
+              ))}
+              <li className="relative flex items-center gap-1 pr-3" style={{ height: ROW_HEIGHT + 6 }}>
+                <CampScene width={240} rowHeight={ROW_HEIGHT}>
+                  <Cabin isDoorOpen={isAllDone} />
+                </CampScene>
+                <ReturnSign location={returnRoomLocation} backBy={formatClockTime(returnByAt)} className="min-w-0 flex-1 px-2" />
+              </li>
+            </ol>
+            <ListOwl
+              rowHeight={ROW_HEIGHT}
+              campCount={assignments.length}
+              startRow={lastRow >= 0 ? lastRow : homeRow}
+              homeRow={homeRow}
+              isShown={isShown}
+              isWaiting={isWaiting}
+            />
+          </div>
         </div>
       </div>
-      <div aria-hidden="true" className="dq-forest-edge pointer-events-none absolute inset-0 z-10 rounded-[28px]" />
+      <div aria-hidden="true" className="dq-forest-edge pointer-events-none absolute inset-0 z-10 rounded-[34px]" />
+      <div aria-hidden="true" className="dq-list-glass" />
     </div>
   );
 });

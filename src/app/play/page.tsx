@@ -254,7 +254,7 @@ export default function PlayHubPage() {
                   />
                 </div>
               ) : null}
-              <GlassRim />
+              <GlassRim isShown={shownView === "map"} />
             </div>
           </section>
 
