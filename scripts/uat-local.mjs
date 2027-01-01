@@ -233,15 +233,15 @@ async function main() {
     return "admin=200, booth->sessions=403, booth->verify=200";
   });
 
-  await runCheck("3. Create & activate session, 3 not_started players hide assignments and secrets", async () => {
-    const returnByAt = Date.now() + 32 * 60_000;
+  await runCheck("3. Create & activate session, 8 not_started players hide assignments and secrets", async () => {
+    const returnByAt = Date.now() + 25 * 60_000;
     const createRes = await apiRequest("/api/admin/sessions", {
       method: "POST",
       cookie: adminCookie,
       body: {
         name: `UAT Local ${new Date().toISOString().slice(11, 19)}`,
         returnRoomLocation: "SIT Block L, Level 3",
-        playerDurationMinutes: 45,
+        playerDurationMinutes: 20,
         walkBackBufferMinutes: 15,
         returnByAt,
       },
@@ -258,7 +258,7 @@ async function main() {
     session = actRes.json.data.session;
     assert(session.status === "active", "Session must be active");
 
-    for (let i = 1; i <= 3; i += 1) {
+    for (let i = 1; i <= 8; i += 1) {
       const joinRes = await apiRequest("/api/sessions/join", {
         method: "POST",
         body: { joinCode: session.joinCode, nickname: `UATPlayer${i}` },
@@ -284,10 +284,10 @@ async function main() {
       assert(stateLeaks.length === 0, `Secret leak in not_started /api/state: ${stateLeaks.join(", ")}`);
     }
 
-    return `session=${session.joinCode}, 3 players joined, 0 secret leaks`;
+    return `session=${session.joinCode}, 8 players joined, 0 secret leaks`;
   });
 
-  await runCheck("4. Starting 3 players caps runEndsAt to hardPlayCutoffAt", async () => {
+  await runCheck("4. Starting 8 players caps runEndsAt to hardPlayCutoffAt (20m run)", async () => {
     startedStates = [];
     for (const p of players) {
       const startRes = await apiRequest("/api/sessions/start", {
@@ -304,8 +304,8 @@ async function main() {
         `Expected runEndsAt (${st.player.runEndsAt}) === hardPlayCutoffAt (${session.hardPlayCutoffAt})`
       );
       assert(
-        st.player.runEndsAt < st.player.runStartedAt + 45 * 60_000,
-        "Expected runEndsAt < runStartedAt + 45m"
+        st.player.runEndsAt < st.player.runStartedAt + 20 * 60_000,
+        "Expected runEndsAt < runStartedAt + 20m"
       );
       startedStates.push(st);
     }
@@ -322,12 +322,14 @@ async function main() {
     return `capped to hardPlayCutoffAt=${session.hardPlayCutoffAt}`;
   });
 
-  await runCheck("5. Booth pools deal 3 distinct variants per booth and varied booth orders", async () => {
+  await runCheck("5. 12 active booths deal 6 random booths/player and cover all 48 variants", async () => {
     const boothVariants = new Map();
     const orderSignatures = new Set();
 
     for (const st of startedStates) {
       assert(st.assignments.length === 6, `Expected 6 assignments, got ${st.assignments.length}`);
+      const uniqueBoothsForPlayer = new Set(st.assignments.map((a) => a.boothId));
+      assert(uniqueBoothsForPlayer.size === 6, "Expected 6 distinct booths per player");
       const sorted = [...st.assignments].sort((a, b) => a.displayOrder - b.displayOrder);
       orderSignatures.add(sorted.map((a) => a.boothId).join(","));
 
@@ -339,15 +341,15 @@ async function main() {
       }
     }
 
-    assert(boothVariants.size === 6, `Expected 6 booths, got ${boothVariants.size}`);
+    assert(boothVariants.size === 12, `Expected 12 active booths covered, got ${boothVariants.size}`);
     for (const [boothId, qIds] of boothVariants.entries()) {
       assert(
-        qIds.size === 3,
-        `Booth ${boothId} dealt ${qIds.size} distinct variants across 3 players (expected 3)`
+        qIds.size === 4,
+        `Booth ${boothId} dealt ${qIds.size} distinct variants across 8 players (expected 4)`
       );
     }
-    assert(orderSignatures.size > 1, "All 3 players received the exact same booth order");
-    return `6 booths x 3 distinct variants, ${orderSignatures.size} distinct booth orders`;
+    assert(orderSignatures.size > 1, "All 8 players received the exact same booth order");
+    return `12 booths x 4 distinct variants (48 total), ${orderSignatures.size} distinct booth orders`;
   });
 
   await runCheck("6. Deterministic grading, cooldown 429, and -120m expiry rejection", async () => {

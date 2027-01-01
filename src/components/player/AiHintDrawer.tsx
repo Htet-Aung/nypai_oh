@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Loader2 } from "lucide-react";
-import { ClayIcon } from "@/components/quest/ClayIcons";
+import { ClayIcon, getBoothTheme } from "@/components/quest/ClayIcons";
 import { playerFetch } from "@/lib/auth/player-client";
 import type {
   AiHintMessageDTO,
@@ -240,7 +240,7 @@ export function AiHintDrawer({
             <div className="space-y-3">
               <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wide text-ink-muted">
                 <span>
-                  {courseCode} · {boothTitle}
+                  {getBoothTheme(courseCode).badge} · {boothTitle}
                 </span>
                 <span className="dq-num normal-case">
                   {remainingOnQuestion}/5 here · {remainingForPlayer}/20 total

@@ -302,29 +302,42 @@ export function ClayIcon({
   }
 }
 
-/** Per-booth identity: clay object, accent colour and a short playful label. */
+/** Per-booth identity: clay object, accent colour, visitor-friendly topic tag, and booth label. */
 export interface BoothTheme {
   icon: ClayIconName;
   accent: string;
   glow: string;
+  badge: string;
   tagline: string;
 }
 
 export function getBoothTheme(courseCode: string): BoothTheme {
   switch (courseCode.toUpperCase()) {
     case "C43":
-      return { icon: "robot", accent: "#36d0f0", glow: "rgba(54, 208, 240, 0.45)", tagline: "AI Lab" };
+      return { icon: "robot", accent: "#36d0f0", glow: "rgba(54, 208, 240, 0.45)", badge: "AI", tagline: "Builder's Journey" };
+    case "CITI-AI":
+      return { icon: "robot", accent: "#36d0f0", glow: "rgba(54, 208, 240, 0.45)", badge: "AI", tagline: "CITI AI Zone" };
     case "C54":
-      return { icon: "shield", accent: "#7d92ff", glow: "rgba(125, 146, 255, 0.45)", tagline: "Cyber Vault" };
+      return { icon: "shield", accent: "#7d92ff", glow: "rgba(125, 146, 255, 0.45)", badge: "Cyber", tagline: "Defender's Mission" };
+    case "CITI-SEC":
+      return { icon: "shield", accent: "#7d92ff", glow: "rgba(125, 146, 255, 0.45)", badge: "Cyber", tagline: "CITI Cyber Zone" };
     case "C35":
-      return { icon: "coins", accent: "#ffc83a", glow: "rgba(255, 200, 58, 0.45)", tagline: "FinTech Bank" };
+      return { icon: "coins", accent: "#ffc83a", glow: "rgba(255, 200, 58, 0.45)", badge: "FinTech", tagline: "Block Quest" };
+    case "CITI-FIN":
+      return { icon: "coins", accent: "#ffc83a", glow: "rgba(255, 200, 58, 0.45)", badge: "FinTech", tagline: "CITI FinTech Zone" };
     case "C85":
-      return { icon: "cloud", accent: "#ff9f43", glow: "rgba(255, 159, 67, 0.45)", tagline: "Cloud Forge" };
-    case "C36":
-      return { icon: "compass", accent: "#36dd9c", glow: "rgba(54, 221, 156, 0.45)", tagline: "Pathfinder" };
-    case "C24":
-      return { icon: "rocket", accent: "#ff6b8b", glow: "rgba(255, 107, 139, 0.45)", tagline: "Launch Pad" };
+      return { icon: "cloud", accent: "#ff9f43", glow: "rgba(255, 159, 67, 0.45)", badge: "Computing", tagline: "AI Companion" };
+    case "CITI-SW":
+      return { icon: "cloud", accent: "#ff9f43", glow: "rgba(255, 159, 67, 0.45)", badge: "Apps", tagline: "Software & Startups" };
+    case "WALL":
+      return { icon: "compass", accent: "#36dd9c", glow: "rgba(54, 221, 156, 0.45)", badge: "Careers", tagline: "Stories & Journeys" };
+    case "ADVISOR":
+      return { icon: "compass", accent: "#36dd9c", glow: "rgba(54, 221, 156, 0.45)", badge: "Advice", tagline: "Course Advisor" };
+    case "STARTUP":
+      return { icon: "rocket", accent: "#ff6b8b", glow: "rgba(255, 107, 139, 0.45)", badge: "Startups", tagline: "Technopreneurship" };
+    case "GALLERY":
+      return { icon: "rocket", accent: "#ff6b8b", glow: "rgba(255, 107, 139, 0.45)", badge: "Go Beyond", tagline: "Future Gallery" };
     default:
-      return { icon: "gem", accent: "#a493ff", glow: "rgba(164, 147, 255, 0.45)", tagline: "Side Quest" };
+      return { icon: "gem", accent: "#a493ff", glow: "rgba(164, 147, 255, 0.45)", badge: "Quest", tagline: "Side Quest" };
   }
 }

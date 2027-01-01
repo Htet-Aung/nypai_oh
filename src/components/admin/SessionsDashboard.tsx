@@ -89,7 +89,7 @@ export function SessionsDashboard() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newReturnRoom, setNewReturnRoom] = useState("SIT Block L, Level 3 — Auditorium L301");
-  const [newDuration, setNewDuration] = useState(45);
+  const [newDuration, setNewDuration] = useState(20);
   const [newBuffer, setNewBuffer] = useState(15);
   const [newReturnByLocal, setNewReturnByLocal] = useState("");
   const [newJoinCode, setNewJoinCode] = useState("");
@@ -97,7 +97,7 @@ export function SessionsDashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editReturnRoom, setEditReturnRoom] = useState("");
-  const [editDuration, setEditDuration] = useState(45);
+  const [editDuration, setEditDuration] = useState(20);
   const [editBuffer, setEditBuffer] = useState(15);
   const [editReturnByLocal, setEditReturnByLocal] = useState("");
 
@@ -1118,7 +1118,7 @@ export function SessionsDashboard() {
                 max={180}
                 required
                 value={newDuration}
-                onChange={(e) => setNewDuration(Number(e.target.value) || 45)}
+                onChange={(e) => setNewDuration(Number(e.target.value) || 20)}
                 className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm text-slate-900"
               />
             </div>
@@ -1257,7 +1257,7 @@ export function SessionsDashboard() {
                 max={180}
                 required
                 value={editDuration}
-                onChange={(e) => setEditDuration(Number(e.target.value) || 45)}
+                onChange={(e) => setEditDuration(Number(e.target.value) || 20)}
                 className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm"
               />
             </div>

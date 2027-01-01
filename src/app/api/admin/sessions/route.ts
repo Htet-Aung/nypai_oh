@@ -34,7 +34,7 @@ const createSessionSchema = z.object({
     .min(2, "Return room location is required")
     .max(200)
     .default("SIT Block L, Level 3 — Starting Room"),
-  playerDurationMinutes: z.coerce.number().int().min(5).max(180).default(45),
+  playerDurationMinutes: z.coerce.number().int().min(5).max(180).default(20),
   walkBackBufferMinutes: z.coerce.number().int().min(0).max(120).default(15),
   returnByAt: z.number().int().positive().nullable().optional(),
   scoringConfig: scoringConfigSchema.optional(),

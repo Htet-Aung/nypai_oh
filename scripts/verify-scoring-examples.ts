@@ -212,28 +212,28 @@ const checks: CheckCase[] = [
         computeTimeBonus({
           solvedBeforeCutoffCount: 6,
           totalAssignedBooths: 6,
-          elapsedMs: 30 * MINUTE_MS,
-          allocatedMs: 45 * MINUTE_MS,
+          elapsedMs: 12 * MINUTE_MS,
+          allocatedMs: 20 * MINUTE_MS,
           config: DEFAULT_SCORING_CONFIG,
         }),
-        33
+        40
       );
       assert.equal(
         computeTimeBonus({
           solvedBeforeCutoffCount: 6,
           totalAssignedBooths: 6,
-          elapsedMs: 20 * MINUTE_MS,
-          allocatedMs: 30 * MINUTE_MS,
+          elapsedMs: 9 * MINUTE_MS,
+          allocatedMs: 15 * MINUTE_MS,
           config: DEFAULT_SCORING_CONFIG,
         }),
-        33
+        40
       );
       assert.equal(
         computeTimeBonus({
           solvedBeforeCutoffCount: 1,
           totalAssignedBooths: 6,
           elapsedMs: 0,
-          allocatedMs: 45 * MINUTE_MS,
+          allocatedMs: 20 * MINUTE_MS,
           config: DEFAULT_SCORING_CONFIG,
         }),
         17
@@ -252,16 +252,16 @@ const checks: CheckCase[] = [
     name: "Seeded #1042 (Alex Tan) full run",
     run: () => {
       const startAt = 1_700_000_000_000;
-      const allocatedMs = 45 * MINUTE_MS;
-      const elapsedMs = 28 * MINUTE_MS;
+      const allocatedMs = 20 * MINUTE_MS;
+      const elapsedMs = 12 * MINUTE_MS;
       const scores = [94, 77, 100, 85, 100, 100];
       const questionIds = [
         "q_c43_a",
         "q_c54_a",
         "q_c35_a",
         "q_c85_a",
-        "q_c36_a",
-        "q_c24_a",
+        "q_wall_a",
+        "q_gallery_a",
       ];
 
       const assignments = questionIds.map((questionId, idx) => ({
@@ -303,10 +303,10 @@ const checks: CheckCase[] = [
 
       assert.equal(breakdown.questionPointsTotal, 556);
       assert.equal(breakdown.completionBonus, 100);
-      assert.equal(breakdown.timeBonus, 38);
+      assert.equal(breakdown.timeBonus, 40);
       assert.equal(breakdown.seededPoints, 0);
       assert.equal(breakdown.waitingRoomBonusPoints, 0);
-      assert.equal(breakdown.totalPoints, 694);
+      assert.equal(breakdown.totalPoints, 696);
       assert.equal(breakdown.solvedBeforeCutoffCount, 6);
       assert.equal(breakdown.aiAssistedCluesCount, 2);
 
@@ -331,8 +331,8 @@ const checks: CheckCase[] = [
         { assignmentId: "asg_r_1", questionId: "q_c54_a", isExcludedByRescue: true },
         { assignmentId: "asg_r_2", questionId: "q_c35_a", isExcludedByRescue: true },
         { assignmentId: "asg_r_3", questionId: "q_c85_a", isExcludedByRescue: false },
-        { assignmentId: "asg_r_4", questionId: "q_c36_a", isExcludedByRescue: false },
-        { assignmentId: "asg_r_5", questionId: "q_c24_a", isExcludedByRescue: false },
+        { assignmentId: "asg_r_4", questionId: "q_wall_a", isExcludedByRescue: false },
+        { assignmentId: "asg_r_5", questionId: "q_gallery_a", isExcludedByRescue: false },
       ];
 
       const submissions = ["asg_r_3", "asg_r_4", "asg_r_5"].map((assignmentId) => ({

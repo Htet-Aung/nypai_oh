@@ -5,14 +5,14 @@ import {
   ArrowDown,
   ArrowUp,
   Code2,
-  Edit3,
-  Eye,
-  EyeOff,
-  Layers,
+  List,
   Loader2,
   Lock,
+  Map as MapIcon,
   Plus,
+  Search,
   Trash2,
+  X,
 } from "lucide-react";
 import type { AdminBoothDTO, AdminQuestionDTO } from "@/types/api";
 import {
@@ -20,11 +20,30 @@ import {
   validateQuestionConfigsByType,
   type RubricCriterion,
 } from "@/types/question";
+import {
+  SIT_AREAS,
+  SIT_MAP_HOTSPOTS,
+  findHotspotForBooth,
+  matchBoothsToHotspot,
+  resolveBoothAreaId,
+  type SitAreaId,
+  type SitFloorId,
+  type SitMapHotspot,
+} from "@/lib/sit-map";
 import { AdminDialog } from "@/components/admin/AdminDialog";
+import { BoothInspectorPanel } from "@/components/admin/BoothInspectorPanel";
+import { SitFloorMap } from "@/components/admin/SitFloorMap";
 import { adminFetch } from "@/components/admin/admin-fetch";
+
+type CmsViewMode = "map" | "list";
+type ListFilterMode = "all" | "active" | "hidden" | "needs_questions";
+
+const VIEW_STORAGE_KEY = "dq_admin_config_view";
 
 interface BoothFormDraft {
   id: string | null;
+  presetId: string | null;
+  areaPreset: SitAreaId;
   courseCode: string;
   courseName: string;
   jaeRange: string;
@@ -87,15 +106,35 @@ interface QuestionFormDraft {
   rawSecretJson: string;
 }
 
-function emptyBoothDraft(nextSort: number): BoothFormDraft {
+function emptyBoothDraft(nextSort: number, areaPreset: SitAreaId = "l2_envision"): BoothFormDraft {
+  const area = SIT_AREAS.find((a) => a.id === areaPreset);
   return {
     id: null,
+    presetId: null,
+    areaPreset,
     courseCode: "SIT",
     courseName: "",
     jaeRange: "",
     courseUrl: "",
     title: "",
-    locationHint: "",
+    locationHint: area?.locationPrefix ?? "",
+    sortOrder: nextSort,
+    isActive: true,
+  };
+}
+
+function hotspotToBoothDraft(hotspot: SitMapHotspot, nextSort: number): BoothFormDraft {
+  const d = hotspot.provisionDefaults;
+  return {
+    id: null,
+    presetId: d.id,
+    areaPreset: hotspot.areaId,
+    courseCode: d.courseCode,
+    courseName: d.courseName,
+    jaeRange: d.jaeRange ?? "",
+    courseUrl: d.courseUrl ?? "",
+    title: d.title,
+    locationHint: d.locationHint,
     sortOrder: nextSort,
     isActive: true,
   };
@@ -104,6 +143,8 @@ function emptyBoothDraft(nextSort: number): BoothFormDraft {
 function boothToDraft(b: AdminBoothDTO): BoothFormDraft {
   return {
     id: b.id,
+    presetId: null,
+    areaPreset: resolveBoothAreaId(b),
     courseCode: b.courseCode,
     courseName: b.courseName,
     jaeRange: b.jaeRange ?? "",
@@ -113,6 +154,19 @@ function boothToDraft(b: AdminBoothDTO): BoothFormDraft {
     sortOrder: b.sortOrder,
     isActive: b.isActive,
   };
+}
+
+function applyAreaPrefix(currentHint: string, nextAreaId: SitAreaId): string {
+  const nextPrefix = SIT_AREAS.find((a) => a.id === nextAreaId)?.locationPrefix ?? "";
+  let stripped = currentHint.trim();
+  for (const area of SIT_AREAS) {
+    if (area.locationPrefix && stripped.startsWith(area.locationPrefix)) {
+      stripped = stripped.slice(area.locationPrefix.length).trim();
+      break;
+    }
+  }
+  if (!nextPrefix) return stripped;
+  return stripped ? `${nextPrefix}${stripped}` : nextPrefix;
 }
 
 function emptyQuestionDraft(boothId: string, variantNum: number): QuestionFormDraft {
@@ -325,6 +379,13 @@ export function BoothQuestionCms() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
+  const [viewMode, setViewMode] = useState<CmsViewMode>("map");
+  const [activeFloorId, setActiveFloorId] = useState<SitFloorId>("level2_envision");
+  const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
+  const [selectedBoothId, setSelectedBoothId] = useState<string | null>(null);
+  const [listSearch, setListSearch] = useState("");
+  const [listFilter, setListFilter] = useState<ListFilterMode>("all");
+
   const [boothModalOpen, setBoothModalOpen] = useState(false);
   const [boothDraft, setBoothDraft] = useState<BoothFormDraft>(() => emptyBoothDraft(1));
   const [boothModalError, setBoothModalError] = useState<string | null>(null);
@@ -334,6 +395,26 @@ export function BoothQuestionCms() {
   const [qDraft, setQDraft] = useState<QuestionFormDraft>(() => emptyQuestionDraft("", 1));
   const [qModalError, setQModalError] = useState<string | null>(null);
   const [deleteQTarget, setDeleteQTarget] = useState<AdminQuestionDTO | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      if (saved === "map" || saved === "list") {
+        setViewMode(saved);
+      }
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  const handleChangeViewMode = (mode: CmsViewMode) => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage access failures
+    }
+  };
 
   const fetchAll = useCallback(async () => {
     const [bRes, qRes] = await Promise.all([
@@ -362,6 +443,32 @@ export function BoothQuestionCms() {
     void fetchAll();
   }, [fetchAll]);
 
+  useEffect(() => {
+    if (loading || booths.length === 0) return;
+    if (selectedHotspotId !== null || selectedBoothId !== null) return;
+
+    const preferredHotspots = [
+      SIT_MAP_HOTSPOTS.find((h) => h.id === "builders_journey"),
+      SIT_MAP_HOTSPOTS.find((h) => h.id === "ai_companion"),
+      ...SIT_MAP_HOTSPOTS,
+    ].filter((h): h is SitMapHotspot => Boolean(h));
+
+    for (const h of preferredHotspots) {
+      const matched = matchBoothsToHotspot(h, booths);
+      if (matched.length > 0) {
+        setSelectedHotspotId(h.id);
+        setSelectedBoothId(matched[0].id);
+        setActiveFloorId(h.floorId);
+        return;
+      }
+    }
+
+    const first = booths[0];
+    if (first) {
+      setSelectedBoothId(first.id);
+    }
+  }, [booths, loading, selectedBoothId, selectedHotspotId]);
+
   const questionsByBooth = useMemo(() => {
     const map = new Map<string, AdminQuestionDTO[]>();
     for (const q of questions) {
@@ -372,6 +479,111 @@ export function BoothQuestionCms() {
     return map;
   }, [questions]);
 
+  const boothsById = useMemo(
+    () => new Map(booths.map((b) => [b.id, b])),
+    [booths]
+  );
+
+  const selectedHotspot = useMemo(
+    () => SIT_MAP_HOTSPOTS.find((h) => h.id === selectedHotspotId) ?? null,
+    [selectedHotspotId]
+  );
+
+  const matchedHotspotBooths = useMemo(
+    () => (selectedHotspot ? matchBoothsToHotspot(selectedHotspot, booths) : []),
+    [booths, selectedHotspot]
+  );
+
+  const activeBooth = useMemo(() => {
+    if (selectedBoothId) {
+      const exact = boothsById.get(selectedBoothId);
+      if (exact) return exact;
+    }
+    if (matchedHotspotBooths.length > 0) return matchedHotspotBooths[0];
+    return null;
+  }, [boothsById, matchedHotspotBooths, selectedBoothId]);
+
+  const filteredListBooths = useMemo(() => {
+    const qLower = listSearch.trim().toLowerCase();
+    return booths.filter((b) => {
+      if (listFilter === "active" && !b.isActive) return false;
+      if (listFilter === "hidden" && b.isActive) return false;
+      if (listFilter === "needs_questions" && (!b.isActive || b.activeQuestionCount > 0)) {
+        return false;
+      }
+      if (!qLower) return true;
+      if (
+        b.title.toLowerCase().includes(qLower) ||
+        b.courseCode.toLowerCase().includes(qLower) ||
+        b.courseName.toLowerCase().includes(qLower) ||
+        b.locationHint.toLowerCase().includes(qLower)
+      ) {
+        return true;
+      }
+      const pool = questionsByBooth.get(b.id) ?? [];
+      return pool.some(
+        (q) =>
+          q.promptTitle.toLowerCase().includes(qLower) ||
+          q.narrativeText.toLowerCase().includes(qLower) ||
+          q.variantLabel.toLowerCase().includes(qLower)
+      );
+    });
+  }, [booths, listFilter, listSearch, questionsByBooth]);
+
+  const groupedListAreas = useMemo(() => {
+    const groups = new Map<SitAreaId, AdminBoothDTO[]>();
+    for (const area of SIT_AREAS) groups.set(area.id, []);
+    for (const booth of filteredListBooths) {
+      const areaId = resolveBoothAreaId(booth);
+      const list = groups.get(areaId);
+      if (list) list.push(booth);
+      else groups.set(areaId, [booth]);
+    }
+    return SIT_AREAS.map((area) => ({
+      area,
+      booths: groups.get(area.id) ?? [],
+    })).filter((g) => g.booths.length > 0);
+  }, [filteredListBooths]);
+
+  const isUnfilteredList = listSearch.trim() === "" && listFilter === "all";
+  const globalBoothIndexMap = useMemo(
+    () => new Map(booths.map((b, idx) => [b.id, idx])),
+    [booths]
+  );
+
+  const summaryStats = useMemo(() => {
+    const activeBooths = booths.filter((b) => b.isActive).length;
+    const totalQuestions = questions.length;
+    const activeQuestions = questions.filter((q) => q.isActive).length;
+    const emptyActiveBooths = booths.filter(
+      (b) => b.isActive && b.activeQuestionCount === 0
+    ).length;
+    return { activeBooths, totalQuestions, activeQuestions, emptyActiveBooths };
+  }, [booths, questions]);
+
+  const handleSelectHotspot = (hotspot: SitMapHotspot) => {
+    setSelectedHotspotId(hotspot.id);
+    setActiveFloorId(hotspot.floorId);
+    const matched = matchBoothsToHotspot(hotspot, booths);
+    setSelectedBoothId(matched[0]?.id ?? null);
+  };
+
+  const handleSelectBoothFromListOrTray = (booth: AdminBoothDTO) => {
+    setSelectedBoothId(booth.id);
+    const spot = findHotspotForBooth(booth);
+    setSelectedHotspotId(spot?.id ?? null);
+    if (spot) {
+      setActiveFloorId(spot.floorId);
+    }
+  };
+
+  const handleProvisionHotspot = (hotspot: SitMapHotspot) => {
+    const nextSort = booths.reduce((max, b) => Math.max(max, b.sortOrder), 0) + 1;
+    setBoothDraft(hotspotToBoothDraft(hotspot, nextSort));
+    setBoothModalError(null);
+    setBoothModalOpen(true);
+  };
+
   async function handleSaveBooth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving) return;
@@ -379,6 +591,7 @@ export function BoothQuestionCms() {
     setBoothModalError(null);
 
     const payload = {
+      ...(!boothDraft.id && boothDraft.presetId ? { id: boothDraft.presetId } : {}),
       courseCode: boothDraft.courseCode.trim(),
       courseName: boothDraft.courseName.trim(),
       jaeRange: boothDraft.jaeRange.trim() || null,
@@ -406,6 +619,10 @@ export function BoothQuestionCms() {
     }
 
     setBoothModalOpen(false);
+    setSelectedBoothId(res.data.id);
+    const spot = findHotspotForBooth(res.data);
+    setSelectedHotspotId(spot?.id ?? null);
+    if (spot) setActiveFloorId(spot.floorId);
     setNoticeMsg(
       boothDraft.id
         ? `Updated booth ${res.data.courseCode} (${res.data.title}).`
@@ -462,6 +679,9 @@ export function BoothQuestionCms() {
     if (!res.ok) {
       setErrorMsg(res.message);
       return;
+    }
+    if (selectedBoothId === deleteBoothTarget.id) {
+      setSelectedBoothId(null);
     }
     setNoticeMsg(`Deleted booth "${deleteBoothTarget.title}".`);
     await fetchAll();
@@ -647,30 +867,78 @@ export function BoothQuestionCms() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
           <h1 className="text-2xl font-bold text-slate-900">
-            SIT Booths, Question Pools &amp; Rubric CMS
+            SIT Booths &amp; Live Question Pool
           </h1>
-          <p className="text-sm text-slate-600">
-            Add multiple question variants per physical booth to prevent group copying. Players receive 1 balanced variant per active booth.
+          <p className="max-w-3xl text-sm text-slate-600">
+            Edits to existing questions apply immediately to active players; adding or toggling booths/variants applies to newly joining players.
           </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-semibold text-slate-600">
+            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5">
+              {summaryStats.activeBooths} / {booths.length} booths active
+            </span>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-emerald-800">
+              {summaryStats.activeQuestions} / {summaryStats.totalQuestions} questions active
+            </span>
+            {summaryStats.emptyActiveBooths > 0 ? (
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-amber-900">
+                {summaryStats.emptyActiveBooths} active booth{summaryStats.emptyActiveBooths === 1 ? "" : "s"} need questions
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const nextSort = booths.reduce((max, b) => Math.max(max, b.sortOrder), 0) + 1;
-            setBoothDraft(emptyBoothDraft(nextSort));
-            setBoothModalError(null);
-            setBoothModalOpen(true);
-          }}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add SIT Booth
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Booth view mode"
+            className="inline-flex rounded-xl border border-slate-300 bg-white p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === "map"}
+              onClick={() => handleChangeViewMode("map")}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                viewMode === "map"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              Map View
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "list"}
+              onClick={() => handleChangeViewMode("list")}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                viewMode === "list"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" aria-hidden="true" />
+              List View
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const nextSort = booths.reduce((max, b) => Math.max(max, b.sortOrder), 0) + 1;
+              setBoothDraft(emptyBoothDraft(nextSort));
+              setBoothModalError(null);
+              setBoothModalOpen(true);
+            }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Custom Booth
+          </button>
+        </div>
       </div>
 
       {errorMsg ? (
@@ -685,9 +953,17 @@ export function BoothQuestionCms() {
       {noticeMsg ? (
         <div
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
         >
-          {noticeMsg}
+          <span>{noticeMsg}</span>
+          <button
+            type="button"
+            onClick={() => setNoticeMsg(null)}
+            aria-label="Dismiss notice"
+            className="rounded-lg p-1 text-emerald-800 hover:bg-emerald-100"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 
@@ -695,188 +971,233 @@ export function BoothQuestionCms() {
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 text-slate-500">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading booths &amp; question pools...
         </div>
-      ) : booths.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-600">
-          No SIT booths configured yet. Click &ldquo;Add SIT Booth&rdquo; to begin.
+      ) : viewMode === "map" ? (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.42fr)_minmax(380px,1fr)]">
+          <SitFloorMap
+            booths={booths}
+            activeFloorId={activeFloorId}
+            selectedHotspotId={selectedHotspotId}
+            selectedBoothId={activeBooth?.id ?? null}
+            onChangeFloor={setActiveFloorId}
+            onSelectHotspot={handleSelectHotspot}
+            onSelectUnmappedBooth={handleSelectBoothFromListOrTray}
+          />
+          <BoothInspectorPanel
+            hotspot={selectedHotspot}
+            matchedBooths={matchedHotspotBooths}
+            activeBooth={activeBooth}
+            questions={activeBooth ? questionsByBooth.get(activeBooth.id) ?? [] : []}
+            saving={saving}
+            onSelectBoothTab={(boothId) => setSelectedBoothId(boothId)}
+            onProvisionHotspot={handleProvisionHotspot}
+            onEditBooth={(booth) => {
+              setBoothDraft(boothToDraft(booth));
+              setBoothModalError(null);
+              setBoothModalOpen(true);
+            }}
+            onToggleBoothActive={(booth) => void handleToggleBoothActive(booth)}
+            onDeleteBooth={(booth) => setDeleteBoothTarget(booth)}
+            onAddQuestion={(booth, nextVariantNum) => {
+              setQDraft(emptyQuestionDraft(booth.id, nextVariantNum));
+              setQModalError(null);
+              setQModalOpen(true);
+            }}
+            onEditQuestion={(q) => {
+              setQDraft(questionToDraft(q));
+              setQModalError(null);
+              setQModalOpen(true);
+            }}
+            onToggleQuestionActive={(q) => void handleToggleQuestionActive(q)}
+            onDeleteQuestion={(q) => setDeleteQTarget(q)}
+          />
         </div>
       ) : (
-        <div className="space-y-5">
-          {booths.map((booth, idx) => {
-            const pool = questionsByBooth.get(booth.id) ?? [];
-            return (
-              <section
-                key={booth.id}
-                className={`rounded-2xl border bg-white p-5 shadow-xs ${
-                  booth.isActive ? "border-slate-200" : "border-slate-200 bg-slate-50/70 opacity-80"
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-lg bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
-                        {booth.courseCode}
-                      </span>
-                      <h2 className="text-lg font-bold text-slate-900">{booth.title}</h2>
-                      {!booth.isActive ? (
-                        <span className="rounded-full border border-slate-300 bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                          Inactive
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+            <div className="relative min-w-[240px] flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={listSearch}
+                onChange={(e) => setListSearch(e.target.value)}
+                placeholder="Search booth name, code, location, or question/clue..."
+                className="min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter booths">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "active", label: "Active Only" },
+                  { id: "hidden", label: "Hidden" },
+                  { id: "needs_questions", label: "Needs Questions" },
+                ] as Array<{ id: ListFilterMode; label: string }>
+              ).map((pill) => {
+                const active = listFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setListFilter(pill.id)}
+                    className={`min-h-9 rounded-lg border px-3 text-xs font-bold transition ${
+                      active
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid items-start gap-6 lg:grid-cols-[350px_minmax(0,1fr)]">
+            <div className="space-y-4">
+              {groupedListAreas.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                  No booths match your current search/filter.
+                </div>
+              ) : (
+                groupedListAreas.map(({ area, booths: areaBooths }) => (
+                  <section
+                    key={area.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+                  >
+                    <header className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
+                          {area.label}
+                        </h2>
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 border border-slate-200">
+                          {areaBooths.length}
                         </span>
-                      ) : null}
-                      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
-                        <Layers className="h-3 w-3" aria-hidden="true" />
-                        {booth.activeQuestionCount} active / {booth.questionCount} total variants
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-slate-700">
-                      {booth.courseName}
-                      {booth.jaeRange ? ` • JAE: ${booth.jaeRange}` : ""}
-                    </p>
-                    <p className="text-xs text-slate-500">Location Hint: {booth.locationHint}</p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={idx === 0 || saving}
-                      onClick={() => void handleMoveBooth(idx, -1)}
-                      aria-label={`Move ${booth.courseCode} up`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-                    >
-                      <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === booths.length - 1 || saving}
-                      onClick={() => void handleMoveBooth(idx, 1)}
-                      aria-label={`Move ${booth.courseCode} down`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-                    >
-                      <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void handleToggleBoothActive(booth)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {booth.isActive ? (
-                        <>
-                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Hide
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Activate
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBoothDraft(boothToDraft(booth));
-                        setBoothModalError(null);
-                        setBoothModalOpen(true);
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Edit Booth
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteBoothTarget(booth)}
-                      aria-label={`Delete booth ${booth.title}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQDraft(emptyQuestionDraft(booth.id, pool.length + 1));
-                        setQModalError(null);
-                        setQModalOpen(true);
-                      }}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add Variant
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2.5">
-                  {pool.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
-                      No question variants in this booth pool yet. Click &ldquo;Add Variant&rdquo; to create one.
-                    </div>
-                  ) : (
-                    pool.map((q) => (
-                      <div
-                        key={q.id}
-                        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
-                          q.isActive
-                            ? "border-slate-200 bg-slate-50/70"
-                            : "border-slate-200 bg-slate-100/60 opacity-65"
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-bold text-slate-800">
-                              {q.variantLabel}
-                            </span>
-                            <span className="rounded-md bg-blue-100 px-2 py-0.5 font-mono text-xs font-bold text-blue-900">
-                              {q.questionType}
-                            </span>
-                            <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">
-                              {q.maxPoints} pts
-                            </span>
-                            {!q.isActive ? (
-                              <span className="rounded-full bg-slate-300 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                                Disabled
-                              </span>
-                            ) : null}
-                            <span className="font-bold text-slate-900">{q.promptTitle}</span>
-                          </div>
-                          <p className="line-clamp-2 text-xs text-slate-600">{q.narrativeText}</p>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => void handleToggleQuestionActive(q)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            {q.isActive ? "Disable" : "Enable"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setQDraft(questionToDraft(q));
-                              setQModalError(null);
-                              setQModalOpen(true);
-                            }}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 hover:bg-slate-50"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit Variant &amp; Rubric
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteQTarget(q)}
-                            aria-label={`Delete question ${q.promptTitle}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
                       </div>
-                    ))
-                  )}
-                </div>
-              </section>
-            );
-          })}
+                      <p className="mt-0.5 text-[11px] text-slate-500">{area.floorBadge}</p>
+                    </header>
+
+                    <div className="divide-y divide-slate-100">
+                      {areaBooths.map((booth) => {
+                        const isSelected = activeBooth?.id === booth.id;
+                        const globalIdx = globalBoothIndexMap.get(booth.id) ?? -1;
+                        return (
+                          <div
+                            key={booth.id}
+                            className={`flex items-center gap-1 px-2 py-2 transition ${
+                              isSelected ? "bg-slate-900 text-white" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleSelectBoothFromListOrTray(booth)}
+                              aria-pressed={isSelected}
+                              className="min-w-0 flex-1 rounded-lg px-2 py-1 text-left"
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                    isSelected
+                                      ? "bg-white/20 text-white"
+                                      : "bg-slate-900 text-white"
+                                  }`}
+                                >
+                                  {booth.courseCode}
+                                </span>
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                    isSelected
+                                      ? "bg-white/15 text-white"
+                                      : !booth.isActive
+                                        ? "bg-slate-200 text-slate-600"
+                                        : booth.activeQuestionCount > 0
+                                          ? "bg-emerald-100 text-emerald-800"
+                                          : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {!booth.isActive
+                                    ? "Hidden"
+                                    : `${booth.activeQuestionCount}/${booth.questionCount} Qs`}
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-sm font-bold">{booth.title}</p>
+                              <p
+                                className={`truncate text-[11px] ${
+                                  isSelected ? "text-slate-300" : "text-slate-500"
+                                }`}
+                              >
+                                {booth.courseName}
+                              </p>
+                            </button>
+
+                            {isUnfilteredList && globalIdx !== -1 ? (
+                              <div className="flex flex-col gap-0.5">
+                                <button
+                                  type="button"
+                                  disabled={globalIdx === 0 || saving}
+                                  onClick={() => void handleMoveBooth(globalIdx, -1)}
+                                  aria-label={`Move ${booth.courseCode} up`}
+                                  className={`rounded p-1 disabled:opacity-30 ${
+                                    isSelected ? "hover:bg-white/15" : "text-slate-500 hover:bg-slate-200"
+                                  }`}
+                                >
+                                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={globalIdx === booths.length - 1 || saving}
+                                  onClick={() => void handleMoveBooth(globalIdx, 1)}
+                                  aria-label={`Move ${booth.courseCode} down`}
+                                  className={`rounded p-1 disabled:opacity-30 ${
+                                    isSelected ? "hover:bg-white/15" : "text-slate-500 hover:bg-slate-200"
+                                  }`}
+                                >
+                                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))
+              )}
+            </div>
+
+            <BoothInspectorPanel
+              hotspot={activeBooth ? findHotspotForBooth(activeBooth) : null}
+              matchedBooths={activeBooth ? [activeBooth] : []}
+              activeBooth={activeBooth}
+              questions={activeBooth ? questionsByBooth.get(activeBooth.id) ?? [] : []}
+              saving={saving}
+              onSelectBoothTab={(boothId) => setSelectedBoothId(boothId)}
+              onProvisionHotspot={handleProvisionHotspot}
+              onEditBooth={(booth) => {
+                setBoothDraft(boothToDraft(booth));
+                setBoothModalError(null);
+                setBoothModalOpen(true);
+              }}
+              onToggleBoothActive={(booth) => void handleToggleBoothActive(booth)}
+              onDeleteBooth={(booth) => setDeleteBoothTarget(booth)}
+              onAddQuestion={(booth, nextVariantNum) => {
+                setQDraft(emptyQuestionDraft(booth.id, nextVariantNum));
+                setQModalError(null);
+                setQModalOpen(true);
+              }}
+              onEditQuestion={(q) => {
+                setQDraft(questionToDraft(q));
+                setQModalError(null);
+                setQModalOpen(true);
+              }}
+              onToggleQuestionActive={(q) => void handleToggleQuestionActive(q)}
+              onDeleteQuestion={(q) => setDeleteQTarget(q)}
+            />
+          </div>
         </div>
       )}
 
@@ -956,6 +1277,30 @@ export function BoothQuestionCms() {
 
           <div>
             <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
+              SIT Area Preset (Auto-prefixes Location Hint)
+            </label>
+            <select
+              value={boothDraft.areaPreset}
+              onChange={(e) => {
+                const nextArea = e.target.value as SitAreaId;
+                setBoothDraft({
+                  ...boothDraft,
+                  areaPreset: nextArea,
+                  locationHint: applyAreaPrefix(boothDraft.locationHint, nextArea),
+                });
+              }}
+              className="min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+            >
+              {SIT_AREAS.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
               Location Hint *
             </label>
             <input
@@ -963,7 +1308,7 @@ export function BoothQuestionCms() {
               maxLength={240}
               value={boothDraft.locationHint}
               onChange={(e) => setBoothDraft({ ...boothDraft, locationHint: e.target.value })}
-              placeholder="e.g. SIT Atrium — Applied AI & Analytics (C43) Booth"
+              placeholder="e.g. Level 2 Envision Space — Builder's Journey (C43 Applied AI)"
               className="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm"
             />
           </div>

@@ -88,7 +88,7 @@ function Palisade({ from, count, y }: { from: number; count: number; y: number }
 
 const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode }> = {
   // AI Lab: glass research dome, radar dish, and a little robot helper
-  C43: {
+  ai: {
     ground: "#7fa9b5",
     build: (
       <>
@@ -123,7 +123,7 @@ const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode
     ),
   },
   // Cyber Vault: watchtower over a log wall, with a lock on the gate
-  C54: {
+  cyber: {
     ground: "#8286b8",
     build: (
       <>
@@ -156,7 +156,7 @@ const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode
     ),
   },
   // FinTech Bank: striped market stall and a treasure chest
-  C35: {
+  fintech: {
     ground: "#d9b06b",
     build: (
       <>
@@ -196,7 +196,7 @@ const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode
     ),
   },
   // Cloud Forge: stone smithy with a glowing hearth, and an anvil
-  C85: {
+  cloud: {
     ground: "#a58580",
     build: (
       <>
@@ -230,7 +230,7 @@ const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode
     ),
   },
   // Pathfinder: round tent with a patterned band, and a crossroads sign
-  C36: {
+  pathfinder: {
     ground: "#a0c46c",
     build: (
       <>
@@ -267,7 +267,7 @@ const CAMPS: Record<string, { ground: string; build: ReactNode; front: ReactNode
     ),
   },
   // Launch Pad: gantry tower, fuel tank and a control hut
-  C24: {
+  launch: {
     ground: "#b592a8",
     build: (
       <>
@@ -322,8 +322,33 @@ const TUFTS = [[-2, 70], [38, 92], [100, 99], [134, 98], [203, 86], [224, 58]];
 /** Bulbs hung from the building to the far side, behind the character. */
 const BULBS = [[60, -22], [82, -10], [104, -3], [126, -2], [148, -7], [168, -16], [186, -28]];
 
+function resolveCampArtKey(courseCode: string): string {
+  switch (courseCode.toUpperCase()) {
+    case "C43":
+    case "CITI-AI":
+      return "ai";
+    case "C54":
+    case "CITI-SEC":
+      return "cyber";
+    case "C35":
+    case "CITI-FIN":
+      return "fintech";
+    case "C85":
+    case "CITI-SW":
+      return "cloud";
+    case "WALL":
+    case "ADVISOR":
+      return "pathfinder";
+    case "STARTUP":
+    case "GALLERY":
+      return "launch";
+    default:
+      return courseCode.toUpperCase();
+  }
+}
+
 export function getGroundColor(courseCode: string): string {
-  return CAMPS[courseCode]?.ground ?? "#b98b5e";
+  return CAMPS[resolveCampArtKey(courseCode)]?.ground ?? "#b98b5e";
 }
 
 /** Buildings and props of one camp. Its ground is part of the forest floor. */
@@ -336,14 +361,15 @@ export const CampGround = memo(function CampGround({
   accent: string;
   isMirrored: boolean;
 }) {
-  const camp = CAMPS[courseCode];
+  const campKey = resolveCampArtKey(courseCode);
+  const camp = CAMPS[campKey];
   return (
     <svg
       viewBox="0 0 226 100"
       className={`absolute inset-x-0 top-[60px] w-full overflow-visible ${isMirrored ? "-scale-x-100" : ""}`}
       aria-hidden="true"
     >
-      {courseCode === "C36" ? null : (
+      {campKey === "pathfinder" ? null : (
         <>
           <path d="M190 48v-82" stroke="#8a5a36" strokeWidth="5.5" strokeLinecap="round" />
           <path d="M188.8 46v-79" stroke="#c8935f" strokeWidth="2" strokeLinecap="round" />

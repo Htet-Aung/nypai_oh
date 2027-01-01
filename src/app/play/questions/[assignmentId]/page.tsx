@@ -244,7 +244,7 @@ export default function QuestionDetailPage() {
           <BoothCamp courseCode={detail.courseCode} isSolved={detail.isSolved} />
           <div className="dq-rise mt-2 flex flex-wrap items-center justify-center gap-1.5" style={rise(1)}>
             <span className="pill" style={{ color: theme.accent }}>
-              {detail.courseCode} · {theme.tagline}
+              {theme.badge} · {theme.tagline}
             </span>
             <span className="pill">
               <ClayIcon name="star" size={16} />

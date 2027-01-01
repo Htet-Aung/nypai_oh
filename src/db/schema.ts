@@ -20,7 +20,7 @@ export const sessions = sqliteTable(
     returnRoomLocation: text("return_room_location")
       .notNull()
       .default("SIT Block L, Level 3 — Starting Room"),
-    playerDurationMinutes: integer("player_duration_minutes").notNull().default(45),
+    playerDurationMinutes: integer("player_duration_minutes").notNull().default(20),
     walkBackBufferMinutes: integer("walk_back_buffer_minutes").notNull().default(15),
     returnByAt: integer("return_by_at"), // e.g. 5:30 PM epoch ms (nullable for open-ended dry runs)
     hardPlayCutoffAt: integer("hard_play_cutoff_at"), // e.g. 5:15 PM epoch ms (returnByAt - buffer)

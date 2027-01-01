@@ -59,40 +59,43 @@ If you remember our earlier WhatsApp summary or read older commits, here is the 
 
 All core v2 platform tracks — **v2 Foundation (`T-05`), Track A Quest Backend (`T-06`), Track B Mobile Player UI (`T-07`, `T-08`), Track C Admin v2 (`T-11`, `T-12`), Track D Gemini Responsible AI (`T-09`, `T-10`), and Track E Waiting-Room Party Arena (`T-13`)** — are implemented and verified on **`main`**. See [PROGRESS_LOG.md](./PROGRESS_LOG.md) for the full milestone & verification log.
 
-The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR-06`) and the **Well-Traveled Passport UI redesign** ([DESIGN.md](../DESIGN.md), commit `d0a334d`) are all complete and merged on `main`.
+The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR-06`) laid the backend, admin, and verification baseline. On top of that, the visitor UI has evolved through the dark 3D claymorphism redesign (`9d95357`, `92d82f3`) into the current **3D Forest Trail Map** with animated animals, camp opening animations, and owl guide (`5c73295`, `c5a5155`, `6e82ea4`–`d4b5668`), and the waiting-room party suite now includes the standalone **Playground** host dashboard (`/admin/playground`), 3-layer parent-friendly safeguards, upgraded **Death by AI**, and **Human or AI? (Turing Bluff)** (`a9f235b`).
 
 ### Already Implemented & Working Today
 1. **Next.js 15 + React 19 + Tailwind v4 + Turso/Drizzle Stack + ESLint:**
    * `src/db/index.ts` (`@libsql/client` supporting local `file:./data/quest.db` and remote Turso `libsql://`), `next.config.ts`, `drizzle.config.ts`, `src/env.ts`, `eslint.config.mjs`, and `/api/health`.
 2. **v2 Core Foundation (`T-05`):**
    * Complete 13-table v2 Drizzle schema (`src/db/schema.ts`), v2 API/question/party-game contracts (`src/types/api.ts`, `src/types/question.ts`, `src/types/party-game.ts`), and pure deterministic engines (`src/lib/game/{timer-engine,scoring-engine,assignment-dealer,text-normalize,tier-engine}.ts`).
-   * Idempotent v2 seed (`src/db/seed.ts`): 6 SIT booths × 3 question variants each (`18` questions across `open_text` with rubrics, `short_text`, `mcq`, `drag_match`, `drag_order`), 4 v2 reward tiers, 2 sessions (`SIT27A` active with room cutoff & scoring config, `SIT27B` draft), and 4 demo players (`#1042`, `#2088`, `#3019`, `#4055`).
+   * Idempotent v2 seed (`src/db/seed.ts`): **12 real Open House 2027 SIT booths** × 3 slide-cited question variants each (`36` questions across `open_text` with rubrics, `short_text`, `mcq`, `drag_match`, `drag_order` — zero `C36`/`C24`), balanced random **6-booth dealing per player** across all 6 unique 3D forest animal slots, **20-minute** default personal timer, 4 v2 reward tiers, 2 sessions (`SIT27A` active with room cutoff & scoring config, `SIT27B` draft), and 4 demo players (`#1042`, `#2088`, `#3019`, `#4055`).
 3. **Dual-Role Staff Auth & Route Protection:**
    * `src/lib/auth/staff-auth.ts`, `src/middleware.ts`, and `/admin/login`.
    * `ADMIN_PASSWORD` grants full `admin` access; `BOOTH_PIN` grants `booth` role strictly restricted to `/admin/verify` and verification APIs.
 4. **Track A — Quest Backend, Staggered Timers & Recovery APIs (`T-06`):**
    * `src/lib/auth/player-auth.ts` (`dq_player_token` cookie + `X-Player-Token` header) and `src/lib/game/player-state.ts` (lazy expiration, `assignments: []` while `not_started`, zero secret leakage).
    * `src/app/api/sessions/{join,recover,start,finish,logout}` (balanced variant dealing, `hardPlayCutoffAt` capping, 3-field & single-use `?recover=` recovery, `superseded` guard), `GET /api/state`, and `src/app/api/questions/[assignmentId]/{route,submit,flag}` with deterministic evaluators (`short_text`, `mcq`, `drag_match`, `drag_order`) and a clean `pending_review` fallback for `open_text`.
-5. **Track C — Admin v2, Player Rescue, Booth/Rubric CMS & Verification Suite (`T-11`, `T-12`):**
+5. **Track C — Admin v2, Player Rescue, Interactive SIT Map Question Studio & Verification Suite (`T-11`, `T-12`):**
    * **`/admin`** — Room cutoff & return-location controls, live players table, Pause/Resume/Adjust timer, 1-Click Reconnect QR, and **Provision Fresh Rescue Run** (`remainingMinutes`, `seededPoints`, `seededSolvedCount`, `excludedBoothIds`, optional `supersedePlayerId`, audit log).
-   * **`/admin/config`** — Booths & Multi-Variant Question Pools + `open_text` Rubric CMS (`BoothQuestionCms.tsx`, `/api/admin/booths/**`, `/api/admin/questions/**`).
+   * **`/admin/config`** — **Interactive SIT Floor Map + Area-Grouped List Question Pool Studio** (`BoothQuestionCms.tsx`, `SitFloorMap.tsx`, `BoothInspectorPanel.tsx`, `src/lib/sit-map.ts`, `/api/admin/booths/**`, `/api/admin/questions/**`), toggling between actual Block L **Level 2 (Envision Space & LT-L3 Future Gallery)**, **Level 3 Envision Space**, and **Level 3 CITI (Innovation Hub & Course Advisor)** floor plans (`public/maps/`), with live add/edit/toggle/delete of booths, variants, and rubrics.
    * **`/admin/grading`** — Session `scoringConfigJson` editor, Reward Tiers editor, and Flagged/Pending AI Grades Human-in-the-Loop override queue (`/api/admin/grading/**`, `/api/admin/tiers`).
    * **`/admin/logs`** — Searchable v2 Participants, Submissions (w/ rubric & flags), AI Messages & Audit Logs + UTF-8 BOM CSV exports + 13-table JSON DB snapshot backup (`/api/admin/logs/**`, `/api/admin/backup`).
+   * **`/admin/cards`** — Printable A4 4-up volunteer QR & 6-char join code cards.
+   * **`/admin/playground`** — Standalone host dashboard for launching, moderating, and pacing waiting-room party games.
    * **`/admin/projector`** — Fullscreen 16:9 Room TV with QR, Join Code, Return Room & Hard Cutoff countdown, live player counts, and live Party Game TV panel (`ProjectorDisplay.tsx`, `/api/admin/sessions/[sessionId]/projector`).
    * **`/admin/verify`** — Fast 4-digit Player ID lookup with v2 points breakdown, tier evaluation, Claim (`admin | booth`) & Undo (`admin` only) (`VerifyLookupWorkspace.tsx`, `/api/admin/verify/**`).
-
-6. **Track B — Mobile Player UI & 5 Touch-Friendly Quiz Renderers (`T-07`, `T-08`):**
+6. **Track B — Mobile Player UI, 3D Forest Map & 5 Touch-Friendly Quiz Renderers (`T-07`, `T-08`):**
    * `src/lib/auth/player-client.ts` (dual cookie + `X-Player-Token` `localStorage` persistence) and `src/hooks/use-quest-state.ts` (server-synced `clockOffsetMs`, `250ms` local tick, `3s ± 300ms` jittered polling + `visibilitychange`).
-   * `/` (Join / Resume banner / 3-field Recover drawer / `?recover=` magic QR), `/play` (Pre-Start Ready Screen with hidden clues, Return Room, Start-Soon warning, Start confirmation → Active Quest Hub with sticky personal countdown, no player pause button, shuffled booth cards, Early Finish), `/play/questions/[assignmentId]` (all 5 pluggable mobile renderers: `open_text` w/ `localStorage` draft autosave, `short_text`, `mcq`, `drag_match` w/ tap-to-pair, `drag_order` w/ Up/Down buttons, `ExplainableScoreCard` + Flag modal), and `/play/summary` (Return Pass, giant 4-digit ID, live server clock, points breakdown, NYP course takeaways, `/play/party` CTA).
+   * `/` (Join / Resume banner / 3-field Recover drawer / `?recover=` magic QR), `/play` (Pre-Start Ready Screen with hidden clues, Return Room, Start-Soon warning, Start confirmation → Active Quest Hub with sticky personal countdown, no player pause button, **3D Forest Trail Map & List toggle** with animated animals, owl guide, and camp opening animations under `public/forest/`), `/play/questions/[assignmentId]` (all 5 pluggable mobile renderers: `open_text` w/ `localStorage` draft autosave, `short_text`, `mcq`, `drag_match` w/ tap-to-pair, `drag_order` w/ Up/Down buttons, `ExplainableScoreCard` + Flag modal), and `/play/summary` (Return Pass, giant 4-digit ID, live server clock, points breakdown, course trail, `/play/party` CTA).
 7. **Track D — Gemini Responsible AI Grader & Anti-Spoiler Hints (`T-09`, `T-10`):**
-   * `src/lib/ai/{client,grading-service,hint-service,rate-limit}.ts`, `src/modules/questions/open-text/evaluator.ts` wired into `server-evaluators.ts`, `/api/questions/[assignmentId]/hints`, and `<AiHintDrawer />`.
-   * `@google/genai` `ai.interactions.create` (`gemini-4-hydrogen`), `<student_answer>` prompt-injection fence, Singlish/typo fairness, deterministic rubric math, `10s` `pending_review` fallback, `409 CONFIRMATION_REQUIRED` first-unlock gate with zero-penalty rollback on AI error, and exact-answer regex scrubbing.
-8. **Track E — Waiting-Room TV + Phone Party Arena (`T-13`):**
-   * `src/lib/ai/party-judge.ts` (batch Gemini judging logged with `channel = 'party_game'`, zero quest penalty, deterministic fallback), `src/modules/party-games/` registry + *Death by AI* (`TvView`, `PhoneView`, 12 SIT scenarios), `use-party-state.ts`, `/play/party`, `/admin/party` (linked in `AdminNav.tsx`), and `<PartyTvShell />` mounted in `/admin/projector`.
+   * `src/lib/ai/{client,grading-service,hint-service,rate-limit,input-guard,course-modules}.ts`, `src/modules/questions/open-text/evaluator.ts` wired into `server-evaluators.ts`, `/api/questions/[assignmentId]/hints`, and `<AiHintDrawer />`.
+   * `@google/genai` `ai.interactions.create` (`gemini-4-hydrogen` with **`thinking_level: "low"`** verified live against real API key), `<student_answer>` prompt-injection fence, Singlish/typo fairness, deterministic rubric math, `10s` `pending_review` fallback, `409 CONFIRMATION_REQUIRED` first-unlock gate with zero-penalty rollback on AI error, and exact-answer regex scrubbing.
+8. **Track E — Waiting-Room Party Arena, PG Safeguards & Two Games (`T-13`, `T-14` partial):**
+   * **3-Layer Parent-Friendly Safeguards:** Instant deterministic SG/English profanity, slur, URL, and spam filter (`src/lib/party/content-safety.ts`), Gemini PG screening, and host moderation + Safe Screen panic button (`PlaygroundDashboard.tsx`, `PartyTvShell.tsx`).
+   * **Game #1 — *Death by AI*:** Staged 1-by-1 no-spoiler TV reveal, multi-round standings/streaks, live PG prompt generator, open spectator voting, optional SFX, and batch Gemini judging (`channel = 'party_game'`, zero quest penalty).
+   * **Game #2 — *Human or AI? (Turing Bluff)*:** Full TV + phone + Playground implementation (`src/modules/party-games/human-or-ai/`, `src/lib/ai/human-or-ai-service.ts`) with DevTools anonymization.
 
 ### What Is NOT Built Yet (Next Up)
-* **Ideation & Content (`T-01`, `T-03`, `T-04`, `T-14`):** Extra waiting-room party games beyond *Death by AI*, final SIT booth details/rubrics, and outside volunteer QR cards.
-* **Event-Day Deployment (`T-15` load test, `T-16`):** `70–200` concurrency load test and Vercel + Turso production deployment with live `GEMINI_API_KEY`.
+* **Event-Day Logistics & Optional 3rd Party Game (`T-04`, `T-01`/`T-14`):** Lock in room/cutoff values & print volunteer cards; optionally design/add a 3rd waiting-room party game beyond *Death by AI* and *Human or AI?*.
+* **Event-Day Deployment (`T-15` prod load test, `T-16`):** Vercel + Turso production deployment with live `GEMINI_API_KEY` and `70–200` concurrency test against prod.
 
 ---
 
@@ -104,9 +107,9 @@ The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR
 
 | ID | Task | Details & Deliverable | Owner / Status |
 | :--- | :--- | :--- | :--- |
-| **`T-01`** | **Ideate Waiting-Room Party Games (Beyond *Death by AI*)** | Brainstorm 2–3 genuinely fun, non-slop, turn-based TV + phone games for early finishers waiting back in the starting room (must work with soft player counts and Vercel + Turso polling). | `Unclaimed` |
+| **`T-01`** | **Ideate Waiting-Room Party Games (Beyond *Death by AI*)** | Brainstorm 2–3 genuinely fun, non-slop, turn-based TV + phone games for early finishers waiting back in the starting room (must work with soft player counts and Vercel + Turso polling). | `Human or AI? selected & built; optional 3rd game TBD` |
 | **`T-02`** | **Ideate & Finalize Scoring Math + Responsible AI Rationale** | Tune `scoringConfigJson` weights ($Q_i$, AI-hint factor $H(h_i)$, completion bonus, staggered-fair time bonus), decide how points map to prizes, confirm waiting-room bonus policy (`0` by default), and prepare clear math/Responsible AI justification for our lecturer (see [RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)). | **`Done`** |
-| **`T-03`** | **Author Booth Question Pools & Grading Rubrics** | Write 2–3 anti-copying question variants per SIT booth across the 5 quiz formats (`open_text`, `short_text`, `mcq`, `drag_match`, `drag_order`) + `boothReferenceFacts`, depth-band rubrics (generic vs. specific vs. in-depth), and `aiHintContext` (see [BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md)). | `Draft ready, pending real booth details` |
+| **`T-03`** | **Author Booth Question Pools & Grading Rubrics** | Write 2–3 anti-copying question variants per SIT booth across the 5 quiz formats (`open_text`, `short_text`, `mcq`, `drag_match`, `drag_order`) + `boothReferenceFacts`, depth-band rubrics (generic vs. specific vs. in-depth), and `aiHintContext` (see [BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md) and [BOOTH_FACT_SHEET_2027.md](./BOOTH_FACT_SHEET_2027.md)). | **`Done` (12 real booths × 3 variants = 36 verified Qs)** |
 | **`T-04`** | **Event-Day Room Logistics & Outside Volunteer QR Cards** | Confirm `returnRoomLocation`, `returnByAt`, `walkBackBufferMinutes`, `playerDurationMinutes`, and prepare QR + 6-char join code cards/printouts for outside volunteers (see `/admin/cards` and [EVENT_DAY_LOGISTICS.md](./EVENT_DAY_LOGISTICS.md)). | `Template ready, logistics values pending` |
 
 ### B. Core v2 Foundation *(Must finish first before v2 code tracks merge)*
@@ -142,7 +145,7 @@ The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR
 | ID | Task | Details & Dependencies | Owner / Status |
 | :--- | :--- | :--- | :--- |
 | **`T-13`** | **Track E (Part 1) — Party Game Engine & *Death by AI* (TV + Phones)** | `src/modules/party-games/` registry & phase state machine, `party-judge.ts` (batch Gemini judging, `channel='party_game'`, zero quest penalty), `use-party-state.ts`, *Death by AI* `TvView` + `PhoneView`, `/play/party`, and `/admin/party` facilitator panel (live waiting count, soft player counts, no hard lockouts). *Needs `T-05`.* Use **`Prompt E`**. | **`Done`** |
-| **`T-14`** | **Track E (Part 2) — Build Additional Waiting-Room Minigames** | Implement the extra non-slop party games designed in `T-01` under `src/modules/party-games/<slug>/`. *Needs `T-01` + `T-13`.* | `Unclaimed` |
+| **`T-14`** | **Track E (Part 2) — Build Additional Waiting-Room Minigames** | Implement the extra non-slop party games designed in `T-01` under `src/modules/party-games/<slug>/`. *Needs `T-01` + `T-13`.* | `Human or AI? done (a9f235b); optional 3rd game TBD` |
 
 ### G. Integration, QA & Event-Day Deployment
 
@@ -166,6 +169,7 @@ The six local-phase PRs in [PHASE_PLAN.md](./PHASE_PLAN.md) (`PR-01` through `PR
 | **[docs/PHASE_PLAN.md](./PHASE_PLAN.md)** | The six-PR landing order for the remaining work that needs no Gemini key or hosting account (`PR-01` cleanup → `T-02` scoring rationale → `T-03` draft booth pools → `T-04` join cards → `T-15` local UAT & load), each with depends-on, file list, and unit/live/perf pass criteria. | Anyone picking up the next phase |
 | **[docs/RESPONSIBLE_AI_AND_SCORING.md](./RESPONSIBLE_AI_AND_SCORING.md)** | One-page lecturer brief locking `DEFAULT_SCORING_CONFIG`, `SEED_TIERS`, worked examples, and the six Responsible AI pillars mapped to repo files (verified by `npx tsx scripts/verify-scoring-examples.ts`). | Lecturers, reviewers, and team leads |
 | **[docs/BOOTH_CONTENT_PACK.md](./BOOTH_CONTENT_PACK.md)** | Reference table of all 18 draft booth questions (3 variants and 3 formats per booth), rubric weights, reference facts, and hint guidance, with the swap procedure for final booth details. | Content authors and booth leads |
+| **[docs/BOOTH_FACT_SHEET_2027.md](./BOOTH_FACT_SHEET_2027.md)** | Verified, slide-cited ground-truth reference extracted from the NYPOH 27 Staff Briefing deck (all 29 slides, speaker notes, and high-res posters) plus deck typos and vendor-draft watchlist. | Content authors, booth leads, and admins |
 | **[docs/EVENT_DAY_LOGISTICS.md](./EVENT_DAY_LOGISTICS.md)** | Event-day confirmation checklist for return room, return time, walk-back buffer, join code, public URL, and A4 volunteer card printing (`/admin/cards`). | Organizers, facilitators, and volunteers |
 | **[PRODUCT.md](../PRODUCT.md)** | Confirmed product truth, target surfaces, non-negotiable constraints, and visual design scope for Discovery Quest. | Designers, frontend devs, and AI agents |
 | **[DESIGN.md](../DESIGN.md)** | Built **Well-Traveled Passport** design system: color tokens, typography (`Cinzel`, `Manrope`, `JetBrains Mono`), guilloché/stage patterns, diploma stamps, and accessibility rules. | Frontend devs and UI reviewers |

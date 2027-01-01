@@ -91,6 +91,7 @@ export async function POST(request: NextRequest) {
       tx
         .select({
           id: booths.id,
+          courseCode: booths.courseCode,
           sortOrder: booths.sortOrder,
           isActive: booths.isActive,
         })

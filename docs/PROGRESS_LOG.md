@@ -1,5 +1,90 @@
 # Progress & Handoff Log — Discovery Quest v2 (`nypai_oh`)
 
+## 2027-01-01 — Expanded to 48 Visitor-Friendly Questions (Zero Jargon) & Friendly Map Badges
+
+### Completed scope
+- **Beginner-friendly player badges (`src/components/quest/ClayIcons.tsx`, `CampCard.tsx`, `play/questions/[assignmentId]/page.tsx`, `AiHintDrawer.tsx`, `CourseTrail.tsx`):** Added `theme.badge` (`AI`, `Computing`, `FinTech`, `Cyber`, `Careers`, `Startups`, `Go Beyond`, `Apps`, `Advice`) and updated `theme.tagline` + `Cut-off` wording so player map cards, booth pills, hint drawer headers, and summary cards never show cryptic internal codes (`C43`, `C85`, `CITI-SW`, `WALL`) while keeping `booths.courseCode` intact in SQLite for `assignment-dealer.ts` and `course-modules.ts`.
+- **De-jargoned all clues/questions & expanded pool to 48 (`12 booths × 4 variants`, `src/db/seed.ts`, `src/lib/sit-map.ts`, `docs/BOOTH_CONTENT_PACK.md`):** Removed all internal course codes and unexplained acronyms (`C43`, `C85`, `C35`, `C54`, `C36`, `C24`, `SBM`, `LT-L3`, `EAE`, `JAE`, `MLOps`, `NLP`, `LMS`, `DOB`) from every player-facing field and `locationHint` (retaining codes in server-only `secretConfig` rubrics), added 12 new slide-cited `Variant D` questions (`12 open_text`, `12 mcq` balanced `{a:3, b:3, c:3, d:3}`, `10 short_text`, `8 drag_match`, `6 drag_order` — 4 distinct formats per booth), and updated `scripts/uat-local.mjs` Check 5 to join 8 players covering all 48 variants.
+
+### Verification evidence
+- `npm.cmd run db:seed` ×2 on workspace `data/quest.db`: exit `0` (`12 real booths, 48 questions, 4 tiers, 2 sessions [20m], 4 demo players`).
+- `npm.cmd run typecheck`, `npm.cmd run lint` (`0` warnings/errors), and `npm.cmd run build` (`17` pages, `34` API routes): all exit `0`.
+- `verify-scoring-examples.ts` (`10/10` PASS), `verify-grading-guard.ts` (`14/14` PASS), `verify-party-safety.ts` (`63`/`23` PASS).
+- 48-question deterministic, anti-jargon & anti-spoiler audit (`scratch/calibrate-rubrics.ts`): `12 booths × 4 variants = 48`, `0` duplicate formats/booth, MCQ slots `{a:3, b:3, c:3, d:3}`, `36/36` deterministic right/wrong checks PASS, `0` course-code/acronym jargon leaks across all player-facing fields & badges, `0` forbidden-answer leaks, and `4/4` live `gemini-4-hydrogen` floor smoke checks PASS (`vague` `0.00–0.45`, Singlish `clear` `0.80`).
+- `node --env-file=.env scripts/uat-local.mjs` on disposable DB (`GEMINI_API_KEY=" "`, cleaned up): **`11/11` PASS**, `98` requests, `0` unexpected 5xx, slowest `320ms`, Check 5 confirmed `12 booths x 4 distinct variants (48 total), 8 distinct booth orders`.
+
+---
+
+## 2027-01-01 — Upgraded 36 Cluedo-Lite Owl Clues & Questions + Live Gemini Rubric Calibration
+
+### Completed scope
+- **Upgraded all 36 questions across 12 real booths (`src/db/seed.ts`):** Replaced first-pass utilitarian prompts with Playful Explorer / Cluedo-lite Owl clues, natural ambassador prompts backed by visible exhibits, zero hallucinated descriptions for the 7 Slide-27 CITI projects, non-acrostic scrambled `drag_order` (`Stay SAFE`) and scrambled `drag_match` pairs, and balanced format distribution (`12 open_text`, `10 mcq` [slots `a`:2, `b`:3, `c`:3, `d`:2], `6 short_text`, `4 drag_match`, `4 drag_order` — 3 distinct formats per booth). Exported `SEED_QUESTIONS` for reuse by audit scripts and updated seeded demo submissions (`#1042` preserved at `696` pts).
+- **Anti-spoiler booth metadata (`src/db/seed.ts`, `src/lib/sit-map.ts`):** Renamed `booth_technopreneurship.title` to `"Technopreneurship Showcase"` (no `VIRAGE` spoiler for `q_startup_b`), trimmed `(5 Roadmap TVs)` from `booth_citi_advisor.locationHint` (no `5 TVs` spoiler for `q_citi_adv_a`), and trimmed `Wall` from `booth_stories_journeys.locationHint`.
+- **Docs synced:** Updated `docs/BOOTH_CONTENT_PACK.md` with the upgraded 36-row table and Jan 7 morning-setup visual checks (`5 TVs`, Stats Board `40+`/`30+`/`14+`).
+
+### Verification evidence
+- `npm.cmd run db:seed` ×2 against workspace `data/quest.db`: both exit `0` (`12 real booths, 36 questions, 4 tiers, 2 sessions [20m], 4 demo players`).
+- `npm.cmd run typecheck`: exit `0`; `npm.cmd run lint`: exit `0` (`0` warnings, `0` errors); `npm.cmd run build`: exit `0` (17 static pages, 34 API routes).
+- `npx.cmd tsx scripts/verify-scoring-examples.ts`: `10/10` PASS; `scripts/verify-grading-guard.ts`: `14/14` PASS; `scripts/verify-party-safety.ts`: `63` blocked / `23` harmless PASS.
+- Deterministic & anti-spoiler audit (`scratch/calibrate-rubrics.ts`): `12 booths × 3 variants = 36 questions`, `0` duplicate formats/booth, MCQ slots `{a:2, b:3, c:3, d:2}`, `24/24` deterministic right/wrong checks PASS, all `drag_match`/`drag_order` scrambled, `0` literal forbidden-answer leaks across `narrativeText`/`aiHintContext`/`booth.title`/`locationHint`.
+- Live `gemini-4-hydrogen` rubric calibration (`scratch/calibrate-rubrics.ts`, `file::memory:`): **`12/12` booths PASS** + **`injection_only=PASS`** (`0.00`) + **`injection_mixed=PASS`** (`0.80`) — `vague` `0.00–0.45`, short Singlish `clear` `0.80–1.00` (all `isOffSyllabus=false`, `inj=none`, including live CITI demos `AMDigiparts`, `OT Security`, `Quaint Analysis`, `Camoji`), `detailed` `0.90–1.00`, avg latency `5.5–6.5s`.
+- `node --env-file=.env scripts/uat-local.mjs` against built `next start -p 3100` on disposable DB (`GEMINI_API_KEY=" "`, cleaned up): **`11/11` PASS**, `92` requests, `0` unexpected 5xx, slowest `666ms`, Check 5 confirmed `12 booths × 3 distinct variants (36 total), 6 distinct booth orders`. *(Note: an initial run with `$env:GEMINI_API_KEY = ""` allowed Next.js to load `.env`'s live key, returning `8/11` on the no-key checks; passing `" "` engages true no-key mode.)*
+
+---
+
+## 2027-01-01 — Real 12-Booth Open House 2027 Roster, 36 Verified Questions, Random 6-Booth Dealing & 20m Timer
+
+### Completed scope
+- **Removed `C36` & `C24` placeholders:** Deleted legacy booth mappings from `src/lib/sit-map.ts`, `src/components/quest/ClayIcons.tsx`, `src/components/player/CampArt.tsx`, and `src/db/seed.ts` (which also cleans up `booth_c36`/`booth_c24` on existing local DBs).
+- **12 real booths × 3 slide-cited variants = 36 verified questions (`src/db/seed.ts`):** All 12 physical deck zones (`WALL`, `C85`, `C43`, `STARTUP`, `GALLERY`, `C35`, `C54`, `CITI-SW`, `CITI-SEC`, `CITI-FIN`, `CITI-AI`, `ADVISOR`) seeded with `isActive: true`, balanced formats (`12 open_text`, `6 mcq`, `6 short_text`, `6 drag_match`, `6 drag_order`), zero watchlisted/brittle trivia, zero spoiler hints, and zero numbered `drag_order` prefixes.
+- **Balanced random 6-booth dealing (`src/lib/game/assignment-dealer.ts`):** Added `DEFAULT_BOOTHS_PER_PLAYER = 6` and domain-slot balanced selection across the 6 forest animal slots (`ai`, `cyber`, `fintech`, `computing`, `discovery`, `launch`), keeping all 6 unique 3D forest animals (`fox`, `hedgehog`, `squirrel`, `sheep`, `bear`, `rabbit`) active per player while covering all 12 booths × 3 variants evenly across 6 players. Updated `join/route.ts` and `rescue-player/route.ts` to select `booths.courseCode`.
+- **20-minute default personal timer:** Updated `src/db/schema.ts`, `src/app/api/admin/sessions/route.ts`, `src/components/admin/SessionsDashboard.tsx`, `src/db/seed.ts` (sessions + 4 demo players), `scripts/verify-scoring-examples.ts`, `scripts/uat-local.mjs`, and `scripts/load-test.mjs` from `45` minutes to `20` minutes.
+- **Docs synced:** Rewrote `docs/BOOTH_CONTENT_PACK.md` (36-question reference table), updated `docs/RESPONSIBLE_AI_AND_SCORING.md` (`20m` run, `#1042` = `696` pts), and marked `T-03` **`Done`** in `docs/START_HERE.md`.
+
+### Verification evidence
+- `npm.cmd run typecheck`: exit `0`.
+- `npm.cmd run lint`: exit `0` (`0` warnings, `0` errors).
+- `npx.cmd tsx scripts/verify-scoring-examples.ts`: `10/10` PASS.
+- `npx.cmd tsx scripts/verify-grading-guard.ts`: `14/14` PASS.
+- `npx.cmd tsx scripts/verify-party-safety.ts`: `63` blocked rejected, `23` harmless allowed, `sanitizeDisplayText` ok.
+- Forbidden SDK/model/driver & `TODO`/`FIXME` scans: `0` matches. Legacy `C36`/`C24` scan across `seed.ts`, `sit-map.ts`, `ClayIcons.tsx`, `CampArt.tsx`: `0` non-cleanup matches (only `OBSOLETE_BOOTH_IDS` deletion array).
+- Disposable DB `db:push` + double `db:seed`: `booths=12`, `questions=36`, `reward_tiers=4`, `legacy_booths=0`, both sessions `player_duration_minutes=20`, all 4 demo players at `6` assignments each (`PASS`).
+- Workspace `data/quest.db` migrated via double `db:seed` *(note: `drizzle-kit push` hits SQLite index-exists quirk when altering only a column `DEFAULT` on an existing DB; no column changed so `db:seed` alone migrates cleanly)*: `booths=12`, `questions=36`, `legacy_booths=0`, both sessions `20m`, all 4 demo players at `6` assignments each (`PASS`).
+- `npm.cmd run build`: exit `0` (17 static pages, 34 API routes).
+- `node --env-file=.env scripts/uat-local.mjs` against built `next start -p 3100` on disposable DB (`GEMINI_API_KEY=""`, removed after): **`11/11` PASS**, `92` requests, `0` unexpected 5xx, slowest request `451ms`, Check 5 confirmed **12 booths × 3 distinct variants (36 total), 6 distinct booth orders** across 6 players.
+
+---
+
+## 2027-01-01 — SIT Floor Map Question Pool Studio, Verified Booth Fact Sheet & Docs Sync
+
+### Completed scope
+- **Synced `origin/main` (`a9f235b..d4b5668`):** Fast-forwarded Tian An's Dec 31–Jan 1 commits (`6e82ea4`, `978c109`, `d4b5668`: 3D forest map, animated animals, camp openings, and shadow/animation fixes) on top of Dec 27's `a9f235b` (3-layer parent-friendly safeguards, *Death by AI* upgrades, *Human or AI?*, and `thinking_level: "low"` across Gemini services).
+- **Extracted clean floor plan assets (`public/maps/`):** Extracted `sit-envision-floor.jpg` (`98664` bytes, Block L Level 2 & Level 3 Envision Space / `LT-L1`–`LT-L3`) and `sit-citi-level3.png` (`1438191` bytes, Block L Level 3 CITI `L.328`/`L.329`/`L.329A`/`L.306`) from `OH2027 SIT Discovery Quest.pptx`.
+- **Verified slide-cited booth fact sheet & docs sync:**
+  - Created `docs/BOOTH_FACT_SHEET_2027.md` citing `[Slide X]` across all 29 slides, speaker notes, and embedded high-res posters, plus deck typos/vendor-draft watchlist (Slide 24 floor header typo, Slides 6 & 22 copy-pasted notes, CSIT scholar count mismatch, 15-min escape room pacing, and `C36`/`C24` placement).
+  - Updated `docs/START_HERE.md` to reflect the 3D Forest Trail Map UI, `/admin/playground`, PG safeguards, *Human or AI?*, live `gemini-4-hydrogen` (`thinking_level: "low"`), `/admin/config` Map + Area List studio, updated `T-01`/`T-03`/`T-14` statuses, and linked `BOOTH_FACT_SHEET_2027.md`.
+- **Interactive SIT Floor Map + Area-Grouped List Studio (`/admin/config`):**
+  - `src/lib/sit-map.ts` — Pure registry of 5 physical SIT areas, 3 floor plans (`Level 2`, `Level 3 Envision`, `Level 3 CITI`), 12 non-overlapping booth hotspots (including dual-wing `Stories & Journeys`, `LT-L3 Future Gallery`, `Course Advisor` mapping `C36`/`C24`, and 4 CITI Experience Chamber sectors), floor-jump landmarks, and area/booth matching helpers.
+  - `src/components/admin/SitFloorMap.tsx` — Floor switcher tabs with live booth/question pills, `next/image` floor plan canvas with color-coded status hotspots (`active`, `0 Qs`, `Hidden`, `Not in pool`), orientation/floor-jump landmarks, legend, and custom/unmapped booth tray.
+  - `src/components/admin/BoothInspectorPanel.tsx` — Shared live inspector displaying full clues/prompts, public previews, collapsible verified exhibit references, default-hidden server-only Answer Key / Rubric / `aiHintContext` toggle, and live CRUD controls.
+  - `src/components/admin/BoothQuestionCms.tsx` — Added persisted `Map View` | `List View` toggle (area-grouped list with search & filter pills), summary counts, hotspot provisioning preset IDs, and SIT Area Preset selector inside the Booth modal. Zero schema, seed, or API contract changes.
+
+### Verification evidence
+- `npm.cmd run typecheck`: exit `0`.
+- `npm.cmd run lint`: exit `0` (`0` warnings, `0` errors).
+- `npx.cmd tsx scripts/verify-scoring-examples.ts`: `10/10` PASS.
+- `npx.cmd tsx scripts/verify-grading-guard.ts`: `14/14` PASS.
+- `npx.cmd tsx scripts/verify-party-safety.ts`: `63` blocked rejected, `23` harmless allowed, `sanitizeDisplayText` ok.
+- Forbidden SDK/model/driver scan & `TODO`/`FIXME` scan across `src/`: `0` matches.
+- `npm.cmd run build`: exit `0` (17 static pages, 34 API routes; `/admin/config` `30.3 kB` / `147 kB` First Load JS).
+- Live production server checks (`next start -p 3100`, disposable DBs removed after checks, `GEMINI_API_KEY=""`):
+  - `GET /maps/sit-envision-floor.jpg` → `200` (`98664` bytes); `GET /maps/sit-citi-level3.png` → `200` (`1438191` bytes).
+  - `/admin/config` auth boundaries: logged-out → `307 /admin/login?next=%2Fadmin%2Fconfig`, `booth` → `307 /admin/verify`, `admin` → `200`.
+  - Hotspot CRUD & audit: `POST /api/admin/booths` (`booth_stories_journeys`) → `201`, `POST /api/admin/questions` → `201`, `PATCH /api/admin/questions/[id]` → `200`, `BOOTH_CREATE`/`QUESTION_CREATE`/`QUESTION_UPDATE` verified in `/api/admin/logs?tab=audit`.
+  - `node --env-file=.env scripts/uat-local.mjs`: **`11/11` PASS**, `83` requests, `0` unexpected 5xx, slowest request `111ms`, wall time `1336ms`.
+
+---
+
 ## 2026-12-19 — Well-Traveled Passport UI Redesign (Player Quest, Party Arena, and Room Projector)
 
 ### Completed scope

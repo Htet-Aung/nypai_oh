@@ -203,7 +203,7 @@ async function main() {
       body: {
         name: `LoadTest ${config.players}p ${new Date().toISOString().slice(11, 19)}`,
         returnRoomLocation: "SIT Block L, Level 3",
-        playerDurationMinutes: 45,
+        playerDurationMinutes: 20,
         walkBackBufferMinutes: 15,
         returnByAt: Date.now() + 90 * 60_000,
       },
@@ -221,7 +221,7 @@ async function main() {
   const activeBoothIds = new Set(
     questionsRes.json.data.filter((q) => q.isActive).map((q) => q.boothId)
   );
-  const expectedBoothCount = activeBoothIds.size;
+  const expectedBoothCount = Math.min(6, activeBoothIds.size);
 
   const session = createSessionRes.json.data;
   const actRes = await apiRequest(`/api/admin/sessions/${session.id}`, {

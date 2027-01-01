@@ -33,9 +33,13 @@ function CourseRow({ course }: { course: PublicAssignmentSummaryDTO }) {
       <span className="relative block min-w-0 flex-1 rounded-[22px] bg-[#06141a]/90 p-2 text-left shadow-[0_10px_24px_-10px_rgba(0,0,0,0.8)]">
         <span className="block px-1.5 pb-2 pt-0.5">
           <span className="flex items-center gap-1.5">
-            <span className="dq-num text-base font-bold" style={{ color: theme.accent }}>{course.courseCode}</span>
+            <span className="text-xs font-extrabold uppercase tracking-wide" style={{ color: theme.accent }}>
+              {theme.badge}
+            </span>
             {course.jaeRange ? (
-              <span className="dq-num truncate text-[11px] font-bold text-ink-soft">JAE {course.jaeRange.replace(/ points$/, "")}</span>
+              <span className="dq-num truncate text-[11px] font-bold text-ink-soft">
+                Cut-off {course.jaeRange.replace(/ points$/, "")}
+              </span>
             ) : null}
             {course.isSolved ? (
               <span className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-mint text-[#032a1b]">

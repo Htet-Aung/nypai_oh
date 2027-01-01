@@ -29,7 +29,8 @@ function getStatusText(assignment: PublicAssignmentSummaryDTO): string {
 
 export function getCampLabel(assignment: PublicAssignmentSummaryDTO, index: number, isNext: boolean): string {
   const status = getBoothStatus(assignment) === "open" ? "not done yet" : getStatusText(assignment);
-  return `Stop ${index + 1}: ${assignment.courseCode} ${assignment.boothTitle}, ${assignment.locationHint}, ${status}${
+  const theme = getBoothTheme(assignment.courseCode);
+  return `Stop ${index + 1}: ${theme.badge} — ${assignment.boothTitle}, ${assignment.locationHint}, ${status}${
     isNext ? ", next stop" : ""
   }`;
 }
@@ -55,7 +56,9 @@ export function CampCard({
     >
       <span className="block px-1.5 pb-2 pt-0.5">
         <span className="flex items-baseline gap-1.5">
-          <span className="dq-num text-base font-bold" style={{ color: theme.accent }}>{assignment.courseCode}</span>
+          <span className="shrink-0 text-xs font-extrabold uppercase tracking-wide" style={{ color: theme.accent }}>
+            {theme.badge}
+          </span>
           <span className="truncate font-display text-base font-semibold text-ink">{theme.tagline}</span>
         </span>
         <span className="mt-0.5 flex items-start gap-1 text-xs font-bold leading-snug text-ink-soft">

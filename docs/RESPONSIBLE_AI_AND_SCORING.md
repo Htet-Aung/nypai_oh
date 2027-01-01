@@ -49,7 +49,7 @@ S_total = sum(Q_i) + completionBonus + timeBonus + seededPoints + waitingRoomBon
 timeBonus = round(maxTimeBonusPoints * (solvedBeforeCutoffCount / totalAssignedBooths) * (1 - elapsedMs / allocatedMs))
 ```
 
-- Staggered-start fairness holds because `allocatedMs` is the player's personal window. A player with `45` minutes allocated who finishes `6` of `6` booths in `30` minutes earns `33` points. A late starter capped to `30` minutes who finishes `6` of `6` booths in `20` minutes also earns `33` points.
+- Staggered-start fairness holds because `allocatedMs` is the player's personal window. A player with `20` minutes allocated who finishes `6` of `6` booths in `12` minutes earns `40` points. A late starter capped to `15` minutes who finishes `6` of `6` booths in `9` minutes also earns `40` points.
 - Speed-farming guard limits partial runs. Solving `1` of `6` booths in `0` milliseconds earns `17` time bonus points and `0` completion bonus points.
 - Admin rescue carries prior progress into a fresh run via `seededPoints` and `seededSolvedCount` while excluding already-visited booths.
 - Waiting-room party games log under `channel = "party_game"`, never insert into `ai_hint_usages`, and default `waitingRoomBonusPoints` to `0`.
@@ -88,12 +88,12 @@ For deterministic questions the result is also multiplied by `attemptMultiplierB
 
 ### Seeded player `#1042` (Alex Tan) full run
 
-Alex Tan solves `6` of `6` active assignments before cutoff with question scores `94`, `77`, `100`, `85`, `100`, and `100` (`556` question points). Alex uses AI hints on `2` questions (`q_c54_a` and `q_c85_a`) and finishes in `28` minutes out of `45` allocated minutes.
+Alex Tan solves `6` of `6` active assignments before cutoff with question scores `94`, `77`, `100`, `85`, `100`, and `100` (`556` question points). Alex uses AI hints on `2` questions (`q_c54_a` and `q_c85_a`) and finishes in `12` minutes out of `20` allocated minutes.
 
 - Question points total `556`.
 - Completion bonus is `100` (`6` of `6` solved).
-- Time bonus is `38` (`round(100 * 1.0 * (17 / 45))`).
-- Total score is `694` points, which qualifies for `Tier 1 (Gold Explorer)`.
+- Time bonus is `40` (`round(100 * 1.0 * (8 / 20))`).
+- Total score is `696` points, which qualifies for `Tier 1 (Gold Explorer)`.
 
 ### Admin rescue run
 
