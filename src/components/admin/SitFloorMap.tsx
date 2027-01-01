@@ -183,7 +183,7 @@ export function SitFloorMap({
 
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-100">
           <div
-            className="relative min-w-[680px] select-none"
+            className="relative min-w-[640px] select-none @container"
             style={{ aspectRatio: `${floor.width} / ${floor.height}` }}
           >
             <Image
@@ -265,65 +265,68 @@ export function SitFloorMap({
                     ? "border-2 border-slate-700 bg-slate-200 ring-4 ring-slate-400/50 shadow-lg"
                     : tone.selected;
 
-              return hotspot.rects.map((rect, rectIdx) => (
-                <button
-                  key={`${hotspot.id}-${rectIdx}`}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => onSelectHotspot(hotspot)}
-                  style={{
-                    left: `${rect.left}%`,
-                    top: `${rect.top}%`,
-                    width: `${rect.width}%`,
-                    height: `${rect.height}%`,
-                  }}
-                  className={`group absolute flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 p-1.5 text-center shadow-sm backdrop-blur-[2px] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/70 ${
-                    isSelected ? selectedSurface : stateSurface
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-center gap-1">
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none ${
-                        status.state === "unprovisioned"
-                          ? "bg-slate-200 text-slate-700"
-                          : status.state === "hidden"
-                            ? "bg-slate-500 text-white"
-                            : tone.badge
-                      }`}
-                    >
-                      {hotspot.badge}
-                    </span>
-                    {status.state === "active" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        {status.activeQs} Q{status.activeQs === 1 ? "" : "s"}
+              return hotspot.rects.map((rect, rectIdx) => {
+                const isCompact = rect.height < 18;
+                return (
+                  <button
+                    key={`${hotspot.id}-${rectIdx}`}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectHotspot(hotspot)}
+                    style={{
+                      left: `${rect.left}%`,
+                      top: `${rect.top}%`,
+                      width: `${rect.width}%`,
+                      height: `${rect.height}%`,
+                    }}
+                    className={`group absolute flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-center shadow-sm backdrop-blur-[2px] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/70 ${
+                      isCompact ? "px-1.5 py-1" : "px-2 py-1.5"
+                    } ${isSelected ? selectedSurface : stateSurface}`}
+                  >
+                    <div className="flex max-w-full shrink-0 flex-wrap items-center justify-center gap-1">
+                      <span
+                        className={`whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[length:clamp(0.5625rem,1.25cqi,0.625rem)] font-bold leading-none ${
+                          status.state === "unprovisioned"
+                            ? "bg-slate-200 text-slate-700"
+                            : status.state === "hidden"
+                              ? "bg-slate-500 text-white"
+                              : tone.badge
+                        }`}
+                      >
+                        {hotspot.badge}
                       </span>
-                    ) : status.state === "empty" ? (
-                      <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        0 Qs
-                      </span>
-                    ) : status.state === "hidden" ? (
-                      <span className="rounded-full bg-slate-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        Hidden
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 rounded-full border border-slate-400 bg-white px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-700">
-                        <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                        Not in pool
-                      </span>
-                    )}
-                  </div>
+                      {status.state === "active" ? (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-600 px-1.5 py-0.5 text-[length:clamp(0.5625rem,1.25cqi,0.625rem)] font-bold leading-none text-white">
+                          {status.activeQs} Q{status.activeQs === 1 ? "" : "s"}
+                        </span>
+                      ) : status.state === "empty" ? (
+                        <span className="whitespace-nowrap rounded-full bg-amber-500 px-1.5 py-0.5 text-[length:clamp(0.5625rem,1.25cqi,0.625rem)] font-bold leading-none text-white">
+                          0 Qs
+                        </span>
+                      ) : status.state === "hidden" ? (
+                        <span className="whitespace-nowrap rounded-full bg-slate-600 px-1.5 py-0.5 text-[length:clamp(0.5625rem,1.25cqi,0.625rem)] font-bold leading-none text-white">
+                          Hidden
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-slate-400 bg-white px-1.5 py-0.5 text-[length:clamp(0.5625rem,1.25cqi,0.625rem)] font-semibold leading-none text-slate-700">
+                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                          Not in pool
+                        </span>
+                      )}
+                    </div>
 
-                  <p className="mt-1 line-clamp-2 text-[11px] font-extrabold leading-tight sm:text-xs">
-                    {hotspot.name}
-                    {rect.subLabel ? ` (${rect.subLabel})` : ""}
-                  </p>
-                  {rect.height >= 18 ? (
-                    <p className="mt-0.5 line-clamp-2 text-[10px] font-medium leading-tight opacity-85">
-                      {hotspot.subtitle}
+                    <p className="w-full shrink-0 text-balance text-[length:clamp(0.625rem,1.5cqi,0.75rem)] font-extrabold leading-[1.2] tracking-[-0.01em]">
+                      {hotspot.name}
+                      {rect.subLabel ? ` (${rect.subLabel})` : ""}
                     </p>
-                  ) : null}
-                </button>
-              ));
+                    {!isCompact ? (
+                      <p className="w-full shrink-0 text-pretty text-[length:clamp(0.5625rem,1.3cqi,0.65625rem)] font-medium leading-[1.2] opacity-85">
+                        {hotspot.subtitle}
+                      </p>
+                    ) : null}
+                  </button>
+                );
+              });
             })}
           </div>
         </div>

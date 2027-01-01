@@ -179,8 +179,8 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     subtitle: "Articles · Future of Jobs · Alumni Wall",
     color: "amber",
     rects: [
-      { left: 15, top: 27, width: 27, height: 11, subLabel: "Left Wing" },
-      { left: 58, top: 27, width: 27, height: 11, subLabel: "Right Wing" },
+      { left: 15, top: 25.5, width: 29.5, height: 13.5, subLabel: "Left Wing" },
+      { left: 55.5, top: 25.5, width: 29.5, height: 13.5, subLabel: "Right Wing" },
     ],
     matchBoothIds: ["booth_stories_journeys"],
     provisionDefaults: {
@@ -206,7 +206,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "AI Companion",
     subtitle: "Diploma in Computing · Robot Dog",
     color: "blue",
-    rects: [{ left: 41.5, top: 39.5, width: 17, height: 13 }],
+    rects: [{ left: 40.2, top: 40.5, width: 19.6, height: 14.5 }],
     matchBoothIds: ["booth_c85"],
     matchCourseCodes: ["C85"],
     provisionDefaults: {
@@ -234,7 +234,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Builder's Journey",
     subtitle: "Applied AI & Analytics · AI Infusion",
     color: "rose",
-    rects: [{ left: 41.5, top: 55, width: 17, height: 13 }],
+    rects: [{ left: 40.2, top: 56.5, width: 19.6, height: 14.5 }],
     matchBoothIds: ["booth_c43"],
     matchCourseCodes: ["C43"],
     provisionDefaults: {
@@ -262,7 +262,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Technopreneurship",
     subtitle: "Virage Voice Scam Demo & Startups",
     color: "cyan",
-    rects: [{ left: 41.5, top: 70.5, width: 17, height: 13 }],
+    rects: [{ left: 40.2, top: 72.5, width: 19.6, height: 14.5 }],
     matchBoothIds: ["booth_technopreneurship"],
     provisionDefaults: {
       id: "booth_technopreneurship",
@@ -286,7 +286,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Future Gallery",
     subtitle: "Go Beyond · Global · Digital Avatar · VR Tour",
     color: "purple",
-    rects: [{ left: 60, top: 40.5, width: 24.5, height: 42 }],
+    rects: [{ left: 61, top: 40.5, width: 24, height: 42 }],
     matchBoothIds: ["booth_future_gallery"],
     provisionDefaults: {
       id: "booth_future_gallery",
@@ -415,7 +415,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Fintech Sector",
     subtitle: "Quaint Analysis · Blockchain Mining Chamber",
     color: "amber",
-    rects: [{ left: 60.5, top: 10, width: 23, height: 26.5 }],
+    rects: [{ left: 60.5, top: 9.5, width: 23.5, height: 26.5 }],
     matchBoothIds: ["booth_citi_fintech"],
     provisionDefaults: {
       id: "booth_citi_fintech",
@@ -438,7 +438,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Course Advisor & Sharing",
     subtitle: "Friendly Staff · NYP Insiders · 5 Roadmap TVs",
     color: "purple",
-    rects: [{ left: 61, top: 40.5, width: 22.5, height: 23 }],
+    rects: [{ left: 60.5, top: 38.2, width: 23.5, height: 26 }],
     matchBoothIds: ["booth_citi_advisor"],
     provisionDefaults: {
       id: "booth_citi_advisor",
@@ -461,7 +461,7 @@ export const SIT_MAP_HOTSPOTS: SitMapHotspot[] = [
     name: "Artificial Intelligence Sector",
     subtitle: "Camoji · SoLeaf · Teachable Machine Chamber",
     color: "rose",
-    rects: [{ left: 60.5, top: 67.5, width: 24.5, height: 25.5 }],
+    rects: [{ left: 60.5, top: 66.5, width: 24.5, height: 26.5 }],
     matchBoothIds: ["booth_citi_ai"],
     provisionDefaults: {
       id: "booth_citi_ai",
@@ -485,7 +485,7 @@ export const SIT_MAP_LANDMARKS: SitMapLandmark[] = [
     label: "Gateway",
     subLabel: "Snap Your Moment",
     left: 2.5,
-    top: 28.5,
+    top: 26.5,
     width: 11.5,
   },
   {
